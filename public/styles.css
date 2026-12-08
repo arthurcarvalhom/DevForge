@@ -178,8 +178,8 @@
 
 /* Game Content Studio 0.4.6 — ficha visual e requisitos */
 .content-card-top{align-items:flex-start}
-.content-card .content-symbol-image{width:86px;height:108px;flex:0 0 86px;overflow:hidden;background:#141821}
-.content-card .content-symbol-image img{display:block;width:100%;height:100%;object-fit:cover}
+.content-card .content-symbol-image{width:68px;height:82px;flex:0 0 68px;overflow:hidden;background:#141821;border:1px solid #343a4c;border-radius:9px;padding:3px}
+.content-card .content-symbol-image img{display:block;width:100%;height:100%;object-fit:contain;border-radius:6px;background:#11141c}
 .content-extra-info,.content-requirements{margin-top:10px;padding:9px 10px;border:1px solid #2d3342;border-radius:8px;background:#171b24}
 .content-extra-title{display:block;margin-bottom:6px;color:#9099ae;font-size:8px;font-weight:700;letter-spacing:.08em}
 .content-extra-info p{margin:3px 0;color:#b6bdcd;font-size:10px;line-height:1.45;overflow-wrap:anywhere}
@@ -188,7 +188,7 @@
 .content-requirement-chip{display:inline-flex;gap:4px;align-items:center;padding:5px 7px;border:1px solid #3a4052;border-radius:6px;background:#222738;color:#c5cbe0;font-size:9px}
 .content-requirement-chip strong{color:#e1dcff}
 .content-field-full{grid-column:1/-1}
-@media(max-width:600px){.content-card .content-symbol-image{width:76px;height:96px;flex-basis:76px}}
+@media(max-width:600px){.content-card .content-symbol-image{width:62px;height:74px;flex-basis:62px}}
 
 
 /* Asset Manager — toolbar compacta e filtro de pastas */
@@ -203,3 +203,8 @@
 }
 @media(max-width:850px){.asset-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.asset-toolbar{grid-template-columns:1fr 1fr}.asset-toolbar .search-box{grid-column:1/-1}.asset-toolbar .favorite-filter{grid-column:1/-1}}
+
+/* Asset Manager 0.4.8 — imagem associada e preview 3D */
+.asset-preview model-viewer.asset-model-preview{display:block;width:100%;height:100%;background:radial-gradient(ellipse at center,#303648 0%,#202430 68%,#1a1e28 100%);pointer-events:none;--poster-color:transparent}
+.asset-preview img.asset-linked-cover{width:100%;height:100%;object-fit:contain;padding:7px;background:radial-gradient(ellipse at center,#303648 0%,#202430 72%,#1a1e28 100%)}
+.asset-preview-kind{position:absolute;right:8px;bottom:8px;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 6px;border:1px solid #ffffff18;border-radius:5px;background:#101218d9;color:#d4caff;font-size:7px;letter-spacing:.5px;pointer-events:none}

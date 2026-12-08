@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 0.4.8 — 08/12/2026
+
+- Imagens de referência associadas a itens com modelo 3D passam a funcionar como capa do modelo na Biblioteca de assets.
+- Essas imagens deixam de aparecer como cards independentes enquanto forem usadas como prévia de um modelo.
+- Arquivos GLB sem imagem associada recebem pré-visualização 3D no próprio card da biblioteca.
+- Reduzido o tamanho das imagens de referência nos cards do Game Content Studio, com enquadramento mais limpo.
+- A imagem continua armazenada como asset do projeto e permanece associada ao item; não há duplicação do arquivo.
+
 ## Ajuste visual 0.4.7 — 08/12/2026
 
 - Removido o painel lateral grande de pastas da biblioteca.

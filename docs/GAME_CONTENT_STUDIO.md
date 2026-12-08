@@ -21,7 +21,7 @@ Armaduras: defesa, peso, resistência física e resistência mágica.
 - Materiais, cores e descrição da aparência são campos visuais separados da descrição geral do item.
 - Nível, força, destreza e inteligência podem ser definidos como requisitos mínimos opcionais.
 - As imagens de referência aparecem em tamanho maior nos cards.
-- O contexto textual de projeto enviado ao ATLAS inclui esses metadados, mas não transmite os arquivos de imagem ou modelos 3D.
+- O contexto textual de projeto enviado ao ATLAS inclui esses metadados, mas não transmite os arquivos de imagem ou modelos 3D. Quando um item tem modelo 3D e imagem de referência associados, a imagem funciona como capa do modelo na Biblioteca de assets e deixa de aparecer como um card separado enquanto o vínculo existir.
 
 Os valores são dados de projeto. A versão atual não impõe fórmulas de balanceamento nem define como a engine deverá interpretar cada atributo. Requisitos em branco significam que o item não possui aquela exigência.
 

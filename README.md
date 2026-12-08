@@ -1,4 +1,4 @@
-# DevForge — Preview 0.4.7
+# DevForge — Preview 0.4.8
 
 Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace atual continua concentrado no **Asset Manager** e possui integração experimental com o ATLAS local.
 
@@ -44,6 +44,14 @@ O encerrador valida o caminho do processo e para somente o servidor iniciado pel
 - Clique em uma pasta para filtrar os arquivos dela e de suas subpastas; há também filtros para todas as pastas e assets sem pasta.
 - A ficha do asset permite movê-lo para uma pasta existente ou digitar um novo caminho.
 - A movimentação altera somente o caminho virtual no projeto; o arquivo armazenado e o histórico de versões permanecem intactos.
+
+## Novidades 0.4.8
+
+- Imagens de referência associadas a itens com modelo 3D agora aparecem como capa do modelo na biblioteca.
+- A imagem usada como capa deixa de ocupar um card separado enquanto o vínculo existir.
+- Modelos GLB sem imagem associada são renderizados diretamente em 3D nos cards.
+- As miniaturas do Game Content Studio ficaram menores e usam enquadramento sem cortes.
+- FBX, OBJ, STL e outros formatos sem suporte nativo continuam exigindo conversão para GLB para preview 3D no navegador.
 
 ## Ajuste visual da biblioteca — 0.4.7
 
@@ -106,7 +114,7 @@ O encerrador valida o caminho do processo e para somente o servidor iniciado pel
 - Visualização de imagens e vídeos compatíveis.
 - Pré-visualização interativa de modelos GLB e glTF.
 - Ficha técnica e histórico de versões.
-- Game Content Studio para armas e armaduras, com atributos, detalhes visuais, requisitos de uso, modelos 3D, imagens de referência e pastas virtuais por item.
+- Game Content Studio para armas e armaduras, com atributos, detalhes visuais, requisitos de uso, modelos 3D, imagens de referência como capas e pastas virtuais por item.
 - Integração experimental com ATLAS/Ollama local.
 
 ### Limites do visualizador 3D

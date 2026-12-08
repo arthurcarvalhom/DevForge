@@ -450,6 +450,7 @@ async function loadGameContent() {
   populateGameContentFolderFilter();
   updateAssistantContextStatus();
   renderGameContent();
+  renderAssets();
 }
 
 function openGameContentModal(itemId = null) {
@@ -571,12 +572,27 @@ async function deleteGameContent(itemId) {
   }
 }
 
-function populateAssetFolderFilter() {
+function getAssetPreviewAssociations() {
+  const imageByModelId = new Map();
+  const hiddenImageAssetIds = new Set();
+  for (const item of state.gameContent) {
+    if (!item.linkedAssetId || !item.linkedImageAssetId) continue;
+    const model = state.assets.find(asset => asset.id === item.linkedAssetId);
+    const image = state.assets.find(asset => asset.id === item.linkedImageAssetId);
+    if (!model || !image || model.projectId !== item.projectId || image.projectId !== item.projectId) continue;
+    if (!isLinkableModelAsset(model) || !isLinkableImageAsset(image)) continue;
+    if (!imageByModelId.has(model.id)) imageByModelId.set(model.id, image.id);
+    hiddenImageAssetIds.add(image.id);
+  }
+  return { imageByModelId, hiddenImageAssetIds };
+}
+
+function populateAssetFolderFilter(hiddenAssetIds = new Set()) {
   const select = $('#asset-folder-filter');
   if (!select) return;
 
   const projectId = $('#asset-project-filter').value;
-  const scopedAssets = state.assets.filter(asset => !projectId || asset.projectId === projectId);
+  const scopedAssets = state.assets.filter(asset => (!projectId || asset.projectId === projectId) && !hiddenAssetIds.has(asset.id));
   const folderPaths = new Set();
 
   for (const asset of scopedAssets) {
@@ -618,18 +634,21 @@ function renderAssets() {
   const projectId = $('#asset-project-filter').value;
   const category = $('#asset-category-filter').value;
   const favoritesOnly = $('#asset-favorites-only').checked;
-  populateAssetFolderFilter();
-  const filtered = state.assets.filter(asset => {
+  const { imageByModelId, hiddenImageAssetIds } = getAssetPreviewAssociations();
+  populateAssetFolderFilter(hiddenImageAssetIds);
+  const visibleAssets = state.assets.filter(asset => !hiddenImageAssetIds.has(asset.id));
+  const filtered = visibleAssets.filter(asset => {
     const projectOk = !projectId || asset.projectId === projectId;
     const categoryOk = category === 'Todas' || asset.category === category;
     const favoriteOk = !favoritesOnly || asset.favorite === true;
     const currentFolder = String(asset.folderPath || '').trim();
     const folderOk = state.assetFolderFilter === ''
       || (state.assetFolderFilter === '__none__' ? !currentFolder : currentFolder === state.assetFolderFilter || currentFolder.startsWith(`${state.assetFolderFilter}/`));
-    const text = `${asset.displayName || ''} ${asset.name} ${asset.description || ''} ${asset.creator || ''} ${asset.source || ''} ${asset.license || ''} ${asset.folderPath || ''} ${(asset.tags || []).join(' ')}`.toLowerCase();
+    const linkedPreview = state.assets.find(entry => entry.id === imageByModelId.get(asset.id));
+    const previewText = linkedPreview ? `${linkedPreview.displayName || linkedPreview.name} ${linkedPreview.description || ''} ${(linkedPreview.tags || []).join(' ')}` : '';
+    const text = `${asset.displayName || ''} ${asset.name} ${asset.description || ''} ${asset.creator || ''} ${asset.source || ''} ${asset.license || ''} ${asset.folderPath || ''} ${previewText} ${(asset.tags || []).join(' ')}`.toLowerCase();
     return projectOk && categoryOk && favoriteOk && folderOk && (!query || text.includes(query));
   });
-
   const collator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
   const sortBy = $('#asset-sort').value;
   const sorters = {
@@ -642,30 +661,35 @@ function renderAssets() {
     versions: (a, b) => (Number(b.versionCount) || b.versions?.length || 1) - (Number(a.versionCount) || a.versions?.length || 1)
   };
   filtered.sort(sorters[sortBy] || sorters.recent);
-  $('#asset-results-count').textContent = `Mostrando ${filtered.length} de ${state.assets.length} assets`;
+  $('#asset-results-count').textContent = `Mostrando ${filtered.length} de ${visibleAssets.length} assets`;
   const listView = state.assetLayout === 'list';
   $('#asset-grid').classList.toggle('asset-list-view', listView);
   $('#asset-view-grid').setAttribute('aria-pressed', String(!listView));
   $('#asset-view-list').setAttribute('aria-pressed', String(listView));
-
   $('#asset-grid').innerHTML = filtered.length ? filtered.map(asset => {
     const extension = fileExtension(asset.name);
     const isImage = (asset.mimeType || '').startsWith('image/');
     const isVideo = (asset.mimeType || '').startsWith('video/');
-    const preview = isImage
-      ? `<img src="/api/assets/${asset.id}/file" alt="${escapeHtml(asset.name)}" loading="lazy" />`
-      : isVideo
-        ? `<video src="/api/assets/${asset.id}/file" muted preload="metadata"></video>`
-        : ['glb', 'gltf'].includes(extension)
-          ? `<span class="asset-file-icon asset-3d-icon">3D</span>`
-          : `<span class="asset-file-icon">${assetIcon(asset.category)}</span>`;
+    const linkedImage = state.assets.find(entry => entry.id === imageByModelId.get(asset.id));
+    const preview = linkedImage
+      ? `<img class="asset-linked-cover" src="${assetFileUrl(linkedImage.id, linkedImage.currentVersion || 1)}" alt="Imagem de referência de ${escapeHtml(asset.displayName || asset.name)}" loading="lazy" />`
+      : isImage
+        ? `<img src="${assetFileUrl(asset.id, asset.currentVersion || 1)}" alt="${escapeHtml(asset.name)}" loading="lazy" />`
+        : isVideo
+          ? `<video src="${assetFileUrl(asset.id, asset.currentVersion || 1)}" muted preload="metadata"></video>`
+          : extension === 'glb'
+            ? `<model-viewer class="asset-model-preview" src="${assetFileUrl(asset.id, asset.currentVersion || 1)}" alt="${escapeHtml(asset.displayName || asset.name)}" camera-orbit="0deg 75deg auto" auto-rotate rotation-per-second="18deg" interaction-prompt="none" loading="lazy" reveal="auto" shadow-intensity="0.8"></model-viewer>`
+            : ['gltf', 'fbx', 'obj', 'stl', 'dae', 'blend', 'usd', 'usdz'].includes(extension)
+              ? `<span class="asset-file-icon asset-3d-icon">3D</span>`
+              : `<span class="asset-file-icon">${assetIcon(asset.category)}</span>`;
     const project = state.projects.find(item => item.id === asset.projectId);
     const versions = asset.versionCount || asset.versions?.length || 1;
-    return `<article class="asset-card"><button class="asset-card-open" type="button" data-asset-details="${asset.id}" aria-label="Ver detalhes de ${escapeHtml(asset.displayName || asset.name)}"><div class="asset-preview">${preview}<span class="asset-category">${escapeHtml(asset.category)}</span></div>
+    const linkedPreviewLabel = linkedImage ? '<span class="asset-preview-kind">IMAGEM DE REFERÊNCIA</span>' : '';
+    return `<article class="asset-card"><button class="asset-card-open" type="button" data-asset-details="${asset.id}" aria-label="Ver detalhes de ${escapeHtml(asset.displayName || asset.name)}"><div class="asset-preview">${preview}${linkedPreviewLabel}<span class="asset-category">${escapeHtml(asset.category)}</span></div>
       <div class="asset-info"><h3 title="${escapeHtml(asset.displayName || asset.name)}">${escapeHtml(asset.displayName || asset.name)}</h3><p title="${escapeHtml(asset.description || '')}">${escapeHtml(asset.description || project?.name || 'Sem descrição')}</p>
       <div class="asset-info-bottom"><span>${formatBytes(asset.size)} · v${asset.currentVersion || 1} · ${versions} versão(ões)</span><span>Detalhes →</span></div></div></button><div class="asset-card-actions"><button type="button" data-open-file="${asset.id}" title="Baixar arquivo">↓ Baixar</button><button type="button" class="favorite-toggle ${asset.favorite === true ? 'is-favorite' : ''}" data-toggle-favorite="${asset.id}" aria-pressed="${asset.favorite === true}" aria-label="${asset.favorite === true ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}" title="${asset.favorite === true ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}">${asset.favorite === true ? '★' : '☆'}</button><button type="button" data-delete-asset="${asset.id}" title="Excluir arquivo">×</button></div></article>`;
-  }).join('') : `<div class="no-results">${state.assets.length ? 'Nenhum asset corresponde aos filtros.' : 'Ainda não há arquivos na biblioteca.'}</div>`;
-  $('#assets-empty').classList.toggle('hidden', state.assets.length > 0);
+  }).join('') : `<div class="no-results">${visibleAssets.length ? 'Nenhum asset corresponde aos filtros.' : 'Ainda não há arquivos na biblioteca.'}</div>`;
+  $('#assets-empty').classList.toggle('hidden', visibleAssets.length > 0);
 }
 
 function openAssetDetails(assetId) {
