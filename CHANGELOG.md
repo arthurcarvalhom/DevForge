@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 0.4.0 — 08/12/2026
+
+- Iniciado o Game Content Studio como módulo separado do Asset Manager.
+- Adicionado cadastro, edição, listagem, filtros e exclusão de armas e armaduras.
+- Definidos atributos próprios para cada tipo e validação dos valores na API.
+- Dados de gameplay ficam em uma coleção própria em data/db.json e são vinculados a um projeto.
+- Exportação para Unreal Engine e Unity permanece planejada.
+
 ## 0.3.6 — 08/12/2026
 
 - Adicionada alternância entre visualização em grade e lista na biblioteca.
