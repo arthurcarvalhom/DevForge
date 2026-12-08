@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.3.3 — 08/12/2026
+
+- Adicionada edição dos metadados de assets existentes, sem reenviar o arquivo.
+- Incluído nome de exibição separado do nome do arquivo original.
+- A edição preserva os arquivos e o histórico de versões.
+
 ## 0.3.2 — 08/12/2026
 
 - Adicionados campos opcionais de autor/criador, origem e licença no envio de assets.
