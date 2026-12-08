@@ -1,6 +1,6 @@
 {
   "name": "devforge-mvp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Protótipo local do DevForge — workspace para desenvolvimento de jogos.",
   "type": "module",
