@@ -6,8 +6,9 @@
   <meta name="theme-color" content="#101218" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.1.2" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.1.2" />
+  <link rel="icon" href="/favicon.svg?v=0.2.0" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.2.0" />
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -28,7 +29,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.1.2</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.2.0</span></div>
       </div>
     </aside>
 
@@ -89,15 +90,47 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.1.2</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.2.0</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
   <dialog class="modal" id="project-modal"><form id="project-form"><div class="modal-heading"><div><div class="eyebrow">NOVO WORKSPACE</div><h2>Criar projeto</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="Fechar">×</button></div><label class="field-label">Nome do projeto<input id="project-name" name="name" maxlength="80" placeholder="Ex.: Meu RPG de fantasia" required /></label><label class="field-label">Descrição <span class="optional">(opcional)</span><textarea id="project-description" name="description" rows="3" maxlength="500" placeholder="Uma breve descrição do seu jogo..."></textarea></label><div class="modal-actions"><button class="button button-secondary" type="button" data-close-dialog>Cancelar</button><button class="button button-primary" id="save-project" type="submit">Criar projeto</button></div></form></dialog>
 
-  <dialog class="modal" id="upload-modal"><form id="upload-form"><div class="modal-heading"><div><div class="eyebrow">BIBLIOTECA DE ASSETS</div><h2>Adicionar arquivo</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="Fechar">×</button></div><label class="field-label">Projeto<select id="upload-project" required></select></label><label class="field-label">Arquivo<input id="asset-file" type="file" required /></label><label class="field-label">Categoria<select id="asset-category"><option>Modelos 3D</option><option>Imagens</option><option>Texturas</option><option>Animações</option><option>Áudio</option><option>Documentos</option><option>Outros</option></select></label><label class="field-label">Descrição <span class="optional">(opcional)</span><textarea id="asset-description" rows="2" maxlength="500" placeholder="Descreva este arquivo..."></textarea></label><label class="field-label">Tags <span class="optional">(separadas por vírgula)</span><input id="asset-tags" maxlength="300" placeholder="medieval, arma, versão-final" /></label><div class="upload-note">Os arquivos são salvos localmente nesta versão. Limite inicial: 500 MB por arquivo.</div><div class="modal-actions"><button class="button button-secondary" type="button" data-close-dialog>Cancelar</button><button class="button button-primary" id="save-asset" type="submit">Enviar arquivo</button></div></form></dialog>
+  <dialog class="modal" id="upload-modal"><form id="upload-form"><div class="modal-heading"><div><div class="eyebrow">BIBLIOTECA DE ASSETS</div><h2>Adicionar arquivo</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="Fechar">×</button></div><label class="field-label">Projeto<select id="upload-project" required></select></label><label class="field-label">Arquivo<input id="asset-file" type="file" required /></label><label class="field-label">Categoria<select id="asset-category"><option>Modelos 3D</option><option>Imagens</option><option>Texturas</option><option>Animações</option><option>Áudio</option><option>Documentos</option><option>Outros</option></select></label><label class="field-label">Descrição <span class="optional">(opcional)</span><textarea id="asset-description" rows="2" maxlength="500" placeholder="Descreva este arquivo..."></textarea></label><label class="field-label">Tags <span class="optional">(separadas por vírgula)</span><input id="asset-tags" maxlength="300" placeholder="medieval, arma, versão-final" /></label><div class="upload-note">Os arquivos são salvos localmente. Limite: 500 MB. Modelos GLB e glTF podem ser visualizados em 3D quando o modelo for autocontido.</div><div class="modal-actions"><button class="button button-secondary" type="button" data-close-dialog>Cancelar</button><button class="button button-primary" id="save-asset" type="submit">Enviar arquivo</button></div></form></dialog>
+
+  <dialog class="modal asset-detail-modal" id="asset-detail-modal">
+    <div class="asset-detail-shell">
+      <div class="modal-heading asset-detail-heading">
+        <div><div class="eyebrow">DETALHES DO ASSET</div><h2 id="asset-detail-title">Asset</h2><p id="asset-detail-subtitle" class="asset-detail-subtitle"></p></div>
+        <button class="icon-button" type="button" data-close-dialog aria-label="Fechar">×</button>
+      </div>
+      <div class="asset-detail-layout">
+        <section class="asset-detail-preview">
+          <div id="asset-detail-preview" class="asset-detail-preview-stage"><div class="asset-preview-placeholder">◇<span>Pré-visualização do asset</span></div></div>
+          <div class="asset-preview-caption" id="asset-preview-caption">Visualização do arquivo atual</div>
+        </section>
+        <aside class="asset-detail-info">
+          <div id="asset-detail-meta"></div>
+          <section class="version-manager">
+            <div class="detail-section-heading"><strong>Versões</strong><span id="version-count">1 versão</span></div>
+            <label class="field-label">Versão selecionada<select id="detail-version-select"></select></label>
+            <a class="button button-secondary button-wide" id="detail-download" href="#" download>Baixar versão selecionada</a>
+            <div class="version-upload-divider"></div>
+            <strong class="version-upload-title">Adicionar nova versão</strong>
+            <label class="field-label">Arquivo<input id="version-file" type="file" /></label>
+            <label class="field-label">Nota da versão <span class="optional">(opcional)</span><input id="version-note" maxlength="240" placeholder="Ex.: textura corrigida" /></label>
+            <button class="button button-primary button-wide" id="upload-version" type="button">Enviar nova versão</button>
+          </section>
+          <section class="version-history">
+            <div class="detail-section-heading"><strong>Histórico</strong><span>Mais recente primeiro</span></div>
+            <div id="asset-version-history" class="version-history-list"></div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.1.2" defer></script>
+  <script src="/app.js?v=0.2.0" defer></script>
 </body>
 </html>
