@@ -184,3 +184,8 @@ O formulário do Game Content Studio permite solicitar uma ficha preliminar de a
 O endpoint `/api/ai/chat` aceita `sessionKey` opcional. Quando fornecida, a sessão é mapeada em `atlasTaskConversations` no `data/db.json` e usa uma conversa exclusiva do ATLAS. A conversa geral mantém `atlasConversationId`, portanto tarefas de sugestão não são misturadas com o Assistente IA geral. O mapa local mantém até 40 sessões mais recentes; mensagens e históricos completos permanecem sob o gerenciamento do ATLAS. Sem `sessionKey`, o comportamento anterior do chat geral é preservado.
 
 O gerador do Game Content Studio oferece modo baseado em descrição e modo de ideia aleatória. Ambos respeitam tipo e categoria selecionados, consideram nomes de itens existentes e exigem revisão e salvamento manuais. A sessão é renovada ao abrir o formulário e ao mudar projeto/tipo/categoria.
+
+
+## Catálogo de conteúdo compacto (0.5.1)
+
+A grade do Game Content Studio exibe metadados essenciais e abre uma janela de detalhes por item. A janela separa a imagem de referência da prévia de modelo 3D real associada. GLB/glTF são mostrados com model-viewer; outros formatos permanecem associados e podem ser abertos no Asset Manager. Geração de imagens de referência e geração de malhas 3D permanecem dependentes de integração futura com provedores compatíveis.

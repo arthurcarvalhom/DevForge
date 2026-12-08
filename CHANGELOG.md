@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 0.5.1 — 08/12/2026
+
+- Simplificados os cards do Game Content Studio: miniatura, nome, tipo/categoria, raridade e projeto.
+- A ficha completa agora abre somente ao clicar no item, mantendo a grade mais compacta.
+- Criada uma janela de detalhes que separa a imagem de referência (como deveria ficar) da prévia do modelo 3D (como está no arquivo real).
+- GLB/glTF associados podem ser inspecionados com controles e rotação dentro da ficha do item; outros formatos seguem disponíveis no Asset Manager.
+- Documentada a dependência de um provedor externo/local para geração automática de imagens e modelos 3D; nenhum botão de geração fictício foi adicionado.
+- Atualizados package.json, API, terminal, identificadores de cache e documentação para 0.5.1.
+
 ## 0.5.0 — 08/12/2026
 
 - Adicionado o modo "Gerar ideia aleatória" no Game Content Studio, além da sugestão baseada em descrição.

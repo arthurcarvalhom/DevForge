@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#101218" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.0" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.0-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.1" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.1-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -30,7 +30,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.0</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.1</span></div>
       </div>
     </aside>
 
@@ -131,7 +131,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.5.0</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.5.1</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -267,7 +267,36 @@
     </form>
   </dialog>
 
+
+  <dialog class="modal content-detail-modal" id="game-content-detail-modal">
+    <div class="content-detail-shell">
+      <div class="modal-heading">
+        <div><div class="eyebrow">GAME CONTENT STUDIO · FICHA DO ITEM</div><h2 id="game-content-detail-title">Item</h2><p class="asset-detail-subtitle" id="game-content-detail-subtitle"></p></div>
+        <button class="icon-button" type="button" data-close-dialog aria-label="Fechar">×</button>
+      </div>
+      <div class="content-detail-preview-grid">
+        <section class="content-detail-preview-panel">
+          <div class="content-detail-panel-heading"><strong>Imagem de referência</strong><span>Como deveria ficar</span></div>
+          <div class="content-detail-reference-stage" id="game-content-detail-reference"></div>
+          <small class="content-detail-caption" id="game-content-detail-reference-caption"></small>
+        </section>
+        <section class="content-detail-preview-panel">
+          <div class="content-detail-panel-heading"><strong>Modelo 3D</strong><span>Como realmente está</span></div>
+          <div class="content-detail-model-stage" id="game-content-detail-model"></div>
+          <small class="content-detail-caption" id="game-content-detail-model-caption"></small>
+          <div id="game-content-detail-model-action"></div>
+        </section>
+      </div>
+      <div class="content-detail-information" id="game-content-detail-information"></div>
+      <div class="content-detail-actions">
+        <button class="button button-secondary" type="button" data-close-dialog>Fechar</button>
+        <button class="button button-secondary" id="game-content-detail-delete" type="button">Excluir</button>
+        <button class="button button-primary" id="game-content-detail-edit" type="button">Editar ficha</button>
+      </div>
+    </div>
+  </dialog>
+
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.0-ui" defer></script>
+  <script src="/app.js?v=0.5.1-ui" defer></script>
 </body>
 </html>

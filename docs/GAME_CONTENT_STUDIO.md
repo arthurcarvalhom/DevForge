@@ -1,4 +1,4 @@
-# Game Content Studio — versão 0.5.0
+# Game Content Studio — versão 0.5.1
 
 O módulo cadastra dados de gameplay sem misturá-los aos arquivos do Asset Manager.
 
@@ -47,6 +47,14 @@ O Asset Manager também oferece navegação pelas pastas virtuais dos arquivos. 
 - Cada sessão de criação usa uma conversa própria do ATLAS, separada da conversa geral do Assistente IA e das outras sessões de criação.
 - Os identificadores de sessões recentes são mantidos no banco local do DevForge; o histórico das conversas continua no ATLAS. O mapa local é limitado às 40 sessões mais recentes.
 - Aplicar uma sugestão apenas preenche o formulário; salvar continua sendo uma ação explícita.
+
+## Catálogo compacto e detalhes sob demanda (0.5.1)
+
+- Os cards do catálogo mostram somente miniatura, nome, categoria/tipo, raridade e projeto.
+- Clicar em um card abre a ficha detalhada em uma janela separada.
+- A ficha diferencia a imagem de referência (intenção visual) da prévia do modelo 3D associado (resultado atual).
+- A prévia 3D web funciona para GLB/glTF. Outros formatos continuam associados e podem ser abertos pelo Asset Manager.
+- A criação automática de imagens e malhas 3D ainda depende da integração de um provedor que realmente gere esses arquivos; a versão atual não apresenta botões falsos para essa função.
 
 ## Próximas etapas planejadas
 

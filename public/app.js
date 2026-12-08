@@ -351,6 +351,77 @@ function populateContentImageSelect(projectId, selectedAssetId = '') {
   select.value = available.some(asset => asset.id === selectedAssetId) ? selectedAssetId : '';
 }
 
+
+function openGameContentDetails(itemId) {
+  const item = state.gameContent.find(entry => entry.id === itemId);
+  if (!item) return;
+  const project = state.projects.find(entry => entry.id === item.projectId);
+  const reference = state.assets.find(asset => asset.id === item.linkedImageAssetId);
+  const model = state.assets.find(asset => asset.id === item.linkedAssetId);
+  const visual = item.visual || {};
+  const stats = item.stats || {};
+  const requirements = item.requirements || {};
+  const statRows = item.type === 'weapon'
+    ? [['Dano', stats.damage], ['Velocidade de ataque', stats.attackSpeed], ['Alcance', stats.range], ['Peso', stats.weight], ['Chance crítica', formatGameNumber(stats.criticalChance) + '%']]
+    : [['Defesa', stats.defense], ['Peso', stats.weight], ['Resistência física', formatGameNumber(stats.physicalResistance) + '%'], ['Resistência mágica', formatGameNumber(stats.magicResistance) + '%']];
+  const requirementRows = [['Nível', requirements.level], ['Força', requirements.strength], ['Destreza', requirements.dexterity], ['Inteligência', requirements.intelligence]]
+    .filter(([, value]) => value !== null && value !== undefined && Number(value) > 0);
+  const visualRows = [['Materiais', visual.materials], ['Cores', visual.colors], ['Aparência', visual.details]]
+    .filter(([, value]) => String(value || '').trim());
+  const esc = value => escapeHtml(value ?? '');
+  const referenceVersion = reference ? (reference.currentVersion || reference.versions?.at(-1)?.version || 1) : 0;
+  const referencePreview = reference
+    ? '<img src="' + assetFileUrl(reference.id, referenceVersion) + '" alt="Imagem de referência de ' + esc(item.name) + '" />'
+    : '<div class="content-detail-placeholder"><span>◇</span><strong>Sem imagem de referência</strong><small>A imagem que representa como o equipamento deve ficar será exibida aqui.</small></div>';
+  let modelPreview = '<div class="content-detail-placeholder"><span>3D</span><strong>Nenhum modelo associado</strong><small>Quando um modelo 3D for associado, a prévia real aparecerá aqui.</small></div>';
+  let modelName = '';
+  if (model) {
+    const version = (model.versions || []).find(entry => Number(entry.version) === Number(model.currentVersion)) || model.versions?.at(-1);
+    const fileName = version?.name || model.name || '';
+    const extension = fileExtension(fileName);
+    modelName = model.displayName || model.name;
+    if (['glb', 'gltf'].includes(extension)) {
+      modelPreview = '<model-viewer class="content-detail-model-viewer" src="' + assetFileUrl(model.id, model.currentVersion || 1) + '" alt="' + esc(modelName) + '" camera-controls auto-rotate rotation-per-second="18deg" interaction-prompt="none" shadow-intensity="0.9" loading="eager"></model-viewer>';
+    } else {
+      modelPreview = '<div class="content-detail-placeholder"><span>3D</span><strong>' + esc(modelName) + '</strong><small>O arquivo está associado, mas a prévia web ainda não oferece suporte ao formato .' + esc(extension) + '.</small></div>';
+    }
+  }
+
+  $('#game-content-detail-title').textContent = item.name;
+  $('#game-content-detail-subtitle').textContent = (CONTENT_LABELS[item.subtype] || item.subtype) + ' · ' + (CONTENT_LABELS[item.type] || item.type) + ' · ' + (CONTENT_LABELS[item.rarity] || item.rarity);
+  $('#game-content-detail-reference').innerHTML = referencePreview;
+  $('#game-content-detail-model').innerHTML = modelPreview;
+  $('#game-content-detail-reference-caption').textContent = reference
+    ? 'Referência visual · ' + (reference.displayName || reference.name)
+    : 'Referência visual ainda não adicionada';
+  $('#game-content-detail-model-caption').textContent = model
+    ? 'Modelo 3D real · ' + modelName
+    : 'Modelo 3D ainda não associado';
+  $('#game-content-detail-model-action').innerHTML = model
+    ? '<button type="button" class="button button-secondary button-wide" data-content-asset="' + esc(model.id) + '">Abrir no Asset Manager</button>'
+    : '<button type="button" class="button button-secondary button-wide" data-content-edit="' + esc(item.id) + '">Associar um modelo 3D</button>';
+
+  const description = item.description
+    ? '<section class="content-detail-section"><h3>Descrição</h3><p>' + esc(item.description) + '</p></section>'
+    : '';
+  const visualMarkup = visualRows.length
+    ? '<section class="content-detail-section"><h3>Detalhes visuais</h3>' + visualRows.map(([label, value]) => '<p><strong>' + label + ':</strong> ' + esc(value) + '</p>').join('') + '</section>'
+    : '';
+  const statsMarkup = '<section class="content-detail-section"><h3>Atributos de gameplay</h3><div class="content-detail-stat-grid">' +
+    statRows.map(([label, value]) => '<div><span>' + label + '</span><strong>' + esc(formatGameNumber(value)) + (label.includes('Chance') || label.includes('Resistência') ? '%' : '') + '</strong></div>').join('') +
+    '</div></section>';
+  const requirementsMarkup = requirementRows.length
+    ? '<section class="content-detail-section"><h3>Requisitos de uso</h3><div class="content-detail-requirements">' + requirementRows.map(([label, value]) => '<span><strong>' + label + '</strong> ' + esc(formatGameNumber(value)) + '</span>').join('') + '</div></section>'
+    : '';
+  const folder = item.folderPath || gameContentFolderPath(item.type, item.subtype, item.name);
+  $('#game-content-detail-information').innerHTML =
+    description + visualMarkup + statsMarkup + requirementsMarkup +
+    '<div class="content-detail-footnote"><span>Projeto</span><strong>' + esc(project?.name || 'Projeto não encontrado') + '</strong><span>Pasta virtual</span><strong>' + esc(folder) + '</strong></div>';
+  $('#game-content-detail-edit').dataset.contentEdit = item.id;
+  $('#game-content-detail-delete').dataset.contentDelete = item.id;
+  $('#game-content-detail-modal').showModal();
+}
+
 function renderGameContent() {
   const query = $('#game-content-search').value.trim().toLowerCase();
   const projectId = $('#game-content-project-filter').value;
@@ -363,67 +434,32 @@ function renderGameContent() {
     const folderOk = !folderPath || itemFolder === folderPath;
     const project = state.projects.find(entry => entry.id === item.projectId);
     const visual = item.visual || {};
-    const text = `${item.name} ${item.description || ''} ${visual.materials || ''} ${visual.colors || ''} ${visual.details || ''} ${project?.name || ''} ${CONTENT_LABELS[item.subtype] || item.subtype} ${CONTENT_LABELS[item.rarity] || item.rarity}`.toLowerCase();
+    const text = [
+      item.name, item.description || '', visual.materials || '', visual.colors || '', visual.details || '',
+      project?.name || '', CONTENT_LABELS[item.subtype] || item.subtype, CONTENT_LABELS[item.rarity] || item.rarity
+    ].join(' ').toLowerCase();
     return projectOk && typeOk && folderOk && (!query || text.includes(query));
   });
 
-  $('#game-content-count').textContent = `${filtered.length} de ${state.gameContent.length} itens`;
+  $('#game-content-count').textContent = filtered.length + ' de ' + state.gameContent.length + ' itens';
   $('#game-content-grid').innerHTML = filtered.map(item => {
     const project = state.projects.find(entry => entry.id === item.projectId);
-    const isWeapon = item.type === 'weapon';
-    const linkedAsset = state.assets.find(asset => asset.id === item.linkedAssetId);
-    const linkedImageAsset = state.assets.find(asset => asset.id === item.linkedImageAssetId);
-    const itemFolder = item.folderPath || gameContentFolderPath(item.type, item.subtype, item.name);
-    const statRows = isWeapon
-      ? [
-          ['Dano', formatGameNumber(item.stats.damage)],
-          ['Velocidade de ataque', formatGameNumber(item.stats.attackSpeed)],
-          ['Alcance', formatGameNumber(item.stats.range)],
-          ['Peso', formatGameNumber(item.stats.weight)],
-          ['Chance crítica', `${formatGameNumber(item.stats.criticalChance)}%`]
-        ]
-      : [
-          ['Defesa', formatGameNumber(item.stats.defense)],
-          ['Peso', formatGameNumber(item.stats.weight)],
-          ['Resistência física', `${formatGameNumber(item.stats.physicalResistance)}%`],
-          ['Resistência mágica', `${formatGameNumber(item.stats.magicResistance)}%`]
-        ];
-    const visual = item.visual || {};
-    const visualRows = [
-      ['Materiais', visual.materials],
-      ['Cores', visual.colors],
-      ['Aparência', visual.details]
-    ].filter(([, value]) => String(value || '').trim());
-    const visualMarkup = visualRows.length
-      ? `<div class="content-extra-info"><span class="content-extra-title">DETALHES VISUAIS</span>${visualRows.map(([label, value]) => `<p><strong>${label}:</strong> ${escapeHtml(value)}</p>`).join('')}</div>`
-      : '';
-    const requirementRows = [
-      ['Nível', item.requirements?.level],
-      ['Força', item.requirements?.strength],
-      ['Destreza', item.requirements?.dexterity],
-      ['Inteligência', item.requirements?.intelligence]
-    ].filter(([, value]) => value !== null && value !== undefined && Number(value) > 0);
-    const requirementsMarkup = requirementRows.length
-      ? `<div class="content-requirements"><span class="content-extra-title">REQUISITOS DE USO</span><div>${requirementRows.map(([label, value]) => `<span class="content-requirement-chip"><strong>${label}</strong> ${formatGameNumber(value)}</span>`).join('')}</div></div>`
-      : '';
-    return `<article class="content-card">
-      <div class="content-card-top">
-        <div class="content-symbol ${linkedImageAsset ? 'content-symbol-image' : ''}">${linkedImageAsset
-          ? `<img src="${assetFileUrl(linkedImageAsset.id, linkedImageAsset.currentVersion || 1)}" alt="Imagem de referência de ${escapeHtml(item.name)}" loading="lazy" />`
-          : (isWeapon ? '⚔' : '◇')}</div>
-        <div class="content-card-heading"><strong>${escapeHtml(item.name)}</strong><span>${CONTENT_LABELS[item.subtype] || item.subtype} · ${CONTENT_LABELS[item.type] || item.type}</span></div>
-        <span class="content-rarity rarity-${escapeHtml(item.rarity)}">${CONTENT_LABELS[item.rarity] || item.rarity}</span>
-      </div>
-      <p class="content-description">${escapeHtml(item.description || 'Sem descrição.')}</p>
-      ${visualMarkup}
-      ${requirementsMarkup}
-      <div class="content-folder-path"><span>PASTA DO PROJETO</span><strong>▰ ${escapeHtml(itemFolder)}</strong></div>
-      <div class="content-stat-grid">${statRows.map(([label, value]) => `<div><span>${label}</span><strong>${value}</strong></div>`).join('')}</div>
-      <div class="content-linked-model">${linkedAsset
-        ? `<span>Modelo 3D</span><button type="button" data-content-asset="${escapeHtml(linkedAsset.id)}">${escapeHtml(linkedAsset.displayName || linkedAsset.name)} · Abrir</button>`
-        : '<span>Modelo 3D</span><small>Não associado</small>'}</div>
-      <div class="content-card-footer"><span>${escapeHtml(project?.name || 'Projeto não encontrado')}</span><div><button type="button" data-content-edit="${item.id}">Editar</button><button type="button" data-content-delete="${item.id}">Excluir</button></div></div>
-    </article>`;
+    const linkedImage = state.assets.find(asset => asset.id === item.linkedImageAssetId);
+    const imageVersion = linkedImage ? (linkedImage.currentVersion || linkedImage.versions?.at(-1)?.version || 1) : 0;
+    const thumbnail = linkedImage
+      ? '<img src="' + assetFileUrl(linkedImage.id, imageVersion) + '" alt="" loading="lazy" />'
+      : '<span>' + (item.type === 'weapon' ? '⚔' : '◇') + '</span>';
+    return '<article class="content-card content-card-compact">' +
+      '<button type="button" class="content-card-open" data-content-details="' + escapeHtml(item.id) + '" aria-label="Abrir detalhes de ' + escapeHtml(item.name) + '">' +
+        '<div class="content-card-top">' +
+          '<div class="content-symbol ' + (linkedImage ? 'content-symbol-image' : '') + '">' + thumbnail + '</div>' +
+          '<div class="content-card-heading"><strong title="' + escapeHtml(item.name) + '">' + escapeHtml(item.name) + '</strong>' +
+            '<span>' + escapeHtml(CONTENT_LABELS[item.subtype] || item.subtype) + ' · ' + escapeHtml(CONTENT_LABELS[item.type] || item.type) + '</span></div>' +
+          '<span class="content-rarity rarity-' + escapeHtml(item.rarity) + '">' + escapeHtml(CONTENT_LABELS[item.rarity] || item.rarity) + '</span>' +
+        '</div>' +
+        '<div class="content-card-open-footer"><span>' + escapeHtml(project?.name || 'Projeto não encontrado') + '</span><span>Ver detalhes <b>→</b></span></div>' +
+      '</button>' +
+    '</article>';
   }).join('');
 
   $('#game-content-empty').classList.toggle('hidden', filtered.length > 0);
@@ -1397,6 +1433,18 @@ function bindEvents() {
   $('#game-content-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-empty-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-form').addEventListener('submit', saveGameContent);
+  $('#game-content-detail-edit').addEventListener('click', () => {
+    const itemId = $('#game-content-detail-edit').dataset.contentEdit;
+    $('#game-content-detail-modal').close();
+    openGameContentModal(itemId);
+  });
+  $('#game-content-detail-delete').addEventListener('click', () => {
+    const itemId = $('#game-content-detail-delete').dataset.contentDelete;
+    deleteGameContent(itemId);
+  });
+  $('#game-content-detail-modal').addEventListener('click', event => {
+    if (event.target === $('#game-content-detail-modal')) $('#game-content-detail-modal').close('backdrop');
+  });
   $('#game-content-modal').addEventListener('close', () => {
     if (state.contentGenerationBusy) clearContentSuggestion('Geração interrompida porque o formulário foi fechado.');
   });
@@ -1468,7 +1516,13 @@ function bindEvents() {
     }
     const contentAsset = event.target.closest('[data-content-asset]');
     if (contentAsset) {
+      $('#game-content-detail-modal').close();
       openAssetDetails(contentAsset.dataset.contentAsset);
+      return;
+    }
+    const contentDetails = event.target.closest('[data-content-details]');
+    if (contentDetails) {
+      openGameContentDetails(contentDetails.dataset.contentDetails);
       return;
     }
     const contentEdit = event.target.closest('[data-content-edit]');
