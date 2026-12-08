@@ -318,6 +318,10 @@ function bindEvents() {
   $$('.nav-item').forEach(button => button.addEventListener('click', () => setView(button.dataset.view)));
   $$('[data-go]').forEach(button => button.addEventListener('click', () => setView(button.dataset.go)));
   ['#new-project-top', '#new-project-list', '#empty-create-project', '#projects-create-empty'].forEach(id => $(id).addEventListener('click', openProjectModal));
+  // Botões de cancelar/fechar não devem submeter o formulário nem disparar required.
+  $$('[data-close-dialog]').forEach(button => {
+    button.addEventListener('click', () => button.closest('dialog')?.close('cancel'));
+  });
   $('#project-form').addEventListener('submit', createProject);
   $('#upload-asset-top').addEventListener('click', openUploadModal);
   $('#upload-form').addEventListener('submit', uploadAsset);
