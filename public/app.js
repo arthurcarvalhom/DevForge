@@ -30,6 +30,18 @@ function formatDate(date) {
   catch { return ''; }
 }
 
+function sourceMarkup(value = '') {
+  const source = String(value || '').trim();
+  if (!source) return '<span class="detail-muted">Não informada</span>';
+  try {
+    const url = new URL(source);
+    if (!['http:', 'https:'].includes(url.protocol)) return escapeHtml(source);
+    return `<a class="detail-source-link" href="${escapeHtml(url.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source)}</a>`;
+  } catch {
+    return escapeHtml(source);
+  }
+}
+
 function fileExtension(name = '') {
   const match = String(name).toLowerCase().match(/\.([a-z0-9]{1,12})$/);
   return match ? match[1] : 'sem extensão';
@@ -169,7 +181,7 @@ function renderAssets() {
   const filtered = state.assets.filter(asset => {
     const projectOk = !projectId || asset.projectId === projectId;
     const categoryOk = category === 'Todas' || asset.category === category;
-    const text = `${asset.name} ${asset.description || ''} ${(asset.tags || []).join(' ')}`.toLowerCase();
+    const text = `${asset.name} ${asset.description || ''} ${asset.creator || ''} ${asset.source || ''} ${asset.license || ''} ${(asset.tags || []).join(' ')}`.toLowerCase();
     return projectOk && categoryOk && (!query || text.includes(query));
   });
   $('#asset-grid').innerHTML = filtered.length ? filtered.map(asset => {
@@ -231,6 +243,15 @@ function renderAssetDetails() {
   ];
   $('#asset-detail-meta').innerHTML = `<div class="detail-section-heading"><strong>Informações técnicas</strong><span>${asset.versionCount || versions.length} versão(ões)</span></div>
     <div class="technical-info-grid">${rows.map(([label,value]) => `<div class="technical-info-item"><span>${label}</span><strong>${escapeHtml(value)}</strong></div>`).join('')}</div>
+    <div class="asset-rights">
+      <div class="detail-section-heading"><strong>Origem e licença</strong><span>Informações de uso</span></div>
+      <div class="technical-info-grid asset-rights-grid">
+        <div class="technical-info-item"><span>Autor / criador</span><strong>${escapeHtml(asset.creator || 'Não informado')}</strong></div>
+        <div class="technical-info-item"><span>Licença</span><strong>${escapeHtml(asset.license || 'Não informada')}</strong></div>
+        <div class="technical-info-item asset-rights-source"><span>Origem</span><strong>${sourceMarkup(asset.source)}</strong></div>
+      </div>
+      <p class="rights-notice ${(!asset.license || /desconhecid|não informad|nao informad|não verificad|nao verificad/i.test(asset.license)) ? 'rights-warning' : ''}">${(!asset.license || /desconhecid|não informad|nao informad|não verificad|nao verificad/i.test(asset.license)) ? 'Licença não informada ou não verificada. Não publique este asset na biblioteca compartilhada antes de confirmar os direitos de redistribuição.' : 'Confira os termos da licença original, incluindo atribuição, uso comercial e redistribuição.'}</p>
+    </div>
     <div class="detail-tags"><span class="detail-label">TAGS</span><div class="detail-tag-list">${tags}</div></div>
     <div class="detail-description"><span class="detail-label">DESCRIÇÃO</span><p>${escapeHtml(asset.description || 'Nenhuma descrição cadastrada.')}</p></div>`;
 
@@ -311,6 +332,9 @@ function openUploadModal() {
   $('#asset-file').value = '';
   $('#asset-description').value = '';
   $('#asset-tags').value = '';
+  $('#asset-creator').value = '';
+  $('#asset-source').value = '';
+  $('#asset-license').value = '';
   populateProjectSelects();
   uploadModal.showModal();
 }
@@ -333,7 +357,10 @@ async function uploadAsset(event) {
         'X-File-Name': encodeURIComponent(file.name),
         'X-Asset-Category': encodeURIComponent($('#asset-category').value),
         'X-Asset-Description': encodeURIComponent($('#asset-description').value),
-        'X-Asset-Tags': encodeURIComponent($('#asset-tags').value)
+        'X-Asset-Tags': encodeURIComponent($('#asset-tags').value),
+        'X-Asset-Creator': encodeURIComponent($('#asset-creator').value),
+        'X-Asset-Source': encodeURIComponent($('#asset-source').value),
+        'X-Asset-License': encodeURIComponent($('#asset-license').value)
       },
       body: file
     });
