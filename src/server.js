@@ -38,7 +38,21 @@ const MIME_TYPES = {
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
   '.pdf': 'application/pdf',
-  '.txt': 'text/plain; charset=utf-8'
+  '.txt': 'text/plain; charset=utf-8',
+  '.glb': 'model/gltf-binary',
+  '.gltf': 'model/gltf+json',
+  '.fbx': 'application/octet-stream',
+  '.obj': 'text/plain; charset=utf-8',
+  '.mtl': 'text/plain; charset=utf-8',
+  '.stl': 'model/stl',
+  '.dae': 'model/vnd.collada+xml',
+  '.blend': 'application/octet-stream',
+  '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.zip': 'application/zip',
+  '.tga': 'image/x-tga',
+  '.psd': 'image/vnd.adobe.photoshop'
 };
 
 function loadEnv(filePath) {
@@ -142,6 +156,56 @@ function contentTypeFor(fileName, fallback = 'application/octet-stream') {
   return MIME_TYPES[path.extname(fileName).toLowerCase()] || fallback;
 }
 
+function getAssetVersions(asset) {
+  if (Array.isArray(asset.versions) && asset.versions.length) {
+    return [...asset.versions].sort((a, b) => Number(a.version) - Number(b.version));
+  }
+  // Compatibilidade com assets criados antes do histórico de versões.
+  return [{
+    version: 1,
+    name: asset.name || asset.originalName || 'arquivo',
+    originalName: asset.originalName || asset.name || 'arquivo',
+    storageName: asset.storageName,
+    mimeType: asset.mimeType || contentTypeFor(asset.name),
+    size: Number(asset.size) || 0,
+    uploadedAt: asset.createdAt || new Date(0).toISOString(),
+    note: 'Versão inicial'
+  }];
+}
+
+function normalizeAssetRecord(asset) {
+  const versions = getAssetVersions(asset);
+  return {
+    ...asset,
+    versions,
+    currentVersion: Number(asset.currentVersion) || versions.at(-1)?.version || 1,
+    versionCount: versions.length
+  };
+}
+
+async function saveStreamToStorage(req, storageName) {
+  const target = path.join(STORAGE_DIR, storageName);
+  let size = 0;
+  const limiter = new Transform({
+    transform(chunk, _encoding, callback) {
+      size += chunk.length;
+      if (size > MAX_UPLOAD_BYTES) callback(Object.assign(new Error('O arquivo ultrapassa o limite configurado.'), { code: 'UPLOAD_LIMIT' }));
+      else callback(null, chunk);
+    }
+  });
+  try {
+    await pipeline(req, limiter, fs.createWriteStream(target, { flags: 'wx' }));
+    if (size === 0) {
+      await fsp.rm(target, { force: true });
+      throw Object.assign(new Error('O arquivo está vazio.'), { code: 'EMPTY_UPLOAD' });
+    }
+    return size;
+  } catch (error) {
+    await fsp.rm(target, { force: true }).catch(() => {});
+    throw error;
+  }
+}
+
 async function serveStatic(req, res, pathname) {
   const requestedPath = pathname === '/' ? '/index.html' : pathname;
   let decoded;
@@ -170,7 +234,7 @@ async function serveStatic(req, res, pathname) {
 async function handleApi(req, res, url) {
   const pathname = url.pathname;
   if (pathname === '/api/health' && req.method === 'GET') {
-    return sendJson(res, 200, { name: 'DevForge', version: '0.1.2', mode: 'local', timestamp: new Date().toISOString() });
+    return sendJson(res, 200, { name: 'DevForge', version: '0.2.0', mode: 'local', timestamp: new Date().toISOString() });
   }
 
   if (pathname === '/api/projects' && req.method === 'GET') {
@@ -203,7 +267,7 @@ async function handleApi(req, res, url) {
     if (projectId) assets = assets.filter(asset => asset.projectId === projectId);
     if (category && category !== 'Todas') assets = assets.filter(asset => asset.category === category);
     if (query) assets = assets.filter(asset => `${asset.name} ${asset.description} ${(asset.tags || []).join(' ')}`.toLowerCase().includes(query));
-    assets = [...assets].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    assets = [...assets].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(normalizeAssetRecord);
     return sendJson(res, 200, { assets });
   }
 
@@ -221,45 +285,76 @@ async function handleApi(req, res, url) {
     const id = randomUUID();
     const extension = path.extname(originalName).slice(0, 16);
     const storageName = `${id}${extension}`;
-    const target = path.join(STORAGE_DIR, storageName);
-    let size = 0;
-    const limiter = new Transform({
-      transform(chunk, _encoding, callback) {
-        size += chunk.length;
-        if (size > MAX_UPLOAD_BYTES) callback(Object.assign(new Error('O arquivo ultrapassa o limite configurado.'), { code: 'UPLOAD_LIMIT' }));
-        else callback(null, chunk);
-      }
-    });
+    let size;
     try {
-      await pipeline(req, limiter, fs.createWriteStream(target, { flags: 'wx' }));
-      if (size === 0) {
-        await fsp.rm(target, { force: true });
-        return sendError(res, 400, 'O arquivo está vazio.');
-      }
+      size = await saveStreamToStorage(req, storageName);
     } catch (error) {
-      await fsp.rm(target, { force: true }).catch(() => {});
       if (error.code === 'UPLOAD_LIMIT') return sendError(res, 413, `Arquivo maior que o limite de ${Math.floor(MAX_UPLOAD_BYTES / 1024 / 1024)} MB.`);
+      if (error.code === 'EMPTY_UPLOAD') return sendError(res, 400, 'O arquivo está vazio.');
       if (error.code === 'ECONNRESET' || error.code === 'EPIPE') return;
       console.error('Falha no upload:', error);
       return sendError(res, 500, 'Não foi possível salvar o arquivo.');
     }
+    const uploadedAt = new Date().toISOString();
+    const mimeType = contentTypeFor(originalName, req.headers['content-type'] || 'application/octet-stream');
+    const initialVersion = {
+      version: 1, name: originalName, originalName, storageName, mimeType, size,
+      uploadedAt, note: 'Versão inicial'
+    };
     const asset = {
-      id,
-      projectId,
-      name: originalName,
-      category,
-      description,
-      tags,
-      originalName,
-      storageName,
-      mimeType: req.headers['content-type'] || 'application/octet-stream',
-      size,
-      createdAt: new Date().toISOString()
+      id, projectId, name: originalName, category, description, tags, originalName,
+      storageName, mimeType, size, createdAt: uploadedAt, currentVersion: 1,
+      versions: [initialVersion]
     };
     store.assets.push(asset);
     project.updatedAt = asset.createdAt;
     await writeStore(store);
     return sendJson(res, 201, { asset });
+  }
+
+  const versionUploadMatch = pathname.match(/^\/api\/assets\/([a-f0-9-]+)\/versions$/i);
+  if (versionUploadMatch && req.method === 'POST') {
+    const id = versionUploadMatch[1];
+    const store = await readStore();
+    const asset = store.assets.find(item => item.id === id);
+    if (!asset) return sendError(res, 404, 'Asset não encontrado.');
+
+    const originalName = safeFileName(decodeHeader(req.headers['x-file-name'], asset.name || 'arquivo'));
+    const extension = path.extname(originalName).slice(0, 16);
+    const storageName = `${randomUUID()}${extension}`;
+    let size;
+    try {
+      size = await saveStreamToStorage(req, storageName);
+    } catch (error) {
+      if (error.code === 'UPLOAD_LIMIT') return sendError(res, 413, `Arquivo maior que o limite de ${Math.floor(MAX_UPLOAD_BYTES / 1024 / 1024)} MB.`);
+      if (error.code === 'EMPTY_UPLOAD') return sendError(res, 400, 'O arquivo está vazio.');
+      if (error.code === 'ECONNRESET' || error.code === 'EPIPE') return;
+      console.error('Falha ao enviar nova versão:', error);
+      return sendError(res, 500, 'Não foi possível salvar a nova versão.');
+    }
+
+    const versions = getAssetVersions(asset);
+    const versionNumber = versions.reduce((max, item) => Math.max(max, Number(item.version) || 0), 0) + 1;
+    const uploadedAt = new Date().toISOString();
+    const version = {
+      version: versionNumber, name: originalName, originalName, storageName,
+      mimeType: contentTypeFor(originalName, req.headers['content-type'] || 'application/octet-stream'),
+      size, uploadedAt,
+      note: cleanText(decodeHeader(req.headers['x-version-note'], ''), 240) || `Versão ${versionNumber}`
+    };
+
+    asset.versions = [...versions, version];
+    asset.currentVersion = versionNumber;
+    asset.name = originalName;
+    asset.originalName = originalName;
+    asset.storageName = storageName;
+    asset.mimeType = version.mimeType;
+    asset.size = size;
+    asset.updatedAt = uploadedAt;
+    const project = store.projects.find(item => item.id === asset.projectId);
+    if (project) project.updatedAt = uploadedAt;
+    await writeStore(store);
+    return sendJson(res, 201, { asset: normalizeAssetRecord(asset), version });
   }
 
   const deleteMatch = pathname.match(/^\/api\/assets\/([a-f0-9-]+)$/i);
@@ -269,7 +364,11 @@ async function handleApi(req, res, url) {
     const index = store.assets.findIndex(asset => asset.id === id);
     if (index < 0) return sendError(res, 404, 'Asset não encontrado.');
     const [asset] = store.assets.splice(index, 1);
-    await fsp.rm(path.join(STORAGE_DIR, asset.storageName), { force: true }).catch(() => {});
+    const versions = getAssetVersions(asset);
+    await Promise.all(versions.map(version => {
+      const storedName = version.storageName || asset.storageName;
+      return storedName ? fsp.rm(path.join(STORAGE_DIR, path.basename(storedName)), { force: true }).catch(() => {}) : Promise.resolve();
+    }));
     await writeStore(store);
     return sendJson(res, 200, { ok: true });
   }
@@ -279,15 +378,21 @@ async function handleApi(req, res, url) {
     const store = await readStore();
     const asset = store.assets.find(item => item.id === fileMatch[1]);
     if (!asset) return sendError(res, 404, 'Arquivo não encontrado.');
-    const filePath = path.join(STORAGE_DIR, path.basename(asset.storageName));
+    const versions = getAssetVersions(asset);
+    const requestedVersion = Number(url.searchParams.get('version')) || Number(asset.currentVersion) || versions.at(-1)?.version || 1;
+    const selectedVersion = versions.find(version => Number(version.version) === requestedVersion);
+    if (!selectedVersion) return sendError(res, 404, 'Versão não encontrada.');
+    const selectedName = selectedVersion.name || selectedVersion.originalName || asset.name;
+    const storageName = selectedVersion.storageName || asset.storageName;
+    const filePath = path.join(STORAGE_DIR, path.basename(storageName));
     try {
       const stat = await fsp.stat(filePath);
       res.writeHead(200, {
-        'Content-Type': asset.mimeType || contentTypeFor(asset.name),
+        'Content-Type': selectedVersion.mimeType || contentTypeFor(selectedName, asset.mimeType),
         'Content-Length': stat.size,
-        'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(asset.name)}`,
+        'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(selectedName)}`,
         'X-Content-Type-Options': 'nosniff',
-        'Cache-Control': 'private, max-age=3600'
+        'Cache-Control': 'no-store'
       });
       fs.createReadStream(filePath).pipe(res);
     } catch {
@@ -505,7 +610,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log('');
-  console.log('  DEVFORGE MVP 0.1.2');
+  console.log('  DEVFORGE MVP 0.2.0');
   console.log(`  Aplicação: http://${HOST}:${PORT}`);
   console.log(AI_PROVIDER === 'atlas' ? `  Integração IA: ATLAS (${ATLAS_BASE_URL})` : `  Integração IA: Ollama (${OLLAMA_BASE_URL}, ${OLLAMA_MODEL})`);
   console.log('  Modo local: os dados e arquivos ficam nesta máquina.');
