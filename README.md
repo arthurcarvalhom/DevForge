@@ -1,4 +1,4 @@
-# DevForge — Preview 0.4.6
+# DevForge — Preview 0.4.7
 
 Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace atual continua concentrado no **Asset Manager** e possui integração experimental com o ATLAS local.
 
@@ -37,6 +37,13 @@ O encerrador valida o caminho do processo e para somente o servidor iniciado pel
 - O workspace existente foi mantido em `/app`.
 - A proposta de planos está identificada como futura: não há cadastro, assinatura nem cobrança nesta versão.
 - O Game Content Studio permite cadastrar armas e armaduras localmente; exportação para engines, personagens e demais categorias ainda não estão disponíveis.
+
+## Novidades 0.4.7
+
+- Adicionado navegador em árvore das pastas virtuais do Asset Manager, com contagem de assets por pasta e subpastas.
+- Clique em uma pasta para filtrar os arquivos dela e de suas subpastas; há também filtros para todas as pastas e assets sem pasta.
+- A ficha do asset permite movê-lo para uma pasta existente ou digitar um novo caminho.
+- A movimentação altera somente o caminho virtual no projeto; o arquivo armazenado e o histórico de versões permanecem intactos.
 
 ## Novidades 0.4.6
 
@@ -90,7 +97,7 @@ O encerrador valida o caminho do processo e para somente o servidor iniciado pel
 - Upload e organização de arquivos por categoria, descrição e tags.
 - Metadados de origem, autor/criador e licença, exibidos na ficha técnica.
 - Edição de nome de exibição, categoria, descrição, tags e informações de licença sem reenviar o arquivo.
-- Busca e filtros por projeto, categoria e favoritos; ordenação por data, nome, tamanho e quantidade de versões; visualização em grade ou lista.
+- Busca e filtros por projeto, categoria, favoritos e pastas virtuais; navegador hierárquico de pastas; ordenação por data, nome, tamanho e quantidade de versões; visualização em grade ou lista.
 - Visualização de imagens e vídeos compatíveis.
 - Pré-visualização interativa de modelos GLB e glTF.
 - Ficha técnica e histórico de versões.

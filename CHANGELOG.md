@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 0.4.7 — 08/12/2026
+
+- Adicionado navegador hierárquico das pastas virtuais com contagem de assets por pasta e subpastas.
+- A seleção de uma pasta filtra seus arquivos e todo o conteúdo abaixo dela.
+- Adicionada opção para exibir assets sem pasta.
+- A ficha do asset permite mover o arquivo para pastas existentes ou informar um novo caminho virtual.
+- A movimentação altera somente metadados: o arquivo original e o histórico de versões são preservados.
+
 ## 0.4.6 — 08/12/2026
 
 - Adicionados campos visuais separados da descrição geral: materiais, cores e detalhes da aparência.

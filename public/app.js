@@ -4,6 +4,7 @@ const state = {
   gameContent: [],
   editingContentId: null,
   assetLayout: 'grid',
+  assetFolderFilter: '',
   selectedView: 'overview',
   aiConnected: false,
   aiModelAvailable: false,
@@ -570,17 +571,78 @@ async function deleteGameContent(itemId) {
   }
 }
 
+function renderAssetFolderBrowser() {
+  const browser = $('#asset-folder-browser');
+  if (!browser) return;
+
+  const projectId = $('#asset-project-filter').value;
+  const scopedAssets = state.assets.filter(asset => !projectId || asset.projectId === projectId);
+  const folderPaths = new Set();
+
+  for (const asset of scopedAssets) {
+    const segments = String(asset.folderPath || '').split('/').map(part => part.trim()).filter(Boolean);
+    for (let index = 1; index <= segments.length; index += 1) {
+      folderPaths.add(segments.slice(0, index).join('/'));
+    }
+  }
+
+  if (state.assetFolderFilter !== '' && state.assetFolderFilter !== '__none__' && !folderPaths.has(state.assetFolderFilter)) {
+    state.assetFolderFilter = '';
+  }
+
+  const countInside = folderPath => scopedAssets.filter(asset => {
+    const currentPath = String(asset.folderPath || '').trim();
+    return currentPath === folderPath || currentPath.startsWith(`${folderPath}/`);
+  }).length;
+
+  const allSelected = state.assetFolderFilter === '';
+  const noFolderSelected = state.assetFolderFilter === '__none__';
+  const folders = [...folderPaths].sort((a, b) => {
+    const depth = a.split('/').length - b.split('/').length;
+    return depth || a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' });
+  });
+
+  browser.innerHTML = `
+    <div class="asset-folder-heading">
+      <strong>Pastas do projeto</strong>
+      <span>Navegue pela biblioteca</span>
+    </div>
+    <button type="button" class="asset-folder-item ${allSelected ? 'is-active' : ''}" data-asset-folder-filter="" aria-pressed="${allSelected}">
+      <span class="asset-folder-label"><span class="asset-folder-icon">▦</span>Todas as pastas</span>
+      <span class="asset-folder-count">${scopedAssets.length}</span>
+    </button>
+    ${folders.map(folderPath => {
+      const depth = folderPath.split('/').length - 1;
+      const folderName = folderPath.split('/').at(-1);
+      const selected = state.assetFolderFilter === folderPath;
+      return `<button type="button" class="asset-folder-item ${selected ? 'is-active' : ''}" style="padding-left:${12 + depth * 14}px" data-asset-folder-filter="${escapeHtml(folderPath)}" title="${escapeHtml(folderPath)}" aria-pressed="${selected}">
+        <span class="asset-folder-label"><span class="asset-folder-icon">▰</span>${escapeHtml(folderName)}</span>
+        <span class="asset-folder-count">${countInside(folderPath)}</span>
+      </button>`;
+    }).join('')}
+    <button type="button" class="asset-folder-item ${noFolderSelected ? 'is-active' : ''}" data-asset-folder-filter="__none__" aria-pressed="${noFolderSelected}">
+      <span class="asset-folder-label"><span class="asset-folder-icon">▱</span>Sem pasta</span>
+      <span class="asset-folder-count">${scopedAssets.filter(asset => !String(asset.folderPath || '').trim()).length}</span>
+    </button>
+    <p class="asset-folder-hint">Para criar uma nova pasta, mova um asset e informe um caminho que ainda não existe.</p>
+  `;
+}
+
 function renderAssets() {
   const query = $('#asset-search').value.trim().toLowerCase();
   const projectId = $('#asset-project-filter').value;
   const category = $('#asset-category-filter').value;
   const favoritesOnly = $('#asset-favorites-only').checked;
+  renderAssetFolderBrowser();
   const filtered = state.assets.filter(asset => {
     const projectOk = !projectId || asset.projectId === projectId;
     const categoryOk = category === 'Todas' || asset.category === category;
     const favoriteOk = !favoritesOnly || asset.favorite === true;
-    const text = `${asset.displayName || ''} ${asset.name} ${asset.description || ''} ${asset.creator || ''} ${asset.source || ''} ${asset.license || ''} ${(asset.tags || []).join(' ')}`.toLowerCase();
-    return projectOk && categoryOk && favoriteOk && (!query || text.includes(query));
+    const currentFolder = String(asset.folderPath || '').trim();
+    const folderOk = state.assetFolderFilter === ''
+      || (state.assetFolderFilter === '__none__' ? !currentFolder : currentFolder === state.assetFolderFilter || currentFolder.startsWith(`${state.assetFolderFilter}/`));
+    const text = `${asset.displayName || ''} ${asset.name} ${asset.description || ''} ${asset.creator || ''} ${asset.source || ''} ${asset.license || ''} ${asset.folderPath || ''} ${(asset.tags || []).join(' ')}`.toLowerCase();
+    return projectOk && categoryOk && favoriteOk && folderOk && (!query || text.includes(query));
   });
 
   const collator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
@@ -628,6 +690,21 @@ function openAssetDetails(assetId) {
   $('#detail-version-select').value = String(asset.currentVersion || 1);
   renderAssetDetails();
   assetDetailModal.showModal();
+}
+
+function populateAssetFolderSuggestions(projectId) {
+  const datalist = $('#asset-folder-suggestions');
+  if (!datalist) return;
+  const paths = new Set();
+  for (const asset of state.assets.filter(entry => entry.projectId === projectId)) {
+    const segments = String(asset.folderPath || '').split('/').map(part => part.trim()).filter(Boolean);
+    for (let index = 1; index <= segments.length; index += 1) {
+      paths.add(segments.slice(0, index).join('/'));
+    }
+  }
+  datalist.innerHTML = [...paths]
+    .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' }))
+    .map(folder => `<option value="${escapeHtml(folder)}"></option>`).join('');
 }
 
 function renderAssetDetails() {
@@ -695,6 +772,8 @@ function renderAssetDetails() {
   $('#edit-asset-creator').value = asset.creator || '';
   $('#edit-asset-source').value = asset.source || '';
   $('#edit-asset-license').value = asset.license || '';
+  populateAssetFolderSuggestions(asset.projectId);
+  $('#edit-asset-folder').value = asset.folderPath || '';
   $('#asset-version-history').innerHTML = versions.slice().reverse().map(version =>
     `<div class="version-history-item ${Number(version.version) === Number(asset.currentVersion || versions.at(-1).version) ? 'is-current' : ''}"><span class="version-marker">v${version.version}</span><div><strong>${escapeHtml(version.note || `Versão ${version.version}`)}</strong><small>${escapeHtml(version.name || asset.name)} · ${formatBytes(version.size || 0)}</small><small>${escapeHtml(formatDate(version.uploadedAt || asset.createdAt))}</small></div></div>`
   ).join('');
@@ -721,7 +800,8 @@ async function saveAssetMetadata(event) {
         tags: $('#edit-asset-tags').value.split(',').map(tag => tag.trim()).filter(Boolean),
         creator: $('#edit-asset-creator').value,
         source: $('#edit-asset-source').value,
-        license: $('#edit-asset-license').value
+        license: $('#edit-asset-license').value,
+        folderPath: $('#edit-asset-folder').value
       })
     });
 
@@ -1068,7 +1148,16 @@ function bindEvents() {
   $('#upload-asset-top').addEventListener('click', openUploadModal);
   $('#upload-form').addEventListener('submit', uploadAsset);
   $('#asset-search').addEventListener('input', renderAssets);
-  $('#asset-project-filter').addEventListener('change', renderAssets);
+  $('#asset-project-filter').addEventListener('change', () => {
+    state.assetFolderFilter = '';
+    renderAssets();
+  });
+  $('#asset-folder-browser').addEventListener('click', event => {
+    const folderButton = event.target.closest('[data-asset-folder-filter]');
+    if (!folderButton) return;
+    state.assetFolderFilter = folderButton.dataset.assetFolderFilter;
+    renderAssets();
+  });
   $('#asset-category-filter').addEventListener('change', renderAssets);
   $('#asset-favorites-only').addEventListener('change', renderAssets);
   $('#asset-sort').addEventListener('change', renderAssets);

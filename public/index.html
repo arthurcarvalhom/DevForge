@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#101218" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.4.6" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.4.6" />
+  <link rel="icon" href="/favicon.svg?v=0.4.7" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.4.7" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -87,9 +87,16 @@
             <button type="button" id="asset-view-list" aria-label="Visualizar em lista" aria-pressed="false" title="Lista">☷</button>
           </div>
         </div>
-        <p class="asset-results-count" id="asset-results-count" aria-live="polite">Mostrando 0 de 0 assets</p>
-        <div class="asset-grid" id="asset-grid"></div>
-        <div class="empty-state hidden" id="assets-empty"><div class="empty-art">▧</div><h3>Sua biblioteca está vazia</h3><p>Abra um projeto e adicione seu primeiro arquivo.</p></div>
+        <div class="asset-library-layout">
+          <aside class="asset-folder-panel" id="asset-folder-browser" aria-label="Navegação por pastas">
+            <div class="asset-folder-heading"><strong>Pastas do projeto</strong><span>Carregando pastas...</span></div>
+          </aside>
+          <div class="asset-library-main">
+            <p class="asset-results-count" id="asset-results-count" aria-live="polite">Mostrando 0 de 0 assets</p>
+            <div class="asset-grid" id="asset-grid"></div>
+            <div class="empty-state hidden" id="assets-empty"><div class="empty-art">▧</div><h3>Sua biblioteca está vazia</h3><p>Abra um projeto e adicione seu primeiro arquivo.</p></div>
+          </div>
+        </div>
       </section>
 
       <section class="view" id="view-content">
@@ -130,7 +137,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.4.6</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.4.7</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -162,7 +169,9 @@
               <label class="field-label">Autor / criador<input id="edit-asset-creator" maxlength="120" placeholder="Nome do autor ou estúdio" /></label>
               <label class="field-label">Origem ou link<input id="edit-asset-source" maxlength="500" placeholder="https://site-original.com/asset" /></label>
               <label class="field-label">Licença<input id="edit-asset-license" maxlength="160" placeholder="Ex.: CC0 1.0, CC BY 4.0, uso próprio" /></label>
-              <div class="asset-edit-footer"><small>O arquivo original e o histórico de versões não serão modificados.</small><button class="button button-primary button-wide" id="save-asset-metadata" type="submit">Salvar informações</button></div>
+              <label class="field-label">Pasta virtual <span class="optional">(opcional)</span><input id="edit-asset-folder" list="asset-folder-suggestions" maxlength="300" placeholder="Ex.: Personagens/Heróis" /><datalist id="asset-folder-suggestions"></datalist></label>
+              <small class="asset-folder-edit-hint">Digite um caminho para mover o asset. Use / para separar subpastas ou deixe vazio para removê-lo de uma pasta. O arquivo original e as versões não são movidos nem alterados.</small>
+              <div class="asset-edit-footer"><small>A alteração afeta somente a organização virtual deste arquivo.</small><button class="button button-primary button-wide" id="save-asset-metadata" type="submit">Salvar informações</button></div>
             </form>
           </section>
           <section class="version-manager">
@@ -250,6 +259,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.4.6" defer></script>
+  <script src="/app.js?v=0.4.7" defer></script>
 </body>
 </html>

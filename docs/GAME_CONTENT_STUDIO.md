@@ -29,6 +29,8 @@ Os valores são dados de projeto. A versão atual não impõe fórmulas de balan
 
 Os registros ficam em `gameContent` dentro de `data/db.json`, vinculados a um projeto por `projectId`. A coleção é independente de `assets` e não depende da existência de um arquivo GLB/FBX.
 
+O Asset Manager também oferece navegação pelas pastas virtuais dos arquivos. Os caminhos são metadados, não diretórios físicos; mover um asset não altera seu conteúdo binário nem suas versões.
+
 ## Próximas etapas planejadas
 
 1. Vincular um registro de conteúdo a um asset 3D.
