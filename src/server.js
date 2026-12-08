@@ -207,7 +207,7 @@ async function saveStreamToStorage(req, storageName) {
 }
 
 async function serveStatic(req, res, pathname) {
-  const requestedPath = pathname === '/' ? '/index.html' : pathname;
+  const requestedPath = pathname === '/' || pathname === '/home' || pathname === '/home/' ? '/home.html' : (pathname === '/app' || pathname === '/app/' ? '/index.html' : pathname);
   let decoded;
   try { decoded = decodeURIComponent(requestedPath); } catch { sendError(res, 400, 'Caminho inválido.'); return; }
   const normalized = path.normalize(decoded).replace(/^([.][.][/\\])+/, '');
@@ -234,7 +234,7 @@ async function serveStatic(req, res, pathname) {
 async function handleApi(req, res, url) {
   const pathname = url.pathname;
   if (pathname === '/api/health' && req.method === 'GET') {
-    return sendJson(res, 200, { name: 'DevForge', version: '0.2.0', mode: 'local', timestamp: new Date().toISOString() });
+    return sendJson(res, 200, { name: 'DevForge', version: '0.3.0', mode: 'local', timestamp: new Date().toISOString() });
   }
 
   if (pathname === '/api/projects' && req.method === 'GET') {
@@ -610,7 +610,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log('');
-  console.log('  DEVFORGE MVP 0.2.0');
+  console.log('  DEVFORGE MVP 0.3.0');
   console.log(`  Aplicação: http://${HOST}:${PORT}`);
   console.log(AI_PROVIDER === 'atlas' ? `  Integração IA: ATLAS (${ATLAS_BASE_URL})` : `  Integração IA: Ollama (${OLLAMA_BASE_URL}, ${OLLAMA_MODEL})`);
   console.log('  Modo local: os dados e arquivos ficam nesta máquina.');
