@@ -141,6 +141,7 @@ const GAME_CONTENT_SUBTYPES = {
   armor: ['helmet', 'chest', 'gloves', 'legs', 'boots', 'shield', 'other']
 };
 const GAME_CONTENT_RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+const GAME_CONTENT_MODEL_EXTENSIONS = new Set(['glb', 'gltf', 'fbx', 'obj', 'stl', 'dae', 'blend', 'usd', 'usdz']);
 
 function buildGameContentRecord(body, store, existing = null) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -169,6 +170,17 @@ function buildGameContentRecord(body, store, existing = null) {
     throw Object.assign(new Error('Escolha uma raridade válida.'), { statusCode: 400 });
   }
 
+  const rawLinkedAssetId = Object.hasOwn(body, 'linkedAssetId') ? body.linkedAssetId : existing?.linkedAssetId;
+  const linkedAssetId = cleanText(rawLinkedAssetId, 64) || null;
+  if (linkedAssetId) {
+    const linkedAsset = store.assets.find(asset => asset.id === linkedAssetId);
+    const latestVersionName = linkedAsset ? (getAssetVersions(linkedAsset).at(-1)?.name || linkedAsset.name || '') : '';
+    const extension = path.extname(latestVersionName).slice(1).toLowerCase();
+    if (!linkedAsset || linkedAsset.projectId !== projectId || !GAME_CONTENT_MODEL_EXTENSIONS.has(extension)) {
+      throw Object.assign(new Error('Escolha um modelo 3D existente no mesmo projeto.'), { statusCode: 400 });
+    }
+  }
+
   const statLimits = type === 'weapon'
     ? { damage: 100000, attackSpeed: 100, range: 100000, weight: 100000, criticalChance: 100 }
     : { defense: 100000, weight: 100000, physicalResistance: 100, magicResistance: 100 };
@@ -193,6 +205,7 @@ function buildGameContentRecord(body, store, existing = null) {
     description: cleanText(body.description ?? existing?.description, 500),
     rarity,
     stats,
+    linkedAssetId,
     createdAt: existing?.createdAt || now,
     updatedAt: now
   };
@@ -298,7 +311,7 @@ async function serveStatic(req, res, pathname) {
 async function handleApi(req, res, url) {
   const pathname = url.pathname;
   if (pathname === '/api/health' && req.method === 'GET') {
-    return sendJson(res, 200, { name: 'DevForge', version: '0.4.0', mode: 'local', timestamp: new Date().toISOString() });
+    return sendJson(res, 200, { name: 'DevForge', version: '0.4.1', mode: 'local', timestamp: new Date().toISOString() });
   }
 
   if (pathname === '/api/projects' && req.method === 'GET') {
@@ -517,13 +530,21 @@ async function handleApi(req, res, url) {
     const index = store.assets.findIndex(asset => asset.id === id);
     if (index < 0) return sendError(res, 404, 'Asset não encontrado.');
     const [asset] = store.assets.splice(index, 1);
+    const unlinkedContent = store.gameContent.filter(item => item.linkedAssetId === id);
+    if (unlinkedContent.length) {
+      const now = new Date().toISOString();
+      for (const item of unlinkedContent) {
+        item.linkedAssetId = null;
+        item.updatedAt = now;
+      }
+    }
     const versions = getAssetVersions(asset);
     await Promise.all(versions.map(version => {
       const storedName = version.storageName || asset.storageName;
       return storedName ? fsp.rm(path.join(STORAGE_DIR, path.basename(storedName)), { force: true }).catch(() => {}) : Promise.resolve();
     }));
     await writeStore(store);
-    return sendJson(res, 200, { ok: true });
+    return sendJson(res, 200, { ok: true, unlinkedContent: unlinkedContent.length });
   }
 
   const fileMatch = pathname.match(/^\/api\/assets\/([a-f0-9-]+)\/file$/i);

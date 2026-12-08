@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 0.4.1 — 08/12/2026
+
+- Adicionado vínculo opcional entre armas/armaduras e um modelo 3D já cadastrado no Asset Manager.
+- A API valida se o modelo existe, pertence ao mesmo projeto e tem extensão 3D compatível.
+- O card do item mostra o asset vinculado e permite abrir seus detalhes/visualização.
+- Ao excluir um asset vinculado, a referência é removida automaticamente dos itens de jogo associados.
+- Atualizada a versão do aplicativo para 0.4.1.
+
+
 ## 0.4.0 — 08/12/2026
 
 - Iniciado o Game Content Studio como módulo separado do Asset Manager.

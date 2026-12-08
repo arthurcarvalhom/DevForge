@@ -146,4 +146,10 @@ Armaduras usam `type: "armor"` e atributos `defense`, `weight`, `physicalResista
 
 A API local fornece operações GET, POST, PATCH e DELETE em `/api/game-content`. A coleção é inicializada automaticamente como vazia ao ler um banco antigo, sem modificar nem descartar projetos e assets existentes.
 
-O formato é uma base estruturada para futuros adaptadores de exportação. Não existe exportador Unreal/Unity nesta versão, e os registros ainda não estão vinculados automaticamente a um arquivo 3D.
+### Referência a modelos 3D (0.4.1)
+
+O registro de conteúdo pode conter `linkedAssetId`, opcional, apontando para um asset já existente no Asset Manager. A API exige que o asset exista, pertença ao mesmo projeto e use uma extensão 3D suportada (GLB, glTF, FBX, OBJ, STL, DAE, BLEND, USD ou USDZ). O arquivo não é duplicado. Se o asset for excluído, a API limpa automaticamente os vínculos correspondentes.
+
+A interface permite selecionar o modelo no formulário, visualizar qual asset está associado no card e abrir sua ficha técnica/visualizador. A exportação Unreal/Unity continua planejada; o vínculo atual ainda não gera automaticamente um prefab, Blueprint ou item dentro da engine.
+
+O formato é uma base estruturada para futuros adaptadores de exportação. Não existe exportador Unreal/Unity nesta versão.

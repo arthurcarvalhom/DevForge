@@ -216,6 +216,24 @@ function formatGameNumber(value) {
   return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(Number(value) || 0);
 }
 
+function isLinkableModelAsset(asset) {
+  const currentVersion = (asset.versions || []).find(version => Number(version.version) === Number(asset.currentVersion));
+  const filename = currentVersion?.name || asset.name || '';
+  return ['glb', 'gltf', 'fbx', 'obj', 'stl', 'dae', 'blend', 'usd', 'usdz'].includes(fileExtension(filename));
+}
+
+function populateContentModelSelect(projectId, selectedAssetId = '') {
+  const select = $('#game-content-model');
+  const available = state.assets
+    .filter(asset => asset.projectId === projectId && isLinkableModelAsset(asset))
+    .sort((a, b) => (a.displayName || a.name).localeCompare(b.displayName || b.name, 'pt-BR'));
+  const emptyLabel = available.length ? 'Sem modelo 3D associado' : 'Nenhum modelo 3D encontrado neste projeto';
+  select.innerHTML = `<option value="">${emptyLabel}</option>` + available.map(asset =>
+    `<option value="${escapeHtml(asset.id)}">${escapeHtml(asset.displayName || asset.name)} · ${fileExtension(asset.name).toUpperCase()}</option>`
+  ).join('');
+  select.value = available.some(asset => asset.id === selectedAssetId) ? selectedAssetId : '';
+}
+
 function renderGameContent() {
   const query = $('#game-content-search').value.trim().toLowerCase();
   const projectId = $('#game-content-project-filter').value;
@@ -232,6 +250,7 @@ function renderGameContent() {
   $('#game-content-grid').innerHTML = filtered.map(item => {
     const project = state.projects.find(entry => entry.id === item.projectId);
     const isWeapon = item.type === 'weapon';
+    const linkedAsset = state.assets.find(asset => asset.id === item.linkedAssetId);
     const statRows = isWeapon
       ? [
           ['Dano', formatGameNumber(item.stats.damage)],
@@ -254,6 +273,9 @@ function renderGameContent() {
       </div>
       <p class="content-description">${escapeHtml(item.description || 'Sem descrição.')}</p>
       <div class="content-stat-grid">${statRows.map(([label, value]) => `<div><span>${label}</span><strong>${value}</strong></div>`).join('')}</div>
+      <div class="content-linked-model">${linkedAsset
+        ? `<span>Modelo 3D</span><button type="button" data-content-asset="${escapeHtml(linkedAsset.id)}">${escapeHtml(linkedAsset.displayName || linkedAsset.name)} · Abrir</button>`
+        : '<span>Modelo 3D</span><small>Não associado</small>'}</div>
       <div class="content-card-footer"><span>${escapeHtml(project?.name || 'Projeto não encontrado')}</span><div><button type="button" data-content-edit="${item.id}">Editar</button><button type="button" data-content-delete="${item.id}">Excluir</button></div></div>
     </article>`;
   }).join('');
@@ -297,6 +319,7 @@ function openGameContentModal(itemId = null) {
   state.editingContentId = item?.id || null;
   $('#game-content-modal-title').textContent = item ? 'Editar item' : 'Novo item';
   $('#game-content-project').value = item?.projectId || state.projects[0].id;
+  populateContentModelSelect($('#game-content-project').value, item?.linkedAssetId || '');
   $('#game-content-type').value = item?.type || 'weapon';
   populateContentSubtypes(item?.type || 'weapon', item?.subtype || '');
   $('#game-content-name').value = item?.name || '';
@@ -343,7 +366,8 @@ async function saveGameContent(event) {
     name: $('#game-content-name').value,
     rarity: $('#game-content-rarity').value,
     description: $('#game-content-description').value,
-    stats
+    stats,
+    linkedAssetId: $('#game-content-model').value || null
   };
 
   button.disabled = true;
@@ -682,8 +706,8 @@ async function deleteAsset(id) {
   if (!asset || !confirm(`Excluir “${asset.name}” da biblioteca? O arquivo local também será apagado.`)) return;
   try {
     await api(`/api/assets/${id}`, { method: 'DELETE' });
-    await Promise.all([loadProjects(), loadAssets()]);
-    toast('Asset excluído.');
+    await Promise.all([loadProjects(), loadAssets(), loadGameContent()]);
+    toast('Asset excluído. As ligações com itens de jogo foram atualizadas.');
   } catch (error) { toast(error.message, 'error'); }
 }
 
@@ -802,6 +826,7 @@ function bindEvents() {
   $('#game-content-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-empty-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-form').addEventListener('submit', saveGameContent);
+  $('#game-content-project').addEventListener('change', () => populateContentModelSelect($('#game-content-project').value));
   $('#game-content-type').addEventListener('change', updateContentTypeFields);
   $('#game-content-search').addEventListener('input', renderGameContent);
   $('#game-content-project-filter').addEventListener('change', renderGameContent);
@@ -825,6 +850,11 @@ function bindEvents() {
       event.preventDefault();
       event.stopPropagation();
       toggleAssetFavorite(favorite.dataset.toggleFavorite, favorite);
+      return;
+    }
+    const contentAsset = event.target.closest('[data-content-asset]');
+    if (contentAsset) {
+      openAssetDetails(contentAsset.dataset.contentAsset);
       return;
     }
     const contentEdit = event.target.closest('[data-content-edit]');
