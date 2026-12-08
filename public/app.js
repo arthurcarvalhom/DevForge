@@ -196,6 +196,7 @@ function openAssetDetails(assetId) {
   state.selectedAssetId = assetId;
   const asset = state.assets.find(item => item.id === assetId);
   if (!asset) return;
+  $('#detail-version-select').value = String(asset.currentVersion || 1);
   renderAssetDetails();
   assetDetailModal.showModal();
 }
@@ -213,7 +214,9 @@ function renderAssetDetails() {
   $('#asset-detail-subtitle').textContent = `${project?.name || 'Projeto'} · ${asset.category}`;
   $('#asset-detail-preview').innerHTML = assetPreviewMarkup(asset, selected);
   $('#asset-preview-caption').textContent = ['glb', 'gltf'].includes(extension)
-    ? 'Arraste para girar · Scroll para aproximar · Visualizador 3D'
+    ? (extension === 'gltf'
+      ? 'Pré-visualizador 3D · GLTF com arquivos externos (.bin/texturas) ainda precisa ser reunido em um GLB.'
+      : 'Arraste para girar · Scroll para aproximar · Visualizador 3D')
     : `Pré-visualização da versão ${selected.version}`;
 
   const tags = (asset.tags || []).length
@@ -266,6 +269,7 @@ async function uploadAssetVersion() {
     $('#version-file').value = '';
     $('#version-note').value = '';
     await loadAssets();
+    $('#detail-version-select').value = String(result.version.version);
     renderAssetDetails();
     toast(`Versão v${result.version.version} enviada com sucesso.`);
   } catch (error) {
