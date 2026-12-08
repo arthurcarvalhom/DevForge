@@ -1,4 +1,4 @@
-# DevForge — Preview 0.3.2
+# DevForge — Preview 0.3.3
 
 Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace atual continua concentrado no **Asset Manager** e possui integração experimental com o ATLAS local.
 
@@ -12,6 +12,10 @@ Protótipo local de um workspace para desenvolvedores de jogos. A página inicia
 
 O encerrador valida o caminho do processo e para somente o servidor iniciado pelo próprio DevForge; ele não encerra o ATLAS nem outros processos Node.js. Os registros e logs ficam na pasta local `data/`. Não é necessário executar `npm install`.
 
+## Novidades 0.3.3
+
+- Edição dos metadados de um asset existente, sem alterar o arquivo ou o histórico de versões.
+
 ## Novidades 0.3.0
 
 - Nova Home com apresentação da plataforma, módulos planejados, biblioteca inicial compartilhada e preços estimados.
@@ -24,6 +28,7 @@ O encerrador valida o caminho do processo e para somente o servidor iniciado pel
 - Projetos de jogos.
 - Upload e organização de arquivos por categoria, descrição e tags.
 - Metadados de origem, autor/criador e licença, exibidos na ficha técnica.
+- Edição de nome de exibição, categoria, descrição, tags e informações de licença sem reenviar o arquivo.
 - Busca e filtros na biblioteca.
 - Visualização de imagens e vídeos compatíveis.
 - Pré-visualização interativa de modelos GLB e glTF.
