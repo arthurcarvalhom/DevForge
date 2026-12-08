@@ -186,6 +186,21 @@ function renderAssets() {
     const text = `${asset.displayName || ''} ${asset.name} ${asset.description || ''} ${asset.creator || ''} ${asset.source || ''} ${asset.license || ''} ${(asset.tags || []).join(' ')}`.toLowerCase();
     return projectOk && categoryOk && favoriteOk && (!query || text.includes(query));
   });
+
+  const collator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
+  const sortBy = $('#asset-sort').value;
+  const sorters = {
+    recent: (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime(),
+    oldest: (a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime(),
+    nameAsc: (a, b) => collator.compare(a.displayName || a.name, b.displayName || b.name),
+    nameDesc: (a, b) => collator.compare(b.displayName || b.name, a.displayName || a.name),
+    largest: (a, b) => (Number(b.size) || 0) - (Number(a.size) || 0),
+    smallest: (a, b) => (Number(a.size) || 0) - (Number(b.size) || 0),
+    versions: (a, b) => (Number(b.versionCount) || b.versions?.length || 1) - (Number(a.versionCount) || a.versions?.length || 1)
+  };
+  filtered.sort(sorters[sortBy] || sorters.recent);
+  $('#asset-results-count').textContent = `Mostrando ${filtered.length} de ${state.assets.length} assets`;
+
   $('#asset-grid').innerHTML = filtered.length ? filtered.map(asset => {
     const extension = fileExtension(asset.name);
     const isImage = (asset.mimeType || '').startsWith('image/');
@@ -574,6 +589,7 @@ function bindEvents() {
   $('#asset-project-filter').addEventListener('change', renderAssets);
   $('#asset-category-filter').addEventListener('change', renderAssets);
   $('#asset-favorites-only').addEventListener('change', renderAssets);
+  $('#asset-sort').addEventListener('change', renderAssets);
   $('#detail-version-select').addEventListener('change', renderAssetDetails);
   $('#upload-version').addEventListener('click', uploadAssetVersion);
   $('#asset-edit-form').addEventListener('submit', saveAssetMetadata);
