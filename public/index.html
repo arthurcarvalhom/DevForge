@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#101218" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.3.2" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.3.2" />
+  <link rel="icon" href="/favicon.svg?v=0.3.3" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.3.3" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -29,7 +29,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.3.2</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.3.3</span></div>
       </div>
     </aside>
 
@@ -90,7 +90,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.3.2</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.3.3</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -111,6 +111,19 @@
         </section>
         <aside class="asset-detail-info">
           <div id="asset-detail-meta"></div>
+          <section class="asset-edit-panel">
+            <div class="detail-section-heading"><strong>Editar informações</strong><span>Não altera o arquivo</span></div>
+            <form id="asset-edit-form">
+              <label class="field-label">Nome de exibição<input id="edit-asset-display-name" maxlength="120" placeholder="Nome para identificar o asset" /></label>
+              <label class="field-label">Categoria<select id="edit-asset-category"><option>Modelos 3D</option><option>Imagens</option><option>Texturas</option><option>Animações</option><option>Áudio</option><option>Documentos</option><option>Outros</option></select></label>
+              <label class="field-label">Descrição<textarea id="edit-asset-description" rows="2" maxlength="500" placeholder="Descreva este arquivo..."></textarea></label>
+              <label class="field-label">Tags <span class="optional">(separadas por vírgula)</span><input id="edit-asset-tags" maxlength="300" placeholder="medieval, arma, versão-final" /></label>
+              <label class="field-label">Autor / criador<input id="edit-asset-creator" maxlength="120" placeholder="Nome do autor ou estúdio" /></label>
+              <label class="field-label">Origem ou link<input id="edit-asset-source" maxlength="500" placeholder="https://site-original.com/asset" /></label>
+              <label class="field-label">Licença<input id="edit-asset-license" maxlength="160" placeholder="Ex.: CC0 1.0, CC BY 4.0, uso próprio" /></label>
+              <div class="asset-edit-footer"><small>O arquivo original e o histórico de versões não serão modificados.</small><button class="button button-primary button-wide" id="save-asset-metadata" type="submit">Salvar informações</button></div>
+            </form>
+          </section>
           <section class="version-manager">
             <div class="detail-section-heading"><strong>Versões</strong><span id="version-count">1 versão</span></div>
             <label class="field-label">Versão selecionada<select id="detail-version-select"></select></label>
@@ -131,6 +144,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.3.2" defer></script>
+  <script src="/app.js?v=0.3.3" defer></script>
 </body>
 </html>
