@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#101218" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.3.3" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.3.3" />
+  <link rel="icon" href="/favicon.svg?v=0.3.4" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.3.4" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -29,7 +29,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.3.3</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.3.4</span></div>
       </div>
     </aside>
 
@@ -71,6 +71,7 @@
           <label class="search-box"><span>⌕</span><input type="search" id="asset-search" placeholder="Buscar por nome, descrição ou tag..." /></label>
           <select id="asset-project-filter" aria-label="Filtrar por projeto"><option value="">Todos os projetos</option></select>
           <select id="asset-category-filter" aria-label="Filtrar por categoria"><option>Todas</option><option>Modelos 3D</option><option>Imagens</option><option>Texturas</option><option>Animações</option><option>Áudio</option><option>Documentos</option><option>Outros</option></select>
+          <label class="favorite-filter"><input type="checkbox" id="asset-favorites-only" /><span>★ Apenas favoritos</span></label>
         </div>
         <div class="asset-grid" id="asset-grid"></div>
         <div class="empty-state hidden" id="assets-empty"><div class="empty-art">▧</div><h3>Sua biblioteca está vazia</h3><p>Abra um projeto e adicione seu primeiro arquivo.</p></div>
@@ -90,7 +91,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.3.3</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.3.4</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -102,6 +103,7 @@
     <div class="asset-detail-shell">
       <div class="modal-heading asset-detail-heading">
         <div><div class="eyebrow">DETALHES DO ASSET</div><h2 id="asset-detail-title">Asset</h2><p id="asset-detail-subtitle" class="asset-detail-subtitle"></p></div>
+        <button id="asset-detail-favorite" class="favorite-toggle favorite-detail-toggle" type="button" aria-pressed="false">☆ Favoritar</button>
         <button class="icon-button" type="button" data-close-dialog aria-label="Fechar">×</button>
       </div>
       <div class="asset-detail-layout">
@@ -144,6 +146,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.3.3" defer></script>
+  <script src="/app.js?v=0.3.4" defer></script>
 </body>
 </html>
