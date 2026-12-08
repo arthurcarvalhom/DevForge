@@ -63,3 +63,13 @@
 .model-viewer-poster{display:flex;min-height:220px;align-items:center;justify-content:center;flex-direction:column;gap:8px;padding:22px;color:#c4b7ff;font:600 12px var(--display);text-align:center}
 .model-viewer-poster small{color:#9099ac;font:400 9px var(--font)}
 .detail-model-viewer:not(:defined) .model-viewer-poster{background:radial-gradient(ellipse at center,#303648,#161a23)}
+
+
+/* Origem e licença dos assets */
+.asset-rights{border:1px solid #343044;background:#1c1b29;border-radius:11px;padding:12px}
+.asset-rights-grid{margin-top:10px}
+.asset-rights-source{grid-column:1/-1}
+.detail-source-link{color:#b9a9ff;text-decoration:underline;text-decoration-color:#66588b;text-underline-offset:3px;overflow-wrap:anywhere}
+.detail-source-link:hover{color:#ddd5ff}
+.rights-notice{margin:10px 0 0;color:#9299ad;font-size:9px;line-height:1.6}
+.rights-notice.rights-warning{color:#e6bd83}
