@@ -75,7 +75,7 @@ async function ensureStorage() {
   try {
     await fsp.access(DB_FILE);
   } catch {
-    await fsp.writeFile(DB_FILE, JSON.stringify({ projects: [], assets: [], atlasConversationId: null }, null, 2));
+    await fsp.writeFile(DB_FILE, JSON.stringify({ projects: [], assets: [], gameContent: [], atlasConversationId: null }, null, 2));
   }
 }
 
@@ -86,6 +86,7 @@ async function readStore() {
     return {
       projects: Array.isArray(parsed.projects) ? parsed.projects : [],
       assets: Array.isArray(parsed.assets) ? parsed.assets : [],
+      gameContent: Array.isArray(parsed.gameContent) ? parsed.gameContent : [],
       atlasConversationId: typeof parsed.atlasConversationId === 'string' ? parsed.atlasConversationId : null
     };
   } catch (error) {
@@ -133,6 +134,68 @@ async function readJson(req, maxBytes = 1024 * 1024) {
 
 function cleanText(value, maxLength = 500) {
   return String(value ?? '').trim().slice(0, maxLength);
+}
+
+const GAME_CONTENT_SUBTYPES = {
+  weapon: ['sword', 'greatsword', 'daggers', 'bow', 'staff', 'spear', 'axe', 'mace', 'other'],
+  armor: ['helmet', 'chest', 'gloves', 'legs', 'boots', 'shield', 'other']
+};
+const GAME_CONTENT_RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+
+function buildGameContentRecord(body, store, existing = null) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw Object.assign(new Error('Dados do item inválidos.'), { statusCode: 400 });
+  }
+  const type = cleanText(body.type ?? existing?.type, 20);
+  if (!Object.hasOwn(GAME_CONTENT_SUBTYPES, type)) {
+    throw Object.assign(new Error('Escolha se o item é uma arma ou armadura.'), { statusCode: 400 });
+  }
+
+  const projectId = cleanText(body.projectId ?? existing?.projectId, 64);
+  if (!store.projects.some(project => project.id === projectId)) {
+    throw Object.assign(new Error('Selecione um projeto válido.'), { statusCode: 400 });
+  }
+
+  const name = cleanText(body.name ?? existing?.name, 120);
+  if (!name) throw Object.assign(new Error('Dê um nome ao item.'), { statusCode: 400 });
+
+  const subtype = cleanText(body.subtype ?? existing?.subtype, 30);
+  if (!GAME_CONTENT_SUBTYPES[type].includes(subtype)) {
+    throw Object.assign(new Error('Escolha uma categoria de arma ou armadura válida.'), { statusCode: 400 });
+  }
+
+  const rarity = cleanText(body.rarity ?? existing?.rarity ?? 'common', 20);
+  if (!GAME_CONTENT_RARITIES.includes(rarity)) {
+    throw Object.assign(new Error('Escolha uma raridade válida.'), { statusCode: 400 });
+  }
+
+  const statLimits = type === 'weapon'
+    ? { damage: 100000, attackSpeed: 100, range: 100000, weight: 100000, criticalChance: 100 }
+    : { defense: 100000, weight: 100000, physicalResistance: 100, magicResistance: 100 };
+  const sourceStats = body.stats && typeof body.stats === 'object' && !Array.isArray(body.stats) ? body.stats : {};
+  const stats = {};
+  for (const [key, max] of Object.entries(statLimits)) {
+    const raw = sourceStats[key] ?? existing?.stats?.[key] ?? 0;
+    const value = raw === '' || raw === null ? 0 : Number(raw);
+    if (!Number.isFinite(value) || value < 0 || value > max) {
+      throw Object.assign(new Error(`O atributo "${key}" precisa estar entre 0 e ${max}.`), { statusCode: 400 });
+    }
+    stats[key] = value;
+  }
+
+  const now = new Date().toISOString();
+  return {
+    id: existing?.id || randomUUID(),
+    projectId,
+    type,
+    subtype,
+    name,
+    description: cleanText(body.description ?? existing?.description, 500),
+    rarity,
+    stats,
+    createdAt: existing?.createdAt || now,
+    updatedAt: now
+  };
 }
 
 function safeFileName(name) {
@@ -235,7 +298,7 @@ async function serveStatic(req, res, pathname) {
 async function handleApi(req, res, url) {
   const pathname = url.pathname;
   if (pathname === '/api/health' && req.method === 'GET') {
-    return sendJson(res, 200, { name: 'DevForge', version: '0.3.6', mode: 'local', timestamp: new Date().toISOString() });
+    return sendJson(res, 200, { name: 'DevForge', version: '0.4.0', mode: 'local', timestamp: new Date().toISOString() });
   }
 
   if (pathname === '/api/projects' && req.method === 'GET') {
@@ -257,6 +320,50 @@ async function handleApi(req, res, url) {
     store.projects.push(project);
     await writeStore(store);
     return sendJson(res, 201, { project: projectWithCounts(project, store.assets) });
+  }
+
+  if (pathname === '/api/game-content' && req.method === 'GET') {
+    const store = await readStore();
+    const items = [...store.gameContent].sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+    return sendJson(res, 200, { items });
+  }
+
+  if (pathname === '/api/game-content' && req.method === 'POST') {
+    let body;
+    try { body = await readJson(req, 24 * 1024); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    const store = await readStore();
+    let item;
+    try { item = buildGameContentRecord(body, store); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    store.gameContent.push(item);
+    await writeStore(store);
+    return sendJson(res, 201, { item });
+  }
+
+  const gameContentMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)$/i);
+  if (gameContentMatch && req.method === 'PATCH') {
+    let body;
+    try { body = await readJson(req, 24 * 1024); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    const store = await readStore();
+    const index = store.gameContent.findIndex(item => item.id === gameContentMatch[1]);
+    if (index < 0) return sendError(res, 404, 'Item de jogo não encontrado.');
+    let updated;
+    try { updated = buildGameContentRecord(body, store, store.gameContent[index]); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    store.gameContent[index] = updated;
+    await writeStore(store);
+    return sendJson(res, 200, { item: updated });
+  }
+
+  if (gameContentMatch && req.method === 'DELETE') {
+    const store = await readStore();
+    const index = store.gameContent.findIndex(item => item.id === gameContentMatch[1]);
+    if (index < 0) return sendError(res, 404, 'Item de jogo não encontrado.');
+    const [item] = store.gameContent.splice(index, 1);
+    await writeStore(store);
+    return sendJson(res, 200, { ok: true, id: item.id });
   }
 
   if (pathname === '/api/assets' && req.method === 'GET') {
@@ -656,7 +763,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log('');
-  console.log('  DEVFORGE MVP 0.3.6');
+  console.log('  DEVFORGE MVP 0.4.0');
   console.log(`  Aplicação: http://${HOST}:${PORT}`);
   console.log(AI_PROVIDER === 'atlas' ? `  Integração IA: ATLAS (${ATLAS_BASE_URL})` : `  Integração IA: Ollama (${OLLAMA_BASE_URL}, ${OLLAMA_MODEL})`);
   console.log('  Modo local: os dados e arquivos ficam nesta máquina.');
