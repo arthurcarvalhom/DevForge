@@ -119,3 +119,35 @@
   .asset-grid.asset-list-view .asset-info-bottom{font-size:8px}
   .asset-grid.asset-list-view .asset-card-actions{padding:6px 8px}
 }
+
+
+/* Game Content Studio */
+.content-toolbar select{min-width:170px}
+.content-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.content-card{min-width:0;border:1px solid var(--line);border-radius:12px;background:#191c25;padding:14px}
+.content-card-top{display:flex;align-items:center;gap:10px;min-width:0}
+.content-symbol{width:38px;height:38px;flex:0 0 38px;border-radius:10px;display:grid;place-items:center;background:#2c2741;color:#c6baff;font-size:20px}
+.content-card-heading{display:grid;gap:2px;min-width:0;flex:1}
+.content-card-heading strong{font:600 13px var(--display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.content-card-heading span{font-size:9px;color:#8d95a8}
+.content-rarity{border-radius:99px;padding:4px 8px;font-size:8px;font-weight:700;white-space:nowrap;background:#292d39;color:#aeb5c5}
+.rarity-uncommon{background:#21382f;color:#8bd7b2}.rarity-rare{background:#252f4c;color:#a8c0ff}.rarity-epic{background:#38294e;color:#d1a9ff}.rarity-legendary{background:#45351f;color:#f1cb83}
+.content-description{min-height:30px;margin:12px 0;color:#9ba3b5;font-size:10px;line-height:1.55}
+.content-stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.content-stat-grid>div{min-width:0;padding:8px 9px;border:1px solid #2d3342;border-radius:8px;background:#202430}
+.content-stat-grid span,.content-stat-grid strong{display:block;overflow-wrap:anywhere}
+.content-stat-grid span{font-size:8px;color:#828b9f}
+.content-stat-grid strong{margin-top:3px;font-size:11px;color:#e1e3ec}
+.content-card-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid #2b3040}
+.content-card-footer>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#858da1;font-size:9px}
+.content-card-footer>div{display:flex;gap:5px}
+.content-card-footer button{border:1px solid #3b4052;border-radius:6px;background:#242837;color:#c7cce0;padding:5px 8px;font-size:9px}
+.content-card-footer button:hover{border-color:#7967bd;color:#e3dcff}
+.content-modal{width:min(620px,calc(100% - 28px));max-height:calc(100vh - 36px);overflow:auto}
+.content-modal form{padding:22px}
+.content-form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.content-stat-fields{margin-top:12px;padding:13px;border:1px solid #303648;border-radius:10px;background:#171b24}
+.content-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.content-form-note{margin:12px 0 0;padding:9px 10px;border-radius:7px;background:#232238;color:#aaa0d1;font-size:9px;line-height:1.55}
+@media(max-width:850px){.content-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.content-form-row,.content-form-grid{grid-template-columns:1fr}.content-modal form{padding:15px}.content-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
