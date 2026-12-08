@@ -1,4 +1,4 @@
-# DevForge — MVP 0.1.2
+# DevForge — MVP 0.2.0
 
 Workspace local para desenvolvedores de jogos. A versão atual concentra-se no **Asset Manager** e possui integração experimental com o ATLAS local.
 
@@ -15,6 +15,19 @@ Não é necessário executar `npm install`: esta versão usa APIs nativas do Nod
 
 - Desabilitado o cache de arquivos estáticos durante o protótipo local, evitando que o navegador mantenha JavaScript/CSS antigos após atualizações.
 - Adicionada proteção de CSS para garantir que diálogos fechados permaneçam ocultos.
+
+## Novidades 0.2.0
+
+- Ficha detalhada para cada asset, com extensão, tipo MIME, tamanho, data, tags e descrição.
+- Pré-visualização interativa de modelos GLB e glTF (o carregamento do visualizador usa a CDN oficial do Google e requer internet).
+- Histórico de versões: enviar uma nova versão sem apagar a anterior, selecionar versões antigas e baixar versões anteriores.
+- Assets já existentes no banco local continuam compatíveis; a versão inicial é reconstruída automaticamente quando o histórico ainda não existe.
+
+### Limites do visualizador 3D
+
+- Visualização web direta: GLB e glTF.
+- Arquivos glTF com referências externas a .bin ou texturas podem precisar ser reunidos/exportados como GLB.
+- FBX, OBJ, STL, DAE e BLEND continuam armazenáveis e baixáveis, mas ainda precisam ser convertidos para GLB para visualização 3D no navegador.
 
 ## O que funciona
 
@@ -42,4 +55,4 @@ O servidor escuta somente em `127.0.0.1`. Esta versão é um protótipo local, n
 - [Arquitetura atual e futura](docs/ARQUITETURA_ATUAL_E_FUTURA.md)
 - [Teste inicial](docs/TESTE_INICIAL.md)
 
-Ainda não há autenticação, armazenamento em nuvem, colaboração multiusuário, geração de imagens/3D, Game Content Studio ou pagamentos.
+Ainda não há autenticação, armazenamento em nuvem, colaboração multiusuário, geração de imagens/modelos 3D, Game Content Studio ou pagamentos. O visualizador 3D desta versão apenas exibe modelos existentes; ele não cria nem converte modelos.
