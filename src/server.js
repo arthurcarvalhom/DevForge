@@ -142,6 +142,7 @@ const GAME_CONTENT_SUBTYPES = {
 };
 const GAME_CONTENT_RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
 const GAME_CONTENT_MODEL_EXTENSIONS = new Set(['glb', 'gltf', 'fbx', 'obj', 'stl', 'dae', 'blend', 'usd', 'usdz']);
+const GAME_CONTENT_IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg']);
 
 function buildGameContentRecord(body, store, existing = null) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -181,6 +182,17 @@ function buildGameContentRecord(body, store, existing = null) {
     }
   }
 
+  const rawLinkedImageAssetId = Object.hasOwn(body, 'linkedImageAssetId') ? body.linkedImageAssetId : existing?.linkedImageAssetId;
+  const linkedImageAssetId = cleanText(rawLinkedImageAssetId, 64) || null;
+  if (linkedImageAssetId) {
+    const linkedImageAsset = store.assets.find(asset => asset.id === linkedImageAssetId);
+    const latestImageName = linkedImageAsset ? (getAssetVersions(linkedImageAsset).at(-1)?.name || linkedImageAsset.name || '') : '';
+    const imageExtension = path.extname(latestImageName).slice(1).toLowerCase();
+    if (!linkedImageAsset || linkedImageAsset.projectId !== projectId || !GAME_CONTENT_IMAGE_EXTENSIONS.has(imageExtension)) {
+      throw Object.assign(new Error('Escolha uma imagem válida do mesmo projeto.'), { statusCode: 400 });
+    }
+  }
+
   const statLimits = type === 'weapon'
     ? { damage: 100000, attackSpeed: 100, range: 100000, weight: 100000, criticalChance: 100 }
     : { defense: 100000, weight: 100000, physicalResistance: 100, magicResistance: 100 };
@@ -206,6 +218,7 @@ function buildGameContentRecord(body, store, existing = null) {
     rarity,
     stats,
     linkedAssetId,
+    linkedImageAssetId,
     createdAt: existing?.createdAt || now,
     updatedAt: now
   };
@@ -311,7 +324,7 @@ async function serveStatic(req, res, pathname) {
 async function handleApi(req, res, url) {
   const pathname = url.pathname;
   if (pathname === '/api/health' && req.method === 'GET') {
-    return sendJson(res, 200, { name: 'DevForge', version: '0.4.1', mode: 'local', timestamp: new Date().toISOString() });
+    return sendJson(res, 200, { name: 'DevForge', version: '0.4.2', mode: 'local', timestamp: new Date().toISOString() });
   }
 
   if (pathname === '/api/projects' && req.method === 'GET') {
@@ -530,11 +543,12 @@ async function handleApi(req, res, url) {
     const index = store.assets.findIndex(asset => asset.id === id);
     if (index < 0) return sendError(res, 404, 'Asset não encontrado.');
     const [asset] = store.assets.splice(index, 1);
-    const unlinkedContent = store.gameContent.filter(item => item.linkedAssetId === id);
+    const unlinkedContent = store.gameContent.filter(item => item.linkedAssetId === id || item.linkedImageAssetId === id);
     if (unlinkedContent.length) {
       const now = new Date().toISOString();
       for (const item of unlinkedContent) {
-        item.linkedAssetId = null;
+        if (item.linkedAssetId === id) item.linkedAssetId = null;
+        if (item.linkedImageAssetId === id) item.linkedImageAssetId = null;
         item.updatedAt = now;
       }
     }

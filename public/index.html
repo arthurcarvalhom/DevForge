@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#101218" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.4.1" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.4.1" />
+  <link rel="icon" href="/favicon.svg?v=0.4.2" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.4.2" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -193,6 +193,8 @@
       <label class="field-label">Descrição<textarea id="game-content-description" rows="2" maxlength="500" placeholder="Descreva a função, aparência ou história deste item..."></textarea></label>
       <label class="field-label">Modelo 3D do Asset Manager <span class="optional">(opcional)</span><select id="game-content-model"><option value="">Sem modelo 3D associado</option></select></label>
       <p class="content-model-help">Escolha um arquivo 3D já enviado para este mesmo projeto. O DevForge apenas cria uma referência; não duplica o arquivo.</p>
+      <label class="field-label">Imagem de referência <span class="optional">(opcional)</span><select id="game-content-image"><option value="">Sem imagem de referência</option></select></label>
+      <p class="content-model-help">A imagem aparece no card da arma ou armadura para facilitar a identificação visual. Cadastre-a primeiro no Asset Manager.</p>
       <section id="weapon-stat-fields" class="content-stat-fields">
         <div class="detail-section-heading"><strong>Atributos da arma</strong><span>Valores de gameplay</span></div>
         <div class="content-form-grid">
@@ -218,6 +220,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.4.1" defer></script>
+  <script src="/app.js?v=0.4.2" defer></script>
 </body>
 </html>

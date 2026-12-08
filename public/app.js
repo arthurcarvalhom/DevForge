@@ -234,6 +234,24 @@ function populateContentModelSelect(projectId, selectedAssetId = '') {
   select.value = available.some(asset => asset.id === selectedAssetId) ? selectedAssetId : '';
 }
 
+function isLinkableImageAsset(asset) {
+  const currentVersion = (asset.versions || []).find(version => Number(version.version) === Number(asset.currentVersion));
+  const filename = currentVersion?.name || asset.name || '';
+  return ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'].includes(fileExtension(filename));
+}
+
+function populateContentImageSelect(projectId, selectedAssetId = '') {
+  const select = $('#game-content-image');
+  const available = state.assets
+    .filter(asset => asset.projectId === projectId && isLinkableImageAsset(asset))
+    .sort((a, b) => (a.displayName || a.name).localeCompare(b.displayName || b.name, 'pt-BR'));
+  const emptyLabel = available.length ? 'Sem imagem de referência' : 'Nenhuma imagem encontrada neste projeto';
+  select.innerHTML = `<option value="">${emptyLabel}</option>` + available.map(asset =>
+    `<option value="${escapeHtml(asset.id)}">${escapeHtml(asset.displayName || asset.name)}</option>`
+  ).join('');
+  select.value = available.some(asset => asset.id === selectedAssetId) ? selectedAssetId : '';
+}
+
 function renderGameContent() {
   const query = $('#game-content-search').value.trim().toLowerCase();
   const projectId = $('#game-content-project-filter').value;
@@ -251,6 +269,7 @@ function renderGameContent() {
     const project = state.projects.find(entry => entry.id === item.projectId);
     const isWeapon = item.type === 'weapon';
     const linkedAsset = state.assets.find(asset => asset.id === item.linkedAssetId);
+    const linkedImageAsset = state.assets.find(asset => asset.id === item.linkedImageAssetId);
     const statRows = isWeapon
       ? [
           ['Dano', formatGameNumber(item.stats.damage)],
@@ -267,7 +286,9 @@ function renderGameContent() {
         ];
     return `<article class="content-card">
       <div class="content-card-top">
-        <div class="content-symbol">${isWeapon ? '⚔' : '◇'}</div>
+        <div class="content-symbol ${linkedImageAsset ? 'content-symbol-image' : ''}">${linkedImageAsset
+          ? `<img src="${assetFileUrl(linkedImageAsset.id, linkedImageAsset.currentVersion || 1)}" alt="Imagem de referência de ${escapeHtml(item.name)}" loading="lazy" />`
+          : (isWeapon ? '⚔' : '◇')}</div>
         <div class="content-card-heading"><strong>${escapeHtml(item.name)}</strong><span>${CONTENT_LABELS[item.subtype] || item.subtype} · ${CONTENT_LABELS[item.type] || item.type}</span></div>
         <span class="content-rarity rarity-${escapeHtml(item.rarity)}">${CONTENT_LABELS[item.rarity] || item.rarity}</span>
       </div>
@@ -320,6 +341,7 @@ function openGameContentModal(itemId = null) {
   $('#game-content-modal-title').textContent = item ? 'Editar item' : 'Novo item';
   $('#game-content-project').value = item?.projectId || state.projects[0].id;
   populateContentModelSelect($('#game-content-project').value, item?.linkedAssetId || '');
+  populateContentImageSelect($('#game-content-project').value, item?.linkedImageAssetId || '');
   $('#game-content-type').value = item?.type || 'weapon';
   populateContentSubtypes(item?.type || 'weapon', item?.subtype || '');
   $('#game-content-name').value = item?.name || '';
@@ -367,7 +389,8 @@ async function saveGameContent(event) {
     rarity: $('#game-content-rarity').value,
     description: $('#game-content-description').value,
     stats,
-    linkedAssetId: $('#game-content-model').value || null
+    linkedAssetId: $('#game-content-model').value || null,
+    linkedImageAssetId: $('#game-content-image').value || null
   };
 
   button.disabled = true;
@@ -826,7 +849,10 @@ function bindEvents() {
   $('#game-content-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-empty-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-form').addEventListener('submit', saveGameContent);
-  $('#game-content-project').addEventListener('change', () => populateContentModelSelect($('#game-content-project').value));
+  $('#game-content-project').addEventListener('change', () => {
+    populateContentModelSelect($('#game-content-project').value);
+    populateContentImageSelect($('#game-content-project').value);
+  });
   $('#game-content-type').addEventListener('change', updateContentTypeFields);
   $('#game-content-search').addEventListener('input', renderGameContent);
   $('#game-content-project-filter').addEventListener('change', renderGameContent);

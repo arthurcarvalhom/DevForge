@@ -148,6 +148,11 @@ A API local fornece operações GET, POST, PATCH e DELETE em `/api/game-content`
 
 ### Referência a modelos 3D (0.4.1)
 
+### Imagem de referência (0.4.2)
+
+Os registros também podem incluir `linkedImageAssetId`, apontando para uma imagem PNG, JPG, JPEG, WEBP, GIF ou SVG no mesmo projeto. A interface exibe essa imagem como miniatura do item no catálogo. O arquivo continua armazenado uma única vez no Asset Manager. A API valida projeto e extensão e remove a referência automaticamente se o asset de imagem for excluído.
+
+
 O registro de conteúdo pode conter `linkedAssetId`, opcional, apontando para um asset já existente no Asset Manager. A API exige que o asset exista, pertença ao mesmo projeto e use uma extensão 3D suportada (GLB, glTF, FBX, OBJ, STL, DAE, BLEND, USD ou USDZ). O arquivo não é duplicado. Se o asset for excluído, a API limpa automaticamente os vínculos correspondentes.
 
 A interface permite selecionar o modelo no formulário, visualizar qual asset está associado no card e abrir sua ficha técnica/visualizador. A exportação Unreal/Unity continua planejada; o vínculo atual ainda não gera automaticamente um prefab, Blueprint ou item dentro da engine.

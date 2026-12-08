@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 0.4.2 — 08/12/2026
+
+- Adicionada imagem de referência opcional para cada arma ou armadura, selecionada entre imagens do Asset Manager no mesmo projeto.
+- A imagem é exibida como miniatura no card do item, sem duplicar o arquivo original.
+- A API valida projeto e formato da imagem e remove a referência automaticamente quando o asset é excluído.
+- Atualizada a versão do aplicativo para 0.4.2.
+
+
 ## 0.4.1 — 08/12/2026
 
 - Adicionado vínculo opcional entre armas/armaduras e um modelo 3D já cadastrado no Asset Manager.
