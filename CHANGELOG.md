@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.3.6 — 08/12/2026
+
+- Adicionada alternância entre visualização em grade e lista na biblioteca.
+- A preferência de visualização fica salva no navegador.
+- A lista compacta mantém acesso à prévia, detalhes, download, favoritos e exclusão.
+
 ## 0.3.5 — 08/12/2026
 
 - Adicionada ordenação da biblioteca por data, nome, tamanho do arquivo e quantidade de versões.
