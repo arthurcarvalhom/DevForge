@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 0.3.4 — 08/12/2026
+
+- Adicionados favoritos persistentes para cada asset.
+- Incluído filtro para exibir somente os assets favoritos.
+- É possível marcar ou desmarcar favoritos diretamente nos cards ou na ficha do asset.
+- Assets existentes continuam compatíveis e começam sem favorito.
+
 ## 0.3.3 — 08/12/2026
 
 - Adicionada edição dos metadados de assets existentes, sem reenviar o arquivo.
