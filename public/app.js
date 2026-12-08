@@ -12,6 +12,7 @@ const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 const projectModal = $('#project-modal');
 const uploadModal = $('#upload-modal');
+const assetDetailModal = $('#asset-detail-modal');
 
 function escapeHtml(value = '') {
   return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -27,6 +28,50 @@ function formatBytes(bytes = 0) {
 function formatDate(date) {
   try { return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(date)); }
   catch { return ''; }
+}
+
+function fileExtension(name = '') {
+  const match = String(name).toLowerCase().match(/\.([a-z0-9]{1,12})$/);
+  return match ? match[1] : 'sem extensão';
+}
+
+function mimeForName(name = '', fallback = 'application/octet-stream') {
+  const types = {
+    glb: 'model/gltf-binary', gltf: 'model/gltf+json', obj: 'text/plain',
+    stl: 'model/stl', dae: 'model/vnd.collada+xml', wav: 'audio/wav',
+    mp3: 'audio/mpeg', ogg: 'audio/ogg', png: 'image/png', jpg: 'image/jpeg',
+    jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4',
+    webm: 'video/webm', pdf: 'application/pdf', zip: 'application/zip'
+  };
+  return types[fileExtension(name)] || fallback;
+}
+
+function assetFileUrl(assetId, version) {
+  return `/api/assets/${encodeURIComponent(assetId)}/file?version=${encodeURIComponent(version)}`;
+}
+
+function selectedAssetVersion(asset) {
+  const versions = Array.isArray(asset.versions) && asset.versions.length
+    ? asset.versions
+    : [{ version: 1, name: asset.name, originalName: asset.originalName || asset.name, storageName: asset.storageName, mimeType: asset.mimeType, size: asset.size, uploadedAt: asset.createdAt, note: 'Versão inicial' }];
+  const selected = Number($('#detail-version-select')?.value || asset.currentVersion || versions.at(-1).version);
+  return versions.find(item => Number(item.version) === selected) || versions.at(-1);
+}
+
+function assetPreviewMarkup(asset, version) {
+  const url = assetFileUrl(asset.id, version.version);
+  const extension = fileExtension(version.name || asset.name);
+  const mime = version.mimeType || asset.mimeType || '';
+  if (mime.startsWith('image/')) return `<img class="detail-image-preview" src="${url}" alt="${escapeHtml(version.name || asset.name)}" />`;
+  if (mime.startsWith('video/')) return `<video class="detail-video-preview" src="${url}" controls preload="metadata"></video>`;
+  if (['glb', 'gltf'].includes(extension)) {
+    return `<model-viewer class="detail-model-viewer" src="${url}" alt="${escapeHtml(version.name || asset.name)}" camera-controls auto-rotate shadow-intensity="1" exposure="1" loading="eager"></model-viewer>`;
+  }
+  const modelFormats = ['fbx', 'obj', 'stl', 'dae', 'blend', 'usd', 'usdz'];
+  if (modelFormats.includes(extension)) {
+    return `<div class="asset-preview-placeholder"><span>3D</span><strong>Pré-visualização ainda não disponível</strong><small>O formato .${escapeHtml(extension)} precisa ser convertido para GLB para abrir no visualizador web.</small></div>`;
+  }
+  return `<div class="asset-preview-placeholder"><span>${assetIcon(asset.category)}</span><strong>Pré-visualização não disponível</strong><small>Use o botão de download para abrir este arquivo no aplicativo compatível.</small></div>`;
 }
 
 async function api(url, options = {}) {
@@ -128,19 +173,107 @@ function renderAssets() {
     return projectOk && categoryOk && (!query || text.includes(query));
   });
   $('#asset-grid').innerHTML = filtered.length ? filtered.map(asset => {
+    const extension = fileExtension(asset.name);
     const isImage = (asset.mimeType || '').startsWith('image/');
     const isVideo = (asset.mimeType || '').startsWith('video/');
     const preview = isImage
       ? `<img src="/api/assets/${asset.id}/file" alt="${escapeHtml(asset.name)}" loading="lazy" />`
       : isVideo
         ? `<video src="/api/assets/${asset.id}/file" muted preload="metadata"></video>`
-        : `<span class="asset-file-icon">${assetIcon(asset.category)}</span>`;
+        : ['glb', 'gltf'].includes(extension)
+          ? `<span class="asset-file-icon asset-3d-icon">3D</span>`
+          : `<span class="asset-file-icon">${assetIcon(asset.category)}</span>`;
     const project = state.projects.find(item => item.id === asset.projectId);
-    return `<article class="asset-card"><div class="asset-preview">${preview}<span class="asset-category">${escapeHtml(asset.category)}</span></div>
+    const versions = asset.versionCount || asset.versions?.length || 1;
+    return `<article class="asset-card"><button class="asset-card-open" type="button" data-asset-details="${asset.id}" aria-label="Ver detalhes de ${escapeHtml(asset.name)}"><div class="asset-preview">${preview}<span class="asset-category">${escapeHtml(asset.category)}</span></div>
       <div class="asset-info"><h3 title="${escapeHtml(asset.name)}">${escapeHtml(asset.name)}</h3><p title="${escapeHtml(asset.description || '')}">${escapeHtml(asset.description || project?.name || 'Sem descrição')}</p>
-      <div class="asset-info-bottom"><span>${formatBytes(asset.size)}</span><span><button data-open-file="${asset.id}" title="Abrir arquivo">↗</button><button data-delete-asset="${asset.id}" title="Excluir arquivo">×</button></span></div></div></article>`;
+      <div class="asset-info-bottom"><span>${formatBytes(asset.size)} · v${asset.currentVersion || 1} · ${versions} versão(ões)</span><span>Detalhes →</span></div></div></button><div class="asset-card-actions"><button type="button" data-open-file="${asset.id}" title="Baixar arquivo">↓ Baixar</button><button type="button" data-delete-asset="${asset.id}" title="Excluir arquivo">×</button></div></article>`;
   }).join('') : `<div class="no-results">${state.assets.length ? 'Nenhum asset corresponde aos filtros.' : 'Ainda não há arquivos na biblioteca.'}</div>`;
   $('#assets-empty').classList.toggle('hidden', state.assets.length > 0);
+}
+
+function openAssetDetails(assetId) {
+  state.selectedAssetId = assetId;
+  const asset = state.assets.find(item => item.id === assetId);
+  if (!asset) return;
+  renderAssetDetails();
+  assetDetailModal.showModal();
+}
+
+function renderAssetDetails() {
+  const asset = state.assets.find(item => item.id === state.selectedAssetId);
+  if (!asset) return;
+  const versions = Array.isArray(asset.versions) && asset.versions.length
+    ? [...asset.versions].sort((a, b) => Number(a.version) - Number(b.version))
+    : [{ version: 1, name: asset.name, originalName: asset.originalName || asset.name, mimeType: asset.mimeType, size: asset.size, uploadedAt: asset.createdAt, note: 'Versão inicial' }];
+  const selected = selectedAssetVersion(asset);
+  const project = state.projects.find(item => item.id === asset.projectId);
+  const extension = fileExtension(selected.name || asset.name);
+  $('#asset-detail-title').textContent = asset.name;
+  $('#asset-detail-subtitle').textContent = `${project?.name || 'Projeto'} · ${asset.category}`;
+  $('#asset-detail-preview').innerHTML = assetPreviewMarkup(asset, selected);
+  $('#asset-preview-caption').textContent = ['glb', 'gltf'].includes(extension)
+    ? 'Arraste para girar · Scroll para aproximar · Visualizador 3D'
+    : `Pré-visualização da versão ${selected.version}`;
+
+  const tags = (asset.tags || []).length
+    ? asset.tags.map(tag => `<span class="detail-tag">${escapeHtml(tag)}</span>`).join('')
+    : '<span class="detail-muted">Sem tags</span>';
+  const rows = [
+    ['Formato', extension.toUpperCase()],
+    ['Tipo MIME', selected.mimeType || asset.mimeType || 'Não identificado'],
+    ['Tamanho', formatBytes(selected.size ?? asset.size)],
+    ['Enviado em', formatDate(selected.uploadedAt || asset.createdAt)],
+    ['Versão atual', `v${asset.currentVersion || versions.at(-1).version}`]
+  ];
+  $('#asset-detail-meta').innerHTML = `<div class="detail-section-heading"><strong>Informações técnicas</strong><span>${asset.versionCount || versions.length} versão(ões)</span></div>
+    <div class="technical-info-grid">${rows.map(([label,value]) => `<div class="technical-info-item"><span>${label}</span><strong>${escapeHtml(value)}</strong></div>`).join('')}</div>
+    <div class="detail-tags"><span class="detail-label">TAGS</span><div class="detail-tag-list">${tags}</div></div>
+    <div class="detail-description"><span class="detail-label">DESCRIÇÃO</span><p>${escapeHtml(asset.description || 'Nenhuma descrição cadastrada.')}</p></div>`;
+
+  const select = $('#detail-version-select');
+  const selectedValue = String(selected.version);
+  select.innerHTML = versions.slice().reverse().map(version =>
+    `<option value="${version.version}">v${version.version} · ${escapeHtml(formatDate(version.uploadedAt || asset.createdAt))}${Number(version.version) === Number(asset.currentVersion || versions.at(-1).version) ? ' (atual)' : ''}</option>`
+  ).join('');
+  select.value = selectedValue;
+  $('#detail-download').href = assetFileUrl(asset.id, selected.version);
+  $('#detail-download').setAttribute('download', selected.name || asset.name);
+  $('#version-count').textContent = `${versions.length} versão(ões)`;
+  $('#asset-version-history').innerHTML = versions.slice().reverse().map(version =>
+    `<div class="version-history-item ${Number(version.version) === Number(asset.currentVersion || versions.at(-1).version) ? 'is-current' : ''}"><span class="version-marker">v${version.version}</span><div><strong>${escapeHtml(version.note || `Versão ${version.version}`)}</strong><small>${escapeHtml(version.name || asset.name)} · ${formatBytes(version.size || 0)}</small><small>${escapeHtml(formatDate(version.uploadedAt || asset.createdAt))}</small></div></div>`
+  ).join('');
+}
+
+async function uploadAssetVersion() {
+  const asset = state.assets.find(item => item.id === state.selectedAssetId);
+  const file = $('#version-file').files[0];
+  if (!asset) return;
+  if (!file) return toast('Selecione o arquivo da nova versão.', 'error');
+  const button = $('#upload-version');
+  button.disabled = true;
+  button.textContent = 'Enviando versão...';
+  try {
+    const result = await api(`/api/assets/${encodeURIComponent(asset.id)}/versions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': mimeForName(file.name, file.type || 'application/octet-stream'),
+        'X-File-Name': encodeURIComponent(file.name),
+        'X-Version-Note': encodeURIComponent($('#version-note').value.trim())
+      },
+      body: file
+    });
+    $('#version-file').value = '';
+    $('#version-note').value = '';
+    await loadAssets();
+    renderAssetDetails();
+    toast(`Versão v${result.version.version} enviada com sucesso.`);
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Enviar nova versão';
+  }
 }
 
 function assetIcon(category) {
@@ -328,6 +461,11 @@ function bindEvents() {
   $('#asset-search').addEventListener('input', renderAssets);
   $('#asset-project-filter').addEventListener('change', renderAssets);
   $('#asset-category-filter').addEventListener('change', renderAssets);
+  $('#detail-version-select').addEventListener('change', renderAssetDetails);
+  $('#upload-version').addEventListener('click', uploadAssetVersion);
+  assetDetailModal.addEventListener('click', event => {
+    if (event.target === assetDetailModal) assetDetailModal.close('backdrop');
+  });
   $('#chat-form').addEventListener('submit', sendChat);
   $('#check-ai').addEventListener('click', refreshAiStatus);
   $('#clear-chat').addEventListener('click', () => {
@@ -339,9 +477,23 @@ function bindEvents() {
     const open = event.target.closest('[data-project-open]');
     if (open) checkProjectOpen(open.dataset.projectOpen);
     const remove = event.target.closest('[data-delete-asset]');
-    if (remove) deleteAsset(remove.dataset.deleteAsset);
+    if (remove) {
+      event.preventDefault();
+      deleteAsset(remove.dataset.deleteAsset);
+      return;
+    }
     const file = event.target.closest('[data-open-file]');
-    if (file) window.open(`/api/assets/${file.dataset.openFile}/file`, '_blank', 'noopener');
+    if (file) {
+      event.preventDefault();
+      const asset = state.assets.find(item => item.id === file.dataset.openFile);
+      if (asset) window.open(assetFileUrl(asset.id, asset.currentVersion || 1), '_blank', 'noopener');
+      return;
+    }
+    const detail = event.target.closest('[data-asset-details]');
+    if (detail) {
+      openAssetDetails(detail.dataset.assetDetails);
+      return;
+    }
     const suggestion = event.target.closest('.suggestion-chip');
     if (suggestion) {
       $('#chat-input').value = suggestion.textContent;
