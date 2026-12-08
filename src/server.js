@@ -177,6 +177,7 @@ function normalizeAssetRecord(asset) {
   const versions = getAssetVersions(asset);
   return {
     ...asset,
+    favorite: asset.favorite === true,
     versions,
     currentVersion: Number(asset.currentVersion) || versions.at(-1)?.version || 1,
     versionCount: versions.length
@@ -234,7 +235,7 @@ async function serveStatic(req, res, pathname) {
 async function handleApi(req, res, url) {
   const pathname = url.pathname;
   if (pathname === '/api/health' && req.method === 'GET') {
-    return sendJson(res, 200, { name: 'DevForge', version: '0.3.3', mode: 'local', timestamp: new Date().toISOString() });
+    return sendJson(res, 200, { name: 'DevForge', version: '0.3.4', mode: 'local', timestamp: new Date().toISOString() });
   }
 
   if (pathname === '/api/projects' && req.method === 'GET') {
@@ -281,12 +282,16 @@ async function handleApi(req, res, url) {
     const store = await readStore();
     const asset = store.assets.find(item => item.id === id);
     if (!asset) return sendError(res, 404, 'Asset não encontrado.');
+    if (Object.hasOwn(body, 'favorite') && typeof body.favorite !== 'boolean') {
+      return sendError(res, 400, 'O campo favorito precisa ser verdadeiro ou falso.');
+    }
 
     const allowedCategories = ['Modelos 3D', 'Imagens', 'Texturas', 'Animações', 'Áudio', 'Documentos', 'Outros'];
     if (Object.hasOwn(body, 'category') && !allowedCategories.includes(cleanText(body.category, 40))) {
       return sendError(res, 400, 'Escolha uma categoria válida.');
     }
 
+    if (Object.hasOwn(body, 'favorite')) asset.favorite = body.favorite;
     if (Object.hasOwn(body, 'displayName')) asset.displayName = cleanText(body.displayName, 120);
     if (Object.hasOwn(body, 'category')) asset.category = cleanText(body.category, 40);
     if (Object.hasOwn(body, 'description')) asset.description = cleanText(body.description, 500);
@@ -343,7 +348,7 @@ async function handleApi(req, res, url) {
       uploadedAt, note: 'Versão inicial'
     };
     const asset = {
-      id, projectId, name: originalName, category, description, tags, creator, source, license, originalName,
+      id, projectId, name: originalName, category, description, tags, creator, source, license, favorite: false, originalName,
       storageName, mimeType, size, createdAt: uploadedAt, currentVersion: 1,
       versions: [initialVersion]
     };
@@ -651,7 +656,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log('');
-  console.log('  DEVFORGE MVP 0.3.3');
+  console.log('  DEVFORGE MVP 0.3.4');
   console.log(`  Aplicação: http://${HOST}:${PORT}`);
   console.log(AI_PROVIDER === 'atlas' ? `  Integração IA: ATLAS (${ATLAS_BASE_URL})` : `  Integração IA: Ollama (${OLLAMA_BASE_URL}, ${OLLAMA_MODEL})`);
   console.log('  Modo local: os dados e arquivos ficam nesta máquina.');
