@@ -2,6 +2,8 @@
 
 ## 0.5.1 — 08/12/2026
 
+- Ajustados os valores percentuais na ficha detalhada e o fechamento da janela após exclusão de item.
+
 - Simplificados os cards do Game Content Studio: miniatura, nome, tipo/categoria, raridade e projeto.
 - A ficha completa agora abre somente ao clicar no item, mantendo a grade mais compacta.
 - Criada uma janela de detalhes que separa a imagem de referência (como deveria ficar) da prévia do modelo 3D (como está no arquivo real).

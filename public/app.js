@@ -362,8 +362,8 @@ function openGameContentDetails(itemId) {
   const stats = item.stats || {};
   const requirements = item.requirements || {};
   const statRows = item.type === 'weapon'
-    ? [['Dano', stats.damage], ['Velocidade de ataque', stats.attackSpeed], ['Alcance', stats.range], ['Peso', stats.weight], ['Chance crítica', formatGameNumber(stats.criticalChance) + '%']]
-    : [['Defesa', stats.defense], ['Peso', stats.weight], ['Resistência física', formatGameNumber(stats.physicalResistance) + '%'], ['Resistência mágica', formatGameNumber(stats.magicResistance) + '%']];
+    ? [['Dano', stats.damage], ['Velocidade de ataque', stats.attackSpeed], ['Alcance', stats.range], ['Peso', stats.weight], ['Chance crítica', stats.criticalChance]]
+    : [['Defesa', stats.defense], ['Peso', stats.weight], ['Resistência física', stats.physicalResistance], ['Resistência mágica', stats.magicResistance]];
   const requirementRows = [['Nível', requirements.level], ['Força', requirements.strength], ['Destreza', requirements.dexterity], ['Inteligência', requirements.intelligence]]
     .filter(([, value]) => value !== null && value !== undefined && Number(value) > 0);
   const visualRows = [['Materiais', visual.materials], ['Cores', visual.colors], ['Aparência', visual.details]]
@@ -825,6 +825,7 @@ async function deleteGameContent(itemId) {
   if (!item || !confirm(`Excluir "${item.name}" do catálogo de conteúdo do jogo?`)) return;
   try {
     await api(`/api/game-content/${encodeURIComponent(itemId)}`, { method: 'DELETE' });
+    $('#game-content-detail-modal').close();
     await loadGameContent();
     toast('Item removido do catálogo.');
   } catch (error) {
