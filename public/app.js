@@ -178,11 +178,13 @@ function renderAssets() {
   const query = $('#asset-search').value.trim().toLowerCase();
   const projectId = $('#asset-project-filter').value;
   const category = $('#asset-category-filter').value;
+  const favoritesOnly = $('#asset-favorites-only').checked;
   const filtered = state.assets.filter(asset => {
     const projectOk = !projectId || asset.projectId === projectId;
     const categoryOk = category === 'Todas' || asset.category === category;
+    const favoriteOk = !favoritesOnly || asset.favorite === true;
     const text = `${asset.displayName || ''} ${asset.name} ${asset.description || ''} ${asset.creator || ''} ${asset.source || ''} ${asset.license || ''} ${(asset.tags || []).join(' ')}`.toLowerCase();
-    return projectOk && categoryOk && (!query || text.includes(query));
+    return projectOk && categoryOk && favoriteOk && (!query || text.includes(query));
   });
   $('#asset-grid').innerHTML = filtered.length ? filtered.map(asset => {
     const extension = fileExtension(asset.name);
@@ -199,7 +201,7 @@ function renderAssets() {
     const versions = asset.versionCount || asset.versions?.length || 1;
     return `<article class="asset-card"><button class="asset-card-open" type="button" data-asset-details="${asset.id}" aria-label="Ver detalhes de ${escapeHtml(asset.displayName || asset.name)}"><div class="asset-preview">${preview}<span class="asset-category">${escapeHtml(asset.category)}</span></div>
       <div class="asset-info"><h3 title="${escapeHtml(asset.displayName || asset.name)}">${escapeHtml(asset.displayName || asset.name)}</h3><p title="${escapeHtml(asset.description || '')}">${escapeHtml(asset.description || project?.name || 'Sem descrição')}</p>
-      <div class="asset-info-bottom"><span>${formatBytes(asset.size)} · v${asset.currentVersion || 1} · ${versions} versão(ões)</span><span>Detalhes →</span></div></div></button><div class="asset-card-actions"><button type="button" data-open-file="${asset.id}" title="Baixar arquivo">↓ Baixar</button><button type="button" data-delete-asset="${asset.id}" title="Excluir arquivo">×</button></div></article>`;
+      <div class="asset-info-bottom"><span>${formatBytes(asset.size)} · v${asset.currentVersion || 1} · ${versions} versão(ões)</span><span>Detalhes →</span></div></div></button><div class="asset-card-actions"><button type="button" data-open-file="${asset.id}" title="Baixar arquivo">↓ Baixar</button><button type="button" class="favorite-toggle ${asset.favorite === true ? 'is-favorite' : ''}" data-toggle-favorite="${asset.id}" aria-pressed="${asset.favorite === true}" aria-label="${asset.favorite === true ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}" title="${asset.favorite === true ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}">${asset.favorite === true ? '★' : '☆'}</button><button type="button" data-delete-asset="${asset.id}" title="Excluir arquivo">×</button></div></article>`;
   }).join('') : `<div class="no-results">${state.assets.length ? 'Nenhum asset corresponde aos filtros.' : 'Ainda não há arquivos na biblioteca.'}</div>`;
   $('#assets-empty').classList.toggle('hidden', state.assets.length > 0);
 }
@@ -224,6 +226,12 @@ function renderAssetDetails() {
   const extension = fileExtension(selected.name || asset.name);
   $('#asset-detail-title').textContent = asset.displayName || asset.name;
   $('#asset-detail-subtitle').textContent = `${project?.name || 'Projeto'} · ${asset.category}`;
+  const favoriteButton = $('#asset-detail-favorite');
+  favoriteButton.dataset.toggleFavorite = asset.id;
+  favoriteButton.classList.toggle('is-favorite', asset.favorite === true);
+  favoriteButton.setAttribute('aria-pressed', String(asset.favorite === true));
+  favoriteButton.setAttribute('aria-label', asset.favorite === true ? 'Remover asset dos favoritos' : 'Adicionar asset aos favoritos');
+  favoriteButton.textContent = asset.favorite === true ? '★ Favorito' : '☆ Favoritar';
   $('#asset-detail-preview').innerHTML = assetPreviewMarkup(asset, selected);
   $('#asset-preview-caption').textContent = ['glb', 'gltf'].includes(extension)
     ? (extension === 'gltf'
@@ -418,6 +426,35 @@ async function uploadAsset(event) {
   finally { button.disabled = false; button.textContent = 'Enviar arquivo'; }
 }
 
+async function toggleAssetFavorite(id, button) {
+  const asset = state.assets.find(item => item.id === id);
+  if (!asset) return;
+
+  const nextFavorite = asset.favorite !== true;
+  const selectedVersion = state.selectedAssetId === id
+    ? Number($('#detail-version-select').value || asset.currentVersion || 1)
+    : null;
+  if (button) button.disabled = true;
+
+  try {
+    await api('/api/assets/' + encodeURIComponent(id), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ favorite: nextFavorite })
+    });
+    await loadAssets();
+    if (state.selectedAssetId === id && assetDetailModal.open) {
+      $('#detail-version-select').value = String(selectedVersion || asset.currentVersion || 1);
+      renderAssetDetails();
+    }
+    toast(nextFavorite ? 'Asset adicionado aos favoritos.' : 'Asset removido dos favoritos.');
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    if (button?.isConnected) button.disabled = false;
+  }
+}
+
 async function deleteAsset(id) {
   const asset = state.assets.find(item => item.id === id);
   if (!asset || !confirm(`Excluir “${asset.name}” da biblioteca? O arquivo local também será apagado.`)) return;
@@ -536,6 +573,7 @@ function bindEvents() {
   $('#asset-search').addEventListener('input', renderAssets);
   $('#asset-project-filter').addEventListener('change', renderAssets);
   $('#asset-category-filter').addEventListener('change', renderAssets);
+  $('#asset-favorites-only').addEventListener('change', renderAssets);
   $('#detail-version-select').addEventListener('change', renderAssetDetails);
   $('#upload-version').addEventListener('click', uploadAssetVersion);
   $('#asset-edit-form').addEventListener('submit', saveAssetMetadata);
@@ -550,6 +588,13 @@ function bindEvents() {
   });
   $('#mobile-menu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
   document.addEventListener('click', event => {
+    const favorite = event.target.closest('[data-toggle-favorite]');
+    if (favorite) {
+      event.preventDefault();
+      event.stopPropagation();
+      toggleAssetFavorite(favorite.dataset.toggleFavorite, favorite);
+      return;
+    }
     const open = event.target.closest('[data-project-open]');
     if (open) checkProjectOpen(open.dataset.projectOpen);
     const remove = event.target.closest('[data-delete-asset]');
