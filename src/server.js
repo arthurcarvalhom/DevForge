@@ -234,7 +234,7 @@ async function serveStatic(req, res, pathname) {
 async function handleApi(req, res, url) {
   const pathname = url.pathname;
   if (pathname === '/api/health' && req.method === 'GET') {
-    return sendJson(res, 200, { name: 'DevForge', version: '0.3.2', mode: 'local', timestamp: new Date().toISOString() });
+    return sendJson(res, 200, { name: 'DevForge', version: '0.3.3', mode: 'local', timestamp: new Date().toISOString() });
   }
 
   if (pathname === '/api/projects' && req.method === 'GET') {
@@ -269,6 +269,44 @@ async function handleApi(req, res, url) {
     if (query) assets = assets.filter(asset => `${asset.name} ${asset.description} ${asset.creator || ''} ${asset.source || ''} ${asset.license || ''} ${(asset.tags || []).join(' ')}`.toLowerCase().includes(query));
     assets = [...assets].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(normalizeAssetRecord);
     return sendJson(res, 200, { assets });
+  }
+
+  const assetMetadataMatch = pathname.match(/^\/api\/assets\/([a-f0-9-]+)$/i);
+  if (assetMetadataMatch && req.method === 'PATCH') {
+    const id = assetMetadataMatch[1];
+    let body;
+    try { body = await readJson(req, 24 * 1024); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+
+    const store = await readStore();
+    const asset = store.assets.find(item => item.id === id);
+    if (!asset) return sendError(res, 404, 'Asset não encontrado.');
+
+    const allowedCategories = ['Modelos 3D', 'Imagens', 'Texturas', 'Animações', 'Áudio', 'Documentos', 'Outros'];
+    if (Object.hasOwn(body, 'category') && !allowedCategories.includes(cleanText(body.category, 40))) {
+      return sendError(res, 400, 'Escolha uma categoria válida.');
+    }
+
+    if (Object.hasOwn(body, 'displayName')) asset.displayName = cleanText(body.displayName, 120);
+    if (Object.hasOwn(body, 'category')) asset.category = cleanText(body.category, 40);
+    if (Object.hasOwn(body, 'description')) asset.description = cleanText(body.description, 500);
+    if (Object.hasOwn(body, 'creator')) asset.creator = cleanText(body.creator, 120);
+    if (Object.hasOwn(body, 'source')) asset.source = cleanText(body.source, 500);
+    if (Object.hasOwn(body, 'license')) asset.license = cleanText(body.license, 160);
+    if (Object.hasOwn(body, 'tags')) {
+      const rawTags = Array.isArray(body.tags) ? body.tags : String(body.tags ?? '').split(',');
+      asset.tags = [...new Set(rawTags
+        .filter(tag => typeof tag === 'string')
+        .map(tag => cleanText(tag, 40))
+        .filter(Boolean))].slice(0, 12);
+    }
+
+    const updatedAt = new Date().toISOString();
+    asset.updatedAt = updatedAt;
+    const project = store.projects.find(item => item.id === asset.projectId);
+    if (project) project.updatedAt = updatedAt;
+    await writeStore(store);
+    return sendJson(res, 200, { asset: normalizeAssetRecord(asset) });
   }
 
   const uploadMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/assets$/i);
@@ -613,7 +651,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log('');
-  console.log('  DEVFORGE MVP 0.3.2');
+  console.log('  DEVFORGE MVP 0.3.3');
   console.log(`  Aplicação: http://${HOST}:${PORT}`);
   console.log(AI_PROVIDER === 'atlas' ? `  Integração IA: ATLAS (${ATLAS_BASE_URL})` : `  Integração IA: Ollama (${OLLAMA_BASE_URL}, ${OLLAMA_MODEL})`);
   console.log('  Modo local: os dados e arquivos ficam nesta máquina.');
