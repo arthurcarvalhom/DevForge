@@ -1,4 +1,4 @@
-# DevForge — Preview 0.3.0
+# DevForge — Preview 0.3.1
 
 Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace atual continua concentrado no **Asset Manager** e possui integração experimental com o ATLAS local.
 
@@ -6,11 +6,11 @@ Protótipo local de um workspace para desenvolvedores de jogos. A página inicia
 
 1. Instale Node.js 20 ou superior: https://nodejs.org/
 2. Clone ou atualize o repositório.
-3. Execute `INICIAR_DEVFORGE.bat`.
-4. Abra a página inicial em http://127.0.0.1:4173.
-5. Para entrar no workspace demonstrativo, acesse http://127.0.0.1:4173/app.
+3. Clique duas vezes em `INICIAR_DEVFORGE.bat`. O servidor será iniciado em segundo plano e a Home abrirá automaticamente no navegador.
+4. A Home fica em http://127.0.0.1:4173; o workspace demonstrativo fica em http://127.0.0.1:4173/app.
+5. Para encerrar, clique duas vezes em `ENCERRAR_DEVFORGE.bat`.
 
-Não é necessário executar `npm install`: esta versão usa APIs nativas do Node.js.
+O encerrador valida o caminho do processo e para somente o servidor iniciado pelo próprio DevForge; ele não encerra o ATLAS nem outros processos Node.js. Os registros e logs ficam na pasta local `data/`. Não é necessário executar `npm install`.
 
 ## Novidades 0.3.0
 
