@@ -426,6 +426,7 @@ async function loadGameContent() {
   const result = await api('/api/game-content');
   state.gameContent = result.items;
   populateGameContentFolderFilter();
+  updateAssistantContextStatus();
   renderGameContent();
 }
 

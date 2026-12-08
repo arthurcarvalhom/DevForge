@@ -387,7 +387,7 @@ async function serveStatic(req, res, pathname) {
 async function handleApi(req, res, url) {
   const pathname = url.pathname;
   if (pathname === '/api/health' && req.method === 'GET') {
-    return sendJson(res, 200, { name: 'DevForge', version: '0.4.4', mode: 'local', timestamp: new Date().toISOString() });
+    return sendJson(res, 200, { name: 'DevForge', version: '0.4.5', mode: 'local', timestamp: new Date().toISOString() });
   }
 
   if (pathname === '/api/projects' && req.method === 'GET') {
