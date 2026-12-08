@@ -104,3 +104,10 @@ A biblioteca inicial não deve ser copiada fisicamente para cada conta. Os arqui
 ## Limites da versão 0.3.0
 
 A Home já existe, mas o workspace continua sendo local e de usuário único. Perfis, autenticação, permissões, biblioteca oficial de arquivos, hospedagem e pagamentos são apenas planejamento; não devem ser tratados como recursos disponíveis.
+
+
+## Metadados de origem e licença (0.3.2)
+
+Cada asset pode registrar `creator`, `source` e `license`. Esses campos são opcionais no upload para manter o fluxo simples, mas a ficha técnica exibe quando estão ausentes ou não verificados. A busca também considera esses metadados.
+
+Na futura biblioteca oficial, o cadastro de cada recurso deverá exigir autor, origem, licença exata, evidência dos direitos de redistribuição e eventuais exigências de atribuição. Um campo preenchido pelo usuário não substitui a conferência jurídica dos termos da licença. Assets antigos permanecem compatíveis e aparecem como "não informado".
