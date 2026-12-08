@@ -111,3 +111,39 @@ A Home já existe, mas o workspace continua sendo local e de usuário único. Pe
 Cada asset pode registrar `creator`, `source` e `license`. Esses campos são opcionais no upload para manter o fluxo simples, mas a ficha técnica exibe quando estão ausentes ou não verificados. A busca também considera esses metadados.
 
 Na futura biblioteca oficial, o cadastro de cada recurso deverá exigir autor, origem, licença exata, evidência dos direitos de redistribuição e eventuais exigências de atribuição. Um campo preenchido pelo usuário não substitui a conferência jurídica dos termos da licença. Assets antigos permanecem compatíveis e aparecem como "não informado".
+
+
+## Game Content Studio 0.4.0
+
+O Game Content Studio mantém os dados de gameplay separados dos arquivos binários do Asset Manager.
+
+Coleção persistida: `gameContent` em `data/db.json`.
+
+Formato inicial de cada registro:
+
+```json
+{
+  "id": "identificador",
+  "projectId": "projeto",
+  "type": "weapon",
+  "subtype": "sword",
+  "name": "Espada do Guardião",
+  "description": "",
+  "rarity": "rare",
+  "stats": {
+    "damage": 25,
+    "attackSpeed": 1.2,
+    "range": 1.5,
+    "weight": 4,
+    "criticalChance": 5
+  },
+  "createdAt": "data ISO 8601",
+  "updatedAt": "data ISO 8601"
+}
+```
+
+Armaduras usam `type: "armor"` e atributos `defense`, `weight`, `physicalResistance` e `magicResistance`. O campo `subtype` identifica a categoria específica, como peitoral, capacete ou escudo.
+
+A API local fornece operações GET, POST, PATCH e DELETE em `/api/game-content`. A coleção é inicializada automaticamente como vazia ao ler um banco antigo, sem modificar nem descartar projetos e assets existentes.
+
+O formato é uma base estruturada para futuros adaptadores de exportação. Não existe exportador Unreal/Unity nesta versão, e os registros ainda não estão vinculados automaticamente a um arquivo 3D.
