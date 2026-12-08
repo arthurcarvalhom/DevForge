@@ -6,6 +6,9 @@ const state = {
   contentSuggestion: null,
   contentGenerationBusy: false,
   contentGenerationRequestId: 0,
+  referenceImageProviderConfigured: false,
+  referenceImageGenerationBusy: false,
+  referenceImageGenerationRequestId: 0,
   contentAiSessionKey: '',
   assetLayout: 'grid',
   assetFolderFilter: '',
@@ -352,6 +355,76 @@ function populateContentImageSelect(projectId, selectedAssetId = '') {
 }
 
 
+async function refreshReferenceImageProviderStatus() {
+  const button = $('#game-content-reference-generate');
+  const status = $('#game-content-reference-status');
+  const provider = $('#game-content-reference-provider');
+  try {
+    const result = await api('/api/image-generation/status');
+    state.referenceImageProviderConfigured = result.configured === true;
+    provider.textContent = result.configured ? 'STABILITY AI · PRONTO' : 'STABILITY AI · NÃO CONFIGURADO';
+    provider.classList.toggle('is-ready', result.configured === true);
+    button.disabled = !result.configured || state.referenceImageGenerationBusy;
+    status.textContent = result.configured
+      ? 'Serviço configurado. Cada geração usa créditos da conta Stability AI; confira o saldo e confirme antes de gerar.'
+      : 'Para ativar: copie .env.example para .env (se ainda não existir), preencha STABILITY_API_KEY e reinicie o DevForge. A chave fica somente neste computador.';
+  } catch {
+    state.referenceImageProviderConfigured = false;
+    provider.textContent = 'SERVIÇO INDISPONÍVEL';
+    button.disabled = true;
+    status.textContent = 'Não foi possível verificar a configuração do serviço de imagens.';
+  }
+}
+
+async function generateGameContentReferenceImage(itemId) {
+  if (state.referenceImageGenerationBusy) return;
+  if (!state.referenceImageProviderConfigured) {
+    await refreshReferenceImageProviderStatus();
+    if (!state.referenceImageProviderConfigured) return;
+  }
+  const item = state.gameContent.find(entry => entry.id === itemId);
+  if (!item) {
+    toast('Salve o item antes de gerar uma imagem de referência.', 'error');
+    return;
+  }
+  const confirmed = confirm('Gerar uma imagem pela Stability AI pode consumir créditos da sua conta. O resultado será salvo como imagem de referência do item. Deseja continuar?');
+  if (!confirmed) return;
+
+  const button = $('#game-content-reference-generate');
+  const status = $('#game-content-reference-status');
+  const extraPrompt = $('#game-content-reference-prompt').value.trim();
+  const requestId = ++state.referenceImageGenerationRequestId;
+  state.referenceImageGenerationBusy = true;
+  button.disabled = true;
+  button.textContent = 'Gerando imagem...';
+  status.textContent = 'Enviando a ficha do item ao Stable Image Core. A imagem pode levar alguns instantes.';
+  try {
+    const result = await api('/api/game-content/' + encodeURIComponent(itemId) + '/generate-reference', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ extraPrompt })
+    });
+    await Promise.all([loadAssets(), loadGameContent()]);
+    if (requestId === state.referenceImageGenerationRequestId) {
+      $('#game-content-reference-prompt').value = '';
+      $('#game-content-detail-modal').close();
+      openGameContentDetails(itemId);
+      toast('Imagem de referência gerada e associada. O histórico de versões foi preservado.');
+    }
+  } catch (error) {
+    if (requestId === state.referenceImageGenerationRequestId) {
+      status.textContent = error.message;
+      toast(error.message, 'error');
+    }
+  } finally {
+    if (requestId === state.referenceImageGenerationRequestId) {
+      state.referenceImageGenerationBusy = false;
+      button.disabled = !state.referenceImageProviderConfigured;
+      button.textContent = 'Gerar imagem de referência';
+    }
+  }
+}
+
 function openGameContentDetails(itemId) {
   const item = state.gameContent.find(entry => entry.id === itemId);
   if (!item) return;
@@ -420,6 +493,7 @@ function openGameContentDetails(itemId) {
   $('#game-content-detail-edit').dataset.contentEdit = item.id;
   $('#game-content-detail-delete').dataset.contentDelete = item.id;
   $('#game-content-detail-modal').showModal();
+  refreshReferenceImageProviderStatus();
 }
 
 function renderGameContent() {
@@ -1438,6 +1512,10 @@ function bindEvents() {
     const itemId = $('#game-content-detail-edit').dataset.contentEdit;
     $('#game-content-detail-modal').close();
     openGameContentModal(itemId);
+  });
+  $('#game-content-reference-generate').addEventListener('click', () => {
+    const itemId = $('#game-content-detail-edit').dataset.contentEdit;
+    generateGameContentReferenceImage(itemId);
   });
   $('#game-content-detail-delete').addEventListener('click', () => {
     const itemId = $('#game-content-detail-delete').dataset.contentDelete;

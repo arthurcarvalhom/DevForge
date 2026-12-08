@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#101218" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.1" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.1-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.2" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.2-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -30,7 +30,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.1</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.2</span></div>
       </div>
     </aside>
 
@@ -131,7 +131,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.5.1</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.5.2</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -287,6 +287,19 @@
           <div id="game-content-detail-model-action"></div>
         </section>
       </div>
+      <section class="content-reference-generator">
+        <div class="content-reference-generator-heading">
+          <div><strong>Criar imagem de referência</strong><small>Gera uma imagem conceitual do equipamento e a associa a esta ficha.</small></div>
+          <span class="content-reference-provider" id="game-content-reference-provider">Verificando serviço...</span>
+        </div>
+        <label class="field-label">Orientação visual adicional <span class="optional">(opcional)</span>
+          <textarea id="game-content-reference-prompt" rows="2" maxlength="900" placeholder="Ex.: vista frontal e três quartos, fundo cinza neutro, couro escuro nas articulações..."></textarea>
+        </label>
+        <div class="content-reference-generator-footer">
+          <small id="game-content-reference-status" aria-live="polite">A imagem será salva como asset do projeto. Gerar uma nova imagem pode consumir créditos.</small>
+          <button class="button button-primary" id="game-content-reference-generate" type="button" disabled>Gerar imagem de referência</button>
+        </div>
+      </section>
       <div class="content-detail-information" id="game-content-detail-information"></div>
       <div class="content-detail-actions">
         <button class="button button-secondary" type="button" data-close-dialog>Fechar</button>
@@ -297,6 +310,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.1-ui" defer></script>
+  <script src="/app.js?v=0.5.2-ui" defer></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-# DevForge — Preview 0.5.1
+# DevForge — Preview 0.5.2
 
 Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio** e a integração local com o ATLAS. O Game Content Studio pode gerar rascunhos de armas e armaduras por descrição ou ideia aleatória, mantendo conversas de geração separadas da conversa geral do assistente. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D.
 
@@ -142,3 +142,8 @@ O servidor escuta somente em `127.0.0.1`. Esta versão é um protótipo local de
 - [Arquitetura atual e futura](docs/ARQUITETURA_ATUAL_E_FUTURA.md)
 - [Teste inicial](docs/TESTE_INICIAL.md)
 - [Histórico de versões](CHANGELOG.md)
+
+
+## Geração de imagem de referência (0.5.2)
+
+O DevForge pode gerar imagens de referência para itens salvos usando Stability AI Stable Image Core. Configure `STABILITY_API_KEY` no arquivo local `.env` (nunca no GitHub); o `.env` é ignorado pelo Git. Cada solicitação pode consumir créditos da conta Stability AI. O arquivo gerado é salvo localmente como asset do projeto e associado ao item. Se já houver uma imagem de referência associada, a nova geração é adicionada como versão, preservando o histórico.

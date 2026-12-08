@@ -1,5 +1,17 @@
 # Histórico de versões
 
+## 0.5.2 — 08/12/2026
+
+- Integrada a geração de imagem de referência com Stability AI Stable Image Core, opcional por `STABILITY_API_KEY` no `.env` local.
+- A ficha do item gera a imagem a partir dos campos de descrição, categoria e aparência, com direção de render isolado para asset de jogo.
+- A chamada ao provedor ocorre no servidor; a chave não é enviada ao navegador nem armazenada em `data/db.json`.
+- O DevForge pede confirmação antes de cada geração porque o provedor consome créditos.
+- A imagem gerada é salva localmente como asset na pasta virtual de referências e associada ao item.
+- Ao gerar novamente, o arquivo é acrescentado como nova versão do asset de referência, preservando o histórico anterior.
+- Adicionado status de configuração do provedor e instruções de setup no `.env.example` e na documentação.
+- A geração de malha/modelo 3D continua separada e não é simulada por esta funcionalidade.
+- Atualizados package.json, API, terminal e cache para 0.5.2.
+
 ## 0.5.1 — 08/12/2026
 
 - Ajustados os valores percentuais na ficha detalhada e o fechamento da janela após exclusão de item.

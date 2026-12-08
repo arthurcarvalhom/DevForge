@@ -18,12 +18,15 @@ loadEnv(path.join(ROOT, '.env'));
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
-const APP_VERSION = '0.5.1';
+const APP_VERSION = '0.5.2';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
 const OLLAMA_MODEL = process.env.OLLAMA_MODEL || 'qwen3:1.7b';
 const OLLAMA_TIMEOUT_MS = Number(process.env.OLLAMA_TIMEOUT_MS || 120000);
+const STABILITY_API_KEY = (process.env.STABILITY_API_KEY || '').trim();
+const IMAGE_GENERATION_TIMEOUT_MS = Math.max(30000, Number(process.env.IMAGE_GENERATION_TIMEOUT_MS || 180000));
+const activeImageGenerations = new Set();
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -463,6 +466,191 @@ async function handleApi(req, res, url) {
   }
 
   const gameContentMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)$/i);
+  if (gameContentMatch && req.method === 'POST' && pathname.endsWith('/generate-reference')) {
+    const itemId = gameContentMatch[1];
+    if (!STABILITY_API_KEY) {
+      return sendError(res, 503, 'Geração de imagem não configurada. Adicione STABILITY_API_KEY ao arquivo .env local e reinicie o DevForge.');
+    }
+    if (activeImageGenerations.has(itemId)) {
+      return sendError(res, 409, 'Já existe uma geração de imagem em andamento para este item.');
+    }
+
+    let body;
+    try { body = await readJson(req, 12 * 1024); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+
+    activeImageGenerations.add(itemId);
+    let createdStorageName = null;
+    try {
+      const store = await readStore();
+      const item = store.gameContent.find(entry => entry.id === itemId);
+      if (!item) return sendError(res, 404, 'Item de jogo não encontrado.');
+
+      const project = store.projects.find(entry => entry.id === item.projectId);
+      const visual = item.visual || {};
+      const typeLabel = item.type === 'weapon' ? 'weapon' : 'armor piece';
+      const subtypeLabel = GAME_CONTENT_FOLDER_SUBTYPES[item.subtype] || item.subtype;
+      const extraPrompt = cleanText(body.extraPrompt, 900);
+      const prompt = [
+        'Create a single, complete, high-quality 3D game asset reference render of: ' + item.name + '.',
+        'Equipment type: ' + typeLabel + '. Specific category: ' + subtypeLabel + '.',
+        'Game project context: ' + cleanText(project?.description, 240),
+        'Visual materials: ' + cleanText(visual.materials, 180),
+        'Color palette: ' + cleanText(visual.colors, 180),
+        'Appearance and construction details: ' + cleanText(visual.details, 600),
+        'Item description and function: ' + cleanText(item.description, 350),
+        extraPrompt ? 'Additional art direction from the user: ' + extraPrompt : '',
+        'Show exactly one object, fully visible from end to end, centered, with comfortable margins. Three-quarter front view, neutral studio background, realistic game-ready PBR material appearance, crisp silhouette, readable construction details, professional asset presentation. No person, no hand, no mannequin, no equipment stand, no second object, no collage, no multiple views, no text, no labels, no watermark, no crop.'
+      ].filter(Boolean).join('\n');
+      if (prompt.length > 9500) return sendError(res, 400, 'A descrição visual ficou grande demais. Reduza os detalhes e tente novamente.');
+
+      const form = new FormData();
+      form.append('prompt', prompt);
+      form.append('negative_prompt', 'multiple objects, duplicate object, cropped object, cut off, human, person, hand, fingers, mannequin, character, weapon held by character, collage, grid, multiple panels, text, typography, logo, watermark, UI, cluttered background, extreme perspective, blurry, low detail');
+      form.append('aspect_ratio', '1:1');
+      form.append('output_format', 'png');
+      form.append('style_preset', '3d-model');
+
+      let providerResponse;
+      try {
+        providerResponse = await fetch('https://api.stability.ai/v2beta/stable-image/generate/core', {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer ' + STABILITY_API_KEY,
+            Accept: 'image/*'
+          },
+          body: form,
+          signal: AbortSignal.timeout(IMAGE_GENERATION_TIMEOUT_MS)
+        });
+      } catch (error) {
+        if (error.name === 'TimeoutError' || error.name === 'AbortError') {
+          return sendError(res, 504, 'A geração demorou mais que o limite configurado. Confira o saldo e tente novamente.');
+        }
+        console.error('Falha de conexão com Stability AI:', error.message);
+        return sendError(res, 502, 'Não foi possível conectar ao serviço de geração de imagens.');
+      }
+
+      if (!providerResponse.ok) {
+        const rawDetail = await providerResponse.text().catch(() => '');
+        let detail = '';
+        try {
+          const payload = JSON.parse(rawDetail);
+          detail = Array.isArray(payload.errors) ? payload.errors.join(' ') : (payload.message || payload.name || '');
+        } catch {
+          detail = rawDetail.slice(0, 240);
+        }
+        const messages = {
+          401: 'A chave da Stability AI é inválida ou não foi aceita. Confira STABILITY_API_KEY no .env.',
+          402: 'A conta da Stability AI está sem créditos suficientes. Verifique o saldo antes de tentar novamente.',
+          403: 'O serviço recusou esta solicitação pelo filtro de segurança. Ajuste a descrição visual.',
+          429: 'O limite de solicitações da Stability AI foi atingido. Aguarde um pouco antes de tentar novamente.'
+        };
+        console.warn('Stability AI rejeitou geração:', providerResponse.status, detail);
+        return sendError(res, providerResponse.status >= 500 ? 502 : providerResponse.status, messages[providerResponse.status] || ('A Stability AI não concluiu a geração. ' + detail.slice(0, 220)));
+      }
+
+      const contentType = (providerResponse.headers.get('content-type') || '').split(';')[0].toLowerCase();
+      const extensionByMime = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp' };
+      const extension = extensionByMime[contentType];
+      if (!extension) return sendError(res, 502, 'O serviço respondeu, mas não devolveu um arquivo PNG, JPG ou WEBP válido.');
+      const imageBuffer = Buffer.from(await providerResponse.arrayBuffer());
+      if (!imageBuffer.length || imageBuffer.length > Math.min(MAX_UPLOAD_BYTES, 25 * 1024 * 1024)) {
+        return sendError(res, 502, 'O arquivo gerado está vazio ou ultrapassa o limite de 25 MB.');
+      }
+
+      const now = new Date().toISOString();
+      const folderPath = gameContentFolderPath(item.type, item.subtype, item.name);
+      const referenceFolder = cleanFolderPath(folderPath + '/Referências', 300);
+      const fileBase = safeFileName(item.name).replace(/\.[^.]+$/, '').slice(0, 90) || 'item';
+      const versionNote = 'Imagem de referência gerada por IA · Stable Image Core · ' + now;
+      const currentReference = store.assets.find(asset =>
+        asset.id === item.linkedImageAssetId &&
+        asset.projectId === item.projectId &&
+        ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/svg+xml'].includes(asset.mimeType || contentTypeFor(asset.name))
+      );
+
+      let referenceAsset;
+      if (currentReference) {
+        const versions = getAssetVersions(currentReference);
+        const versionNumber = versions.reduce((max, version) => Math.max(max, Number(version.version) || 0), 0) + 1;
+        const originalName = fileBase + '-referencia' + extension;
+        const storageName = randomUUID() + extension;
+        createdStorageName = storageName;
+        await fsp.writeFile(path.join(STORAGE_DIR, storageName), imageBuffer, { flag: 'wx' });
+        const version = {
+          version: versionNumber, name: originalName, originalName, storageName,
+          mimeType: contentType, size: imageBuffer.length, uploadedAt: now,
+          note: versionNote
+        };
+        currentReference.versions = [...versions, version];
+        currentReference.currentVersion = versionNumber;
+        currentReference.name = originalName;
+        currentReference.originalName = originalName;
+        currentReference.storageName = storageName;
+        currentReference.mimeType = contentType;
+        currentReference.size = imageBuffer.length;
+        currentReference.category = 'Imagens';
+        currentReference.description = 'Imagem de referência de ' + item.name + ' gerada pelo Stable Image Core.';
+        currentReference.creator = 'Stability AI — Stable Image Core';
+        currentReference.source = 'https://platform.stability.ai';
+        currentReference.license = 'Verificar os termos do provedor';
+        currentReference.folderPath = referenceFolder;
+        currentReference.tags = [...new Set([...(currentReference.tags || []), 'game-content', 'referencia-visual', 'gerada-por-ia'])].slice(0, 12);
+        currentReference.updatedAt = now;
+        referenceAsset = currentReference;
+      } else {
+        const id = randomUUID();
+        const originalName = fileBase + '-referencia' + extension;
+        const storageName = id + extension;
+        createdStorageName = storageName;
+        await fsp.writeFile(path.join(STORAGE_DIR, storageName), imageBuffer, { flag: 'wx' });
+        const version = {
+          version: 1, name: originalName, originalName, storageName,
+          mimeType: contentType, size: imageBuffer.length, uploadedAt: now,
+          note: versionNote
+        };
+        referenceAsset = {
+          id, projectId: item.projectId, name: originalName,
+          displayName: item.name + ' — Referência',
+          category: 'Imagens',
+          description: 'Imagem de referência de ' + item.name + ' gerada pelo Stable Image Core.',
+          tags: ['game-content', 'referencia-visual', 'gerada-por-ia'],
+          creator: 'Stability AI — Stable Image Core',
+          source: 'https://platform.stability.ai',
+          license: 'Verificar os termos do provedor',
+          folderPath: referenceFolder,
+          favorite: false,
+          originalName, storageName, mimeType: contentType, size: imageBuffer.length,
+          createdAt: now, updatedAt: now, currentVersion: 1, versions: [version]
+        };
+        store.assets.push(referenceAsset);
+      }
+
+      const previousItem = { ...item };
+      item.linkedImageAssetId = referenceAsset.id;
+      item.folderPath = folderPath;
+      item.updatedAt = now;
+      syncGameContentAssetFolders(store, item, previousItem);
+      if (project) project.updatedAt = now;
+      await writeStore(store);
+      createdStorageName = null;
+      return sendJson(res, 201, {
+        item,
+        asset: normalizeAssetRecord(referenceAsset),
+        provider: 'Stability AI Stable Image Core',
+        seed: providerResponse.headers.get('seed') || null
+      });
+    } catch (error) {
+      if (createdStorageName) {
+        await fsp.rm(path.join(STORAGE_DIR, path.basename(createdStorageName)), { force: true }).catch(() => {});
+      }
+      console.error('Erro ao gerar referência visual:', error.message);
+      return sendError(res, 500, 'Não foi possível salvar a imagem gerada. Os dados do item foram preservados.');
+    } finally {
+      activeImageGenerations.delete(itemId);
+    }
+  }
+
   if (gameContentMatch && req.method === 'PATCH') {
     let body;
     try { body = await readJson(req, 24 * 1024); }
@@ -686,6 +874,16 @@ async function handleApi(req, res, url) {
       sendError(res, 404, 'O arquivo não está disponível no armazenamento.');
     }
     return;
+  }
+
+  if (pathname === '/api/image-generation/status' && req.method === 'GET') {
+    return sendJson(res, 200, {
+      provider: 'stability-ai',
+      model: 'Stable Image Core',
+      configured: Boolean(STABILITY_API_KEY),
+      endpoint: 'https://api.stability.ai/v2beta/stable-image/generate/core',
+      billing: 'credit-based'
+    });
   }
 
   if (pathname === '/api/ai/status' && req.method === 'GET') {
