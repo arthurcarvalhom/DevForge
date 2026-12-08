@@ -59,3 +59,7 @@
 .version-history-item small{font-size:8px;color:#858da1;overflow-wrap:anywhere}
 @media(max-width:850px){.asset-detail-layout{grid-template-columns:1fr}.asset-detail-preview-stage{height:420px}.asset-detail-info{grid-template-columns:1fr 1fr}.asset-detail-info>#asset-detail-meta{grid-column:1/-1}}
 @media(max-width:600px){.asset-detail-shell{padding:14px}.asset-detail-preview-stage{height:330px;min-height:260px}.detail-model-viewer{min-height:260px}.asset-detail-info{grid-template-columns:1fr}.asset-detail-info>#asset-detail-meta{grid-column:auto}.technical-info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.model-viewer-poster{display:flex;min-height:220px;align-items:center;justify-content:center;flex-direction:column;gap:8px;padding:22px;color:#c4b7ff;font:600 12px var(--display);text-align:center}
+.model-viewer-poster small{color:#9099ac;font:400 9px var(--font)}
+.detail-model-viewer:not(:defined) .model-viewer-poster{background:radial-gradient(ellipse at center,#303648,#161a23)}
