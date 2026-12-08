@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 0.3.0 — 08/12/2026
+
+- Criada uma página inicial pública para apresentar o DevForge, seus módulos e os planos planejados.
+- A página inicial agora abre em `/`; o workspace local existente continua disponível em `/app`.
+- Incluída uma proposta inicial de planos e preços, identificada como planejamento e sem cobrança ativa.
+- Documentado o conceito de perfil individual e biblioteca inicial compartilhada para todas as contas futuras.
+
 ## 0.2.0 — 08/12/2026
 
 - Adicionada ficha técnica dos assets com formato, extensão, MIME, tamanho, data, tags e descrição.
