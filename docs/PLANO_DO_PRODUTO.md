@@ -28,7 +28,7 @@ Empresas maiores entram como público futuro, depois que projetos, permissões, 
 - Categorias, tags e descrições.
 - Pesquisa e filtros.
 - Pré-visualização de imagens, vídeos e formatos suportados.
-- Histórico de versões e licenças em uma etapa posterior.
+- Histórico de versões e metadados de autor, origem e licença; a verificação dos direitos de redistribuição continua obrigatória antes de publicar assets na biblioteca oficial.
 - Metadados técnicos: formato, tamanho, resolução, escala, software de origem e compatibilidade.
 
 ### 2. AI Assistant — integração progressiva
