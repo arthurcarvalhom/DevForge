@@ -85,3 +85,28 @@ Antes de iniciar autenticação e nuvem, validar:
 - A biblioteca economiza tempo em comparação com pastas genéricas.
 - Pelo menos alguns desenvolvedores externos conseguem testar o fluxo.
 - As necessidades de armazenamento, formatos e colaboração estão mais claras.
+
+
+## Home pública e planos em estudo
+
+A página inicial apresenta a proposta do DevForge, os módulos planejados e uma primeira simulação de preços. A simulação atual é:
+
+| Plano | Preço mensal proposto | Armazenamento | Limite inicial |
+|---|---:|---:|---|
+| Inicial | Gratuito | 2 GB | 1 projeto pessoal |
+| Indie | R$ 24,90 | 25 GB | Projetos pessoais ilimitados |
+| Studio | R$ 69,90 | 100 GB | Até 5 integrantes |
+| Equipe | R$ 149,90 | 500 GB | Até 10 integrantes |
+
+Esses números não são preços definitivos. Antes de vender, será necessário medir custo de armazenamento, tráfego de downloads, backups, processamento e suporte. IA com custo variável deverá ter limites ou cobrança de uso separada, em vez de prometer uso ilimitado dentro de qualquer plano.
+
+## Contas, perfis e biblioteca inicial
+
+- Cada conta terá um perfil individual com nome de exibição, avatar e apresentação dos projetos.
+- Cada usuário terá sua própria área de projetos e assets privados.
+- Todas as contas poderão consultar uma biblioteca oficial de assets iniciais, gratuita e com licença identificada.
+- A biblioteca oficial será armazenada uma única vez; os usuários terão acesso por referência, evitando duplicar os mesmos arquivos para cada conta.
+- Assets oficiais serão somente leitura. Para editar um asset base, o usuário poderá criar uma cópia na própria biblioteca.
+- Assets enviados pelos usuários permanecerão separados da coleção oficial e sujeitos às permissões da conta ou equipe.
+
+A Home e essa especificação são preparatórias. O protótipo atual ainda não possui cadastro, perfis, cobrança ou biblioteca inicial real.
