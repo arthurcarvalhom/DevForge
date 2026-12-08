@@ -1,6 +1,8 @@
 const state = {
   projects: [],
   assets: [],
+  gameContent: [],
+  editingContentId: null,
   assetLayout: 'grid',
   selectedView: 'overview',
   aiConnected: false,
@@ -113,11 +115,12 @@ function setView(view) {
   state.selectedView = view;
   $$('.view').forEach(section => section.classList.toggle('active', section.id === `view-${view}`));
   $$('.nav-item').forEach(button => button.classList.toggle('active', button.dataset.view === view));
-  const labels = { overview: 'Visão geral', projects: 'Projetos', assets: 'Biblioteca de assets', assistant: 'Assistente IA' };
+  const labels = { overview: 'Visão geral', projects: 'Projetos', assets: 'Biblioteca de assets', content: 'Game Content Studio', assistant: 'Assistente IA' };
   $('#breadcrumb-current').textContent = labels[view] || 'Workspace';
   $('#sidebar').classList.remove('open');
   if (view === 'assets') renderAssets();
   if (view === 'projects') renderProjects();
+  if (view === 'content') renderGameContent();
   if (view === 'assistant') refreshAiStatus();
 }
 
@@ -153,6 +156,16 @@ function populateProjectSelects() {
   const previous = upload.value;
   upload.innerHTML = state.projects.map(project => `<option value="${project.id}">${escapeHtml(project.name)}</option>`).join('');
   if (state.projects.some(project => project.id === previous)) upload.value = previous;
+
+  const contentProjectFilter = $('#game-content-project-filter');
+  const filterPrevious = contentProjectFilter.value;
+  contentProjectFilter.innerHTML = '<option value="">Todos os projetos</option>' + state.projects.map(project => `<option value="${project.id}">${escapeHtml(project.name)}</option>`).join('');
+  contentProjectFilter.value = state.projects.some(project => project.id === filterPrevious) ? filterPrevious : '';
+
+  const contentProject = $('#game-content-project');
+  const contentPrevious = contentProject.value;
+  contentProject.innerHTML = state.projects.map(project => `<option value="${project.id}">${escapeHtml(project.name)}</option>`).join('');
+  if (state.projects.some(project => project.id === contentPrevious)) contentProject.value = contentPrevious;
 }
 
 function projectCard(project) {
@@ -189,6 +202,179 @@ function setAssetLayout(layout) {
     // A visualização continua funcionando mesmo quando o navegador bloqueia armazenamento local.
   }
   renderAssets();
+}
+
+const CONTENT_LABELS = {
+  weapon: 'Arma', armor: 'Armadura',
+  sword: 'Espada', greatsword: 'Espadão', daggers: 'Adagas', bow: 'Arco', staff: 'Cajado',
+  spear: 'Lança', axe: 'Machado', mace: 'Maça',
+  helmet: 'Capacete', chest: 'Peitoral', gloves: 'Luvas', legs: 'Calças', boots: 'Botas', shield: 'Escudo', other: 'Outro',
+  common: 'Comum', uncommon: 'Incomum', rare: 'Raro', epic: 'Épico', legendary: 'Lendário'
+};
+
+function formatGameNumber(value) {
+  return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(Number(value) || 0);
+}
+
+function renderGameContent() {
+  const query = $('#game-content-search').value.trim().toLowerCase();
+  const projectId = $('#game-content-project-filter').value;
+  const type = $('#game-content-type-filter').value;
+  const filtered = state.gameContent.filter(item => {
+    const projectOk = !projectId || item.projectId === projectId;
+    const typeOk = !type || item.type === type;
+    const project = state.projects.find(entry => entry.id === item.projectId);
+    const text = `${item.name} ${item.description || ''} ${project?.name || ''} ${CONTENT_LABELS[item.subtype] || item.subtype} ${CONTENT_LABELS[item.rarity] || item.rarity}`.toLowerCase();
+    return projectOk && typeOk && (!query || text.includes(query));
+  });
+
+  $('#game-content-count').textContent = `${filtered.length} de ${state.gameContent.length} itens`;
+  $('#game-content-grid').innerHTML = filtered.map(item => {
+    const project = state.projects.find(entry => entry.id === item.projectId);
+    const isWeapon = item.type === 'weapon';
+    const statRows = isWeapon
+      ? [
+          ['Dano', formatGameNumber(item.stats.damage)],
+          ['Velocidade de ataque', formatGameNumber(item.stats.attackSpeed)],
+          ['Alcance', formatGameNumber(item.stats.range)],
+          ['Peso', formatGameNumber(item.stats.weight)],
+          ['Chance crítica', `${formatGameNumber(item.stats.criticalChance)}%`]
+        ]
+      : [
+          ['Defesa', formatGameNumber(item.stats.defense)],
+          ['Peso', formatGameNumber(item.stats.weight)],
+          ['Resistência física', `${formatGameNumber(item.stats.physicalResistance)}%`],
+          ['Resistência mágica', `${formatGameNumber(item.stats.magicResistance)}%`]
+        ];
+    return `<article class="content-card">
+      <div class="content-card-top">
+        <div class="content-symbol">${isWeapon ? '⚔' : '◇'}</div>
+        <div class="content-card-heading"><strong>${escapeHtml(item.name)}</strong><span>${CONTENT_LABELS[item.subtype] || item.subtype} · ${CONTENT_LABELS[item.type] || item.type}</span></div>
+        <span class="content-rarity rarity-${escapeHtml(item.rarity)}">${CONTENT_LABELS[item.rarity] || item.rarity}</span>
+      </div>
+      <p class="content-description">${escapeHtml(item.description || 'Sem descrição.')}</p>
+      <div class="content-stat-grid">${statRows.map(([label, value]) => `<div><span>${label}</span><strong>${value}</strong></div>`).join('')}</div>
+      <div class="content-card-footer"><span>${escapeHtml(project?.name || 'Projeto não encontrado')}</span><div><button type="button" data-content-edit="${item.id}">Editar</button><button type="button" data-content-delete="${item.id}">Excluir</button></div></div>
+    </article>`;
+  }).join('');
+
+  $('#game-content-empty').classList.toggle('hidden', filtered.length > 0);
+  $('#game-content-empty-title').textContent = state.gameContent.length ? 'Nenhum item encontrado' : 'Seu catálogo ainda está vazio';
+  $('#game-content-empty-text').textContent = state.gameContent.length
+    ? 'Tente ajustar a busca ou os filtros.'
+    : 'Cadastre sua primeira arma ou armadura para começar a estruturar o conteúdo do jogo.';
+}
+
+function populateContentSubtypes(type, selected = '') {
+  const subtypes = type === 'armor'
+    ? [['helmet','Capacete'],['chest','Peitoral'],['gloves','Luvas'],['legs','Calças'],['boots','Botas'],['shield','Escudo'],['other','Outro']]
+    : [['sword','Espada'],['greatsword','Espadão'],['daggers','Adagas'],['bow','Arco'],['staff','Cajado'],['spear','Lança'],['axe','Machado'],['mace','Maça'],['other','Outro']];
+  $('#game-content-subtype').innerHTML = subtypes.map(([value,label]) => `<option value="${value}">${label}</option>`).join('');
+  if (subtypes.some(([value]) => value === selected)) $('#game-content-subtype').value = selected;
+}
+
+function updateContentTypeFields() {
+  const armor = $('#game-content-type').value === 'armor';
+  $('#weapon-stat-fields').classList.toggle('hidden', armor);
+  $('#armor-stat-fields').classList.toggle('hidden', !armor);
+  populateContentSubtypes(armor ? 'armor' : 'weapon');
+}
+
+async function loadGameContent() {
+  const result = await api('/api/game-content');
+  state.gameContent = result.items;
+  renderGameContent();
+}
+
+function openGameContentModal(itemId = null) {
+  if (!state.projects.length) {
+    toast('Crie um projeto antes de cadastrar conteúdo do jogo.', 'error');
+    openProjectModal();
+    return;
+  }
+  populateProjectSelects();
+  const item = state.gameContent.find(entry => entry.id === itemId);
+  state.editingContentId = item?.id || null;
+  $('#game-content-modal-title').textContent = item ? 'Editar item' : 'Novo item';
+  $('#game-content-project').value = item?.projectId || state.projects[0].id;
+  $('#game-content-type').value = item?.type || 'weapon';
+  populateContentSubtypes(item?.type || 'weapon', item?.subtype || '');
+  $('#game-content-name').value = item?.name || '';
+  $('#game-content-rarity').value = item?.rarity || 'common';
+  $('#game-content-description').value = item?.description || '';
+  const stats = item?.stats || {};
+  $('#content-damage').value = stats.damage ?? 0;
+  $('#content-attack-speed').value = stats.attackSpeed ?? 1;
+  $('#content-range').value = stats.range ?? 1;
+  $('#content-weapon-weight').value = stats.weight ?? 0;
+  $('#content-critical').value = stats.criticalChance ?? 0;
+  $('#content-defense').value = stats.defense ?? 0;
+  $('#content-armor-weight').value = stats.weight ?? 0;
+  $('#content-physical-resistance').value = stats.physicalResistance ?? 0;
+  $('#content-magic-resistance').value = stats.magicResistance ?? 0;
+  updateContentTypeFields();
+  populateContentSubtypes(item?.type || 'weapon', item?.subtype || '');
+  $('#game-content-modal').showModal();
+}
+
+async function saveGameContent(event) {
+  event.preventDefault();
+  const type = $('#game-content-type').value;
+  const itemId = state.editingContentId;
+  const button = $('#game-content-save');
+  const stats = type === 'weapon'
+    ? {
+        damage: $('#content-damage').value,
+        attackSpeed: $('#content-attack-speed').value,
+        range: $('#content-range').value,
+        weight: $('#content-weapon-weight').value,
+        criticalChance: $('#content-critical').value
+      }
+    : {
+        defense: $('#content-defense').value,
+        weight: $('#content-armor-weight').value,
+        physicalResistance: $('#content-physical-resistance').value,
+        magicResistance: $('#content-magic-resistance').value
+      };
+  const body = {
+    projectId: $('#game-content-project').value,
+    type,
+    subtype: $('#game-content-subtype').value,
+    name: $('#game-content-name').value,
+    rarity: $('#game-content-rarity').value,
+    description: $('#game-content-description').value,
+    stats
+  };
+
+  button.disabled = true;
+  button.textContent = 'Salvando...';
+  try {
+    await api(itemId ? `/api/game-content/${encodeURIComponent(itemId)}` : '/api/game-content', {
+      method: itemId ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    $('#game-content-modal').close();
+    await loadGameContent();
+    toast(itemId ? 'Item atualizado.' : 'Item cadastrado.');
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Salvar item';
+  }
+}
+
+async function deleteGameContent(itemId) {
+  const item = state.gameContent.find(entry => entry.id === itemId);
+  if (!item || !confirm(`Excluir "${item.name}" do catálogo de conteúdo do jogo?`)) return;
+  try {
+    await api(`/api/game-content/${encodeURIComponent(itemId)}`, { method: 'DELETE' });
+    await loadGameContent();
+    toast('Item removido do catálogo.');
+  } catch (error) {
+    toast(error.message, 'error');
+  }
 }
 
 function renderAssets() {
@@ -613,6 +799,13 @@ function bindEvents() {
   $('#asset-sort').addEventListener('change', renderAssets);
   $('#asset-view-grid').addEventListener('click', () => setAssetLayout('grid'));
   $('#asset-view-list').addEventListener('click', () => setAssetLayout('list'));
+  $('#game-content-new').addEventListener('click', () => openGameContentModal());
+  $('#game-content-empty-new').addEventListener('click', () => openGameContentModal());
+  $('#game-content-form').addEventListener('submit', saveGameContent);
+  $('#game-content-type').addEventListener('change', updateContentTypeFields);
+  $('#game-content-search').addEventListener('input', renderGameContent);
+  $('#game-content-project-filter').addEventListener('change', renderGameContent);
+  $('#game-content-type-filter').addEventListener('change', renderGameContent);
   $('#detail-version-select').addEventListener('change', renderAssetDetails);
   $('#upload-version').addEventListener('click', uploadAssetVersion);
   $('#asset-edit-form').addEventListener('submit', saveAssetMetadata);
@@ -632,6 +825,16 @@ function bindEvents() {
       event.preventDefault();
       event.stopPropagation();
       toggleAssetFavorite(favorite.dataset.toggleFavorite, favorite);
+      return;
+    }
+    const contentEdit = event.target.closest('[data-content-edit]');
+    if (contentEdit) {
+      openGameContentModal(contentEdit.dataset.contentEdit);
+      return;
+    }
+    const contentDelete = event.target.closest('[data-content-delete]');
+    if (contentDelete) {
+      deleteGameContent(contentDelete.dataset.contentDelete);
       return;
     }
     const open = event.target.closest('[data-project-open]');
@@ -673,6 +876,7 @@ async function init() {
   bindEvents();
   try {
     await Promise.all([loadProjects(), loadAssets()]);
+    await loadGameContent();
   } catch (error) {
     toast(`Não foi possível carregar os dados: ${error.message}`, 'error');
   }
