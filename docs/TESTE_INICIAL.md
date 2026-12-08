@@ -30,3 +30,10 @@ Verificar se a primeira versão facilita a organização de arquivos de um proje
 
 ## Importante
 Use cópias de arquivos de teste. O botão de excluir remove o arquivo salvo localmente pelo protótipo. Faça backup da pasta `storage/` antes de colocar arquivos importantes.
+
+
+## Atualização 0.1.2
+
+- Após atualizar com `git pull`, reinicie o servidor local.
+- Abra o DevForge e faça uma recarga forçada com `Ctrl+F5` uma vez para limpar recursos que possam ter sido armazenados pelo navegador em versões anteriores.
+- O servidor agora envia os recursos estáticos sem cache durante o protótipo.
