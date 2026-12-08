@@ -5,6 +5,7 @@ const state = {
   editingContentId: null,
   contentSuggestion: null,
   contentGenerationBusy: false,
+  contentGenerationRequestId: 0,
   assetLayout: 'grid',
   assetFolderFilter: '',
   selectedView: 'overview',
@@ -506,6 +507,13 @@ function openGameContentModal(itemId = null) {
 
 
 function clearContentSuggestion(message = '') {
+  state.contentGenerationRequestId += 1;
+  state.contentGenerationBusy = false;
+  const generateButton = $('#game-content-ai-generate');
+  if (generateButton) {
+    generateButton.disabled = false;
+    generateButton.textContent = 'Gerar sugestão';
+  }
   state.contentSuggestion = null;
   $('#game-content-ai-preview').classList.add('hidden');
   $('#game-content-ai-preview').innerHTML = '';
@@ -619,29 +627,34 @@ async function generateGameContentSuggestion() {
   ].join('\n');
   const button = $('#game-content-ai-generate');
   const status = $('#game-content-ai-status');
+  clearContentSuggestion();
+  const requestId = state.contentGenerationRequestId;
   state.contentGenerationBusy = true;
   button.disabled = true;
   button.textContent = 'Gerando sugestão...';
   status.textContent = 'Consultando o modelo local. Isso pode levar um pouco.';
-  clearContentSuggestion();
   try {
     const result = await api('/api/ai/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ messages: [{ role: 'user', content: request }] })
     });
+    if (requestId !== state.contentGenerationRequestId) return;
     if (result.toolProposal) throw new Error('O ATLAS retornou uma proposta de ação em vez de uma ficha. Tente uma descrição mais direta.');
     const suggestion = normalizeContentSuggestion(extractSuggestionJson(result.answer), type, subtype);
     state.contentSuggestion = suggestion;
     renderContentSuggestion(suggestion);
     status.textContent = 'Sugestão recebida. Revise os campos antes de aplicar.';
   } catch (error) {
+    if (requestId !== state.contentGenerationRequestId) return;
     status.textContent = error.message;
     toast(error.message, 'error');
   } finally {
-    state.contentGenerationBusy = false;
-    button.disabled = false;
-    button.textContent = 'Gerar sugestão';
+    if (requestId === state.contentGenerationRequestId) {
+      state.contentGenerationBusy = false;
+      button.disabled = false;
+      button.textContent = 'Gerar sugestão';
+    }
   }
 }
 
@@ -1349,10 +1362,13 @@ function bindEvents() {
   $('#game-content-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-empty-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-form').addEventListener('submit', saveGameContent);
+  $('#game-content-modal').addEventListener('close', () => {
+    if (state.contentGenerationBusy) clearContentSuggestion('Geração interrompida porque o formulário foi fechado.');
+  });
   $('#game-content-ai-generate').addEventListener('click', generateGameContentSuggestion);
   $('#game-content-ai-apply').addEventListener('click', applyContentSuggestion);
   $('#game-content-ai-prompt').addEventListener('input', () => {
-    if (state.contentSuggestion) clearContentSuggestion('Descrição alterada. Gere uma nova sugestão para usar esse texto.');
+    if (state.contentSuggestion || state.contentGenerationBusy) clearContentSuggestion('Descrição alterada. Gere uma nova sugestão para usar esse texto.');
   });
   $('#game-content-project').addEventListener('change', () => {
     clearContentSuggestion('Projeto alterado. Gere uma nova sugestão para este projeto.');

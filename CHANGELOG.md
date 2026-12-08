@@ -2,6 +2,8 @@
 
 ## 0.4.9 — 08/12/2026
 
+- Canceladas respostas de geração antigas quando o projeto, tipo, categoria, descrição ou formulário muda durante a solicitação.
+
 - Adicionada seção recolhível para gerar rascunhos de armas e armaduras com o provedor local de IA já configurado.
 - A IA sugere nome, raridade, descrição, aparência, requisitos e atributos adequados ao tipo selecionado.
 - A sugestão aparece em uma prévia; o usuário escolhe quando aplicá-la ao formulário e ainda precisa salvar manualmente.
