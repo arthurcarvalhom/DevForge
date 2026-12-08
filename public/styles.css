@@ -133,6 +133,17 @@
 .content-linked-model>small{color:#777f92;font-size:9px}
 .content-model-help{margin:-4px 0 12px;color:#858da1;font-size:9px;line-height:1.5}
 
+/* Pastas do projeto e envio de imagem no Game Content Studio */
+.content-folder-preview{display:grid;gap:6px;margin:10px 0 14px;padding:10px 12px;border:1px solid #3b3655;border-radius:9px;background:#1e1b2b}
+.content-folder-preview span,.content-folder-path span{font-size:8px;letter-spacing:.8px;color:#9488bd}
+.content-folder-preview code{color:#d8d0f4;font:10px/1.5 var(--font);overflow-wrap:anywhere;white-space:normal}
+.content-folder-path{display:grid;gap:4px;margin:0 0 12px;padding:8px 10px;border:1px solid #2d3342;border-radius:8px;background:#171b24}
+.content-folder-path strong{font-size:9px;font-weight:500;color:#a9afc1;overflow-wrap:anywhere}
+.content-image-upload-status{display:block;margin:8px 0 12px;color:#9a9fb0;font-size:9px;line-height:1.5}
+#game-content-upload-image{margin:0 0 6px}
+.content-toolbar #game-content-folder-filter{min-width:210px}
+@media(max-width:800px){.content-toolbar #game-content-folder-filter{min-width:0;flex:1 1 100%}}
+
 /* Game Content Studio */
 .content-toolbar select{min-width:170px}
 .content-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}

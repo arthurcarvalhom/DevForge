@@ -204,6 +204,9 @@ function setAssetLayout(layout) {
   renderAssets();
 }
 
+const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras' };
+const GAME_CONTENT_FOLDER_SUBTYPES = { sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados', spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais', gloves: 'Luvas', legs: 'Calças', boots: 'Botas', shield: 'Escudos', other: 'Outros' };
+
 const CONTENT_LABELS = {
   weapon: 'Arma', armor: 'Armadura',
   sword: 'Espada', greatsword: 'Espadão', daggers: 'Adagas', bow: 'Arco', staff: 'Cajado',
@@ -211,6 +214,91 @@ const CONTENT_LABELS = {
   helmet: 'Capacete', chest: 'Peitoral', gloves: 'Luvas', legs: 'Calças', boots: 'Botas', shield: 'Escudo', other: 'Outro',
   common: 'Comum', uncommon: 'Incomum', rare: 'Raro', epic: 'Épico', legendary: 'Lendário'
 };
+
+function gameContentFolderPath(type, subtype, name) {
+  const safeName = String(name || 'Novo item').trim()
+    .replace(/[<>:"/\\\\|?*\\x00-\\x1F]/g, '-')
+    .replace(/\\s+/g, ' ')
+    .replace(/[. ]+$/g, '')
+    .slice(0, 80) || 'Sem nome';
+  return `Itens do Jogo/${GAME_CONTENT_FOLDER_GROUPS[type] || 'Outros'}/${GAME_CONTENT_FOLDER_SUBTYPES[subtype] || 'Outros'}/${safeName}`;
+}
+
+function updateGameContentFolderPreview() {
+  const preview = $('#game-content-folder-preview');
+  if (!preview) return;
+  preview.textContent = gameContentFolderPath(
+    $('#game-content-type').value,
+    $('#game-content-subtype').value,
+    $('#game-content-name').value
+  );
+}
+
+function populateGameContentFolderFilter() {
+  const select = $('#game-content-folder-filter');
+  const selected = select.value;
+  const projectId = $('#game-content-project-filter').value;
+  const type = $('#game-content-type-filter').value;
+  const folders = [...new Set(state.gameContent
+    .filter(item => (!projectId || item.projectId === projectId) && (!type || item.type === type))
+    .map(item => item.folderPath || gameContentFolderPath(item.type, item.subtype, item.name)))]
+    .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  select.innerHTML = '<option value="">Todas as pastas</option>' + folders.map(folder =>
+    `<option value="${escapeHtml(folder)}">${escapeHtml(folder)}</option>`
+  ).join('');
+  select.value = folders.includes(selected) ? selected : '';
+}
+
+async function uploadGameContentReferenceImage() {
+  const file = $('#game-content-image-file').files[0];
+  const projectId = $('#game-content-project').value;
+  if (!file) return toast('Escolha uma imagem primeiro.', 'error');
+  if (!projectId) return toast('Selecione um projeto.', 'error');
+
+  const allowed = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'];
+  if (!allowed.includes(fileExtension(file.name))) return toast('Use PNG, JPG, WEBP, GIF ou SVG.', 'error');
+  if (file.size > 10 * 1024 * 1024) return toast('A imagem deve ter no máximo 10 MB.', 'error');
+
+  const folderPath = gameContentFolderPath(
+    $('#game-content-type').value,
+    $('#game-content-subtype').value,
+    $('#game-content-name').value
+  );
+  const button = $('#game-content-upload-image');
+  const status = $('#game-content-image-upload-status');
+  button.disabled = true;
+  button.textContent = 'Enviando imagem...';
+  status.textContent = 'Enviando para a pasta do item...';
+
+  try {
+    const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/assets`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': file.type || mimeForName(file.name, 'application/octet-stream'),
+        'X-File-Name': encodeURIComponent(file.name),
+        'X-Asset-Category': encodeURIComponent('Imagens'),
+        'X-Asset-Description': encodeURIComponent(`Imagem de referência de ${$('#game-content-name').value.trim() || 'item do jogo'}`),
+        'X-Asset-Tags': encodeURIComponent('game-content, referencia-visual'),
+        'X-Asset-Folder': encodeURIComponent(`${folderPath}/Referências`)
+      },
+      body: file
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Não foi possível enviar a imagem.');
+
+    await Promise.all([loadProjects(), loadAssets()]);
+    populateContentImageSelect(projectId, result.asset.id);
+    status.textContent = `Imagem enviada e associada: ${result.asset.name}`;
+    $('#game-content-image-file').value = '';
+    toast('Imagem enviada para a pasta do item.');
+  } catch (error) {
+    status.textContent = error.message;
+    toast(error.message, 'error');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Enviar imagem e associar';
+  }
+}
 
 function formatGameNumber(value) {
   return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(Number(value) || 0);
@@ -256,12 +344,15 @@ function renderGameContent() {
   const query = $('#game-content-search').value.trim().toLowerCase();
   const projectId = $('#game-content-project-filter').value;
   const type = $('#game-content-type-filter').value;
+  const folderPath = $('#game-content-folder-filter').value;
   const filtered = state.gameContent.filter(item => {
     const projectOk = !projectId || item.projectId === projectId;
     const typeOk = !type || item.type === type;
+    const itemFolder = item.folderPath || gameContentFolderPath(item.type, item.subtype, item.name);
+    const folderOk = !folderPath || itemFolder === folderPath;
     const project = state.projects.find(entry => entry.id === item.projectId);
     const text = `${item.name} ${item.description || ''} ${project?.name || ''} ${CONTENT_LABELS[item.subtype] || item.subtype} ${CONTENT_LABELS[item.rarity] || item.rarity}`.toLowerCase();
-    return projectOk && typeOk && (!query || text.includes(query));
+    return projectOk && typeOk && folderOk && (!query || text.includes(query));
   });
 
   $('#game-content-count').textContent = `${filtered.length} de ${state.gameContent.length} itens`;
@@ -270,6 +361,7 @@ function renderGameContent() {
     const isWeapon = item.type === 'weapon';
     const linkedAsset = state.assets.find(asset => asset.id === item.linkedAssetId);
     const linkedImageAsset = state.assets.find(asset => asset.id === item.linkedImageAssetId);
+    const itemFolder = item.folderPath || gameContentFolderPath(item.type, item.subtype, item.name);
     const statRows = isWeapon
       ? [
           ['Dano', formatGameNumber(item.stats.damage)],
@@ -293,6 +385,7 @@ function renderGameContent() {
         <span class="content-rarity rarity-${escapeHtml(item.rarity)}">${CONTENT_LABELS[item.rarity] || item.rarity}</span>
       </div>
       <p class="content-description">${escapeHtml(item.description || 'Sem descrição.')}</p>
+      <div class="content-folder-path"><span>PASTA DO PROJETO</span><strong>▰ ${escapeHtml(itemFolder)}</strong></div>
       <div class="content-stat-grid">${statRows.map(([label, value]) => `<div><span>${label}</span><strong>${value}</strong></div>`).join('')}</div>
       <div class="content-linked-model">${linkedAsset
         ? `<span>Modelo 3D</span><button type="button" data-content-asset="${escapeHtml(linkedAsset.id)}">${escapeHtml(linkedAsset.displayName || linkedAsset.name)} · Abrir</button>`
@@ -326,6 +419,7 @@ function updateContentTypeFields() {
 async function loadGameContent() {
   const result = await api('/api/game-content');
   state.gameContent = result.items;
+  populateGameContentFolderFilter();
   renderGameContent();
 }
 
@@ -347,6 +441,10 @@ function openGameContentModal(itemId = null) {
   $('#game-content-name').value = item?.name || '';
   $('#game-content-rarity').value = item?.rarity || 'common';
   $('#game-content-description').value = item?.description || '';
+  $('#game-content-image-upload-status').textContent = item?.linkedImageAssetId
+    ? 'Imagem de referência já associada. Você pode substituí-la enviando outra.'
+    : 'Nenhuma imagem associada. Escolha um arquivo abaixo para enviar.';
+  updateGameContentFolderPreview();
   const stats = item?.stats || {};
   $('#content-damage').value = stats.damage ?? 0;
   $('#content-attack-speed').value = stats.attackSpeed ?? 1;
@@ -402,8 +500,8 @@ async function saveGameContent(event) {
       body: JSON.stringify(body)
     });
     $('#game-content-modal').close();
-    await loadGameContent();
-    toast(itemId ? 'Item atualizado.' : 'Item cadastrado.');
+    await Promise.all([loadGameContent(), loadAssets()]);
+    toast(itemId ? 'Item atualizado e organizado na pasta do projeto.' : 'Item cadastrado e organizado na pasta do projeto.');
   } catch (error) {
     toast(error.message, 'error');
   } finally {
@@ -852,11 +950,33 @@ function bindEvents() {
   $('#game-content-project').addEventListener('change', () => {
     populateContentModelSelect($('#game-content-project').value);
     populateContentImageSelect($('#game-content-project').value);
+    updateGameContentFolderPreview();
   });
-  $('#game-content-type').addEventListener('change', updateContentTypeFields);
+  $('#game-content-type').addEventListener('change', () => {
+    updateContentTypeFields();
+    updateGameContentFolderPreview();
+  });
+  $('#game-content-subtype').addEventListener('change', updateGameContentFolderPreview);
+  $('#game-content-name').addEventListener('input', updateGameContentFolderPreview);
+  $('#game-content-image').addEventListener('change', () => {
+    const selected = state.assets.find(asset => asset.id === $('#game-content-image').value);
+    $('#game-content-image-upload-status').textContent = selected ? `Imagem selecionada: ${selected.displayName || selected.name}` : 'Nenhuma imagem associada. Escolha um arquivo abaixo para enviar.';
+  });
+  $('#game-content-image-file').addEventListener('change', () => {
+    const file = $('#game-content-image-file').files[0];
+    if (file) $('#game-content-image-upload-status').textContent = `Pronto para enviar: ${file.name}`;
+  });
+  $('#game-content-upload-image').addEventListener('click', uploadGameContentReferenceImage);
+  $('#game-content-folder-filter').addEventListener('change', renderGameContent);
   $('#game-content-search').addEventListener('input', renderGameContent);
-  $('#game-content-project-filter').addEventListener('change', renderGameContent);
-  $('#game-content-type-filter').addEventListener('change', renderGameContent);
+  $('#game-content-project-filter').addEventListener('change', () => {
+    populateGameContentFolderFilter();
+    renderGameContent();
+  });
+  $('#game-content-type-filter').addEventListener('change', () => {
+    populateGameContentFolderFilter();
+    renderGameContent();
+  });
   $('#detail-version-select').addEventListener('change', renderAssetDetails);
   $('#upload-version').addEventListener('click', uploadAssetVersion);
   $('#asset-edit-form').addEventListener('submit', saveAssetMetadata);

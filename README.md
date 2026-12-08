@@ -1,4 +1,4 @@
-# DevForge — Preview 0.4.2
+# DevForge — Preview 0.4.3
 
 Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace atual continua concentrado no **Asset Manager** e possui integração experimental com o ATLAS local.
 
@@ -38,6 +38,13 @@ O encerrador valida o caminho do processo e para somente o servidor iniciado pel
 - A proposta de planos está identificada como futura: não há cadastro, assinatura nem cobrança nesta versão.
 - O Game Content Studio permite cadastrar armas e armaduras localmente; exportação para engines, personagens e demais categorias ainda não estão disponíveis.
 
+## Novidades 0.4.3
+
+- O formulário de armas e armaduras agora permite escolher uma imagem do computador e enviá-la diretamente, sem sair do Game Content Studio.
+- O envio coloca a imagem na pasta virtual de referências do item, dentro do projeto, e a associa automaticamente ao cadastro.
+- Cada item recebe uma pasta virtual organizada por projeto, tipo, categoria e nome, por exemplo: `Itens do Jogo/Armas/Espadas/Espada do Guardião`.
+- Modelo 3D e imagem associados passam a ficar organizados dentro da pasta virtual do item; a interface permite filtrar o catálogo por pasta.
+
 ## Novidades 0.4.2
 
 - Armas e armaduras podem receber uma imagem de referência selecionada entre as imagens do Asset Manager do mesmo projeto.
@@ -67,7 +74,7 @@ O encerrador valida o caminho do processo e para somente o servidor iniciado pel
 - Visualização de imagens e vídeos compatíveis.
 - Pré-visualização interativa de modelos GLB e glTF.
 - Ficha técnica e histórico de versões.
-- Game Content Studio para armas e armaduras, com atributos de gameplay, referência opcional a modelos 3D e imagem de referência do mesmo projeto.
+- Game Content Studio para armas e armaduras, com atributos, modelos 3D, imagens de referência e pastas virtuais por item.
 - Integração experimental com ATLAS/Ollama local.
 
 ### Limites do visualizador 3D

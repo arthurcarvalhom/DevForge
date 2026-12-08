@@ -136,6 +136,42 @@ function cleanText(value, maxLength = 500) {
   return String(value ?? '').trim().slice(0, maxLength);
 }
 
+function cleanFolderPath(value, maxLength = 300) {
+  return String(value ?? '')
+    .split(/[\\/]+/)
+    .map(part => cleanText(part, 80)
+      .replace(/[<>:"|?*\\x00-\\x1F]/g, '-')
+      .replace(/^[. ]+|[. ]+$/g, ''))
+    .filter(Boolean)
+    .slice(0, 8)
+    .join('/')
+    .slice(0, maxLength);
+}
+
+function safeFolderSegment(value) {
+  return cleanText(value, 80)
+    .replace(/[<>:"/\\\\|?*\\x00-\\x1F]/g, '-')
+    .replace(/\\s+/g, ' ')
+    .replace(/[. ]+$/g, '')
+    .slice(0, 80) || 'Sem nome';
+}
+
+const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras' };
+const GAME_CONTENT_FOLDER_SUBTYPES = {
+  sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados',
+  spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais',
+  gloves: 'Luvas', legs: 'Calças', boots: 'Botas', shield: 'Escudos', other: 'Outros'
+};
+
+function gameContentFolderPath(type, subtype, name) {
+  return cleanFolderPath([
+    'Itens do Jogo',
+    GAME_CONTENT_FOLDER_GROUPS[type] || 'Outros',
+    GAME_CONTENT_FOLDER_SUBTYPES[subtype] || 'Outros',
+    safeFolderSegment(name)
+  ].join('/'));
+}
+
 const GAME_CONTENT_SUBTYPES = {
   weapon: ['sword', 'greatsword', 'daggers', 'bow', 'staff', 'spear', 'axe', 'mace', 'other'],
   armor: ['helmet', 'chest', 'gloves', 'legs', 'boots', 'shield', 'other']
@@ -219,9 +255,40 @@ function buildGameContentRecord(body, store, existing = null) {
     stats,
     linkedAssetId,
     linkedImageAssetId,
+    folderPath: gameContentFolderPath(type, subtype, name),
     createdAt: existing?.createdAt || now,
     updatedAt: now
   };
+}
+
+function syncGameContentAssetFolders(store, item, previous = null) {
+  const nextLinks = {
+    linkedAssetId: item?.linkedAssetId || null,
+    linkedImageAssetId: item?.linkedImageAssetId || null
+  };
+
+  if (previous) {
+    const previousFolder = previous.folderPath || gameContentFolderPath(previous.type, previous.subtype, previous.name);
+    for (const field of ['linkedAssetId', 'linkedImageAssetId']) {
+      const oldId = previous[field];
+      const nextId = nextLinks[field];
+      const folderChanged = previousFolder !== item?.folderPath;
+      if (!oldId || (oldId === nextId && !folderChanged)) continue;
+      const usedElsewhere = store.gameContent.some(entry =>
+        entry.id !== previous.id && (entry.linkedAssetId === oldId || entry.linkedImageAssetId === oldId)
+      );
+      if (!usedElsewhere) {
+        const oldAsset = store.assets.find(asset => asset.id === oldId);
+        if (oldAsset?.folderPath?.startsWith(`${previousFolder}/`)) oldAsset.folderPath = '';
+      }
+    }
+  }
+
+  const model = store.assets.find(asset => asset.id === nextLinks.linkedAssetId);
+  if (model && item?.folderPath) model.folderPath = `${item.folderPath}/Modelo 3D`;
+
+  const image = store.assets.find(asset => asset.id === nextLinks.linkedImageAssetId);
+  if (image && item?.folderPath) image.folderPath = `${item.folderPath}/Referências`;
 }
 
 function safeFileName(name) {
@@ -324,7 +391,7 @@ async function serveStatic(req, res, pathname) {
 async function handleApi(req, res, url) {
   const pathname = url.pathname;
   if (pathname === '/api/health' && req.method === 'GET') {
-    return sendJson(res, 200, { name: 'DevForge', version: '0.4.2', mode: 'local', timestamp: new Date().toISOString() });
+    return sendJson(res, 200, { name: 'DevForge', version: '0.4.3', mode: 'local', timestamp: new Date().toISOString() });
   }
 
   if (pathname === '/api/projects' && req.method === 'GET') {
@@ -350,7 +417,9 @@ async function handleApi(req, res, url) {
 
   if (pathname === '/api/game-content' && req.method === 'GET') {
     const store = await readStore();
-    const items = [...store.gameContent].sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+    const items = [...store.gameContent]
+      .map(item => ({ ...item, folderPath: item.folderPath || gameContentFolderPath(item.type, item.subtype, item.name) }))
+      .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
     return sendJson(res, 200, { items });
   }
 
@@ -363,6 +432,7 @@ async function handleApi(req, res, url) {
     try { item = buildGameContentRecord(body, store); }
     catch (error) { return sendError(res, error.statusCode || 400, error.message); }
     store.gameContent.push(item);
+    syncGameContentAssetFolders(store, item);
     await writeStore(store);
     return sendJson(res, 201, { item });
   }
@@ -378,6 +448,7 @@ async function handleApi(req, res, url) {
     let updated;
     try { updated = buildGameContentRecord(body, store, store.gameContent[index]); }
     catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    syncGameContentAssetFolders(store, updated, store.gameContent[index]);
     store.gameContent[index] = updated;
     await writeStore(store);
     return sendJson(res, 200, { item: updated });
@@ -388,6 +459,7 @@ async function handleApi(req, res, url) {
     const index = store.gameContent.findIndex(item => item.id === gameContentMatch[1]);
     if (index < 0) return sendError(res, 404, 'Item de jogo não encontrado.');
     const [item] = store.gameContent.splice(index, 1);
+    syncGameContentAssetFolders(store, null, item);
     await writeStore(store);
     return sendJson(res, 200, { ok: true, id: item.id });
   }
@@ -400,7 +472,7 @@ async function handleApi(req, res, url) {
     let assets = store.assets;
     if (projectId) assets = assets.filter(asset => asset.projectId === projectId);
     if (category && category !== 'Todas') assets = assets.filter(asset => asset.category === category);
-    if (query) assets = assets.filter(asset => `${asset.name} ${asset.description} ${asset.creator || ''} ${asset.source || ''} ${asset.license || ''} ${(asset.tags || []).join(' ')}`.toLowerCase().includes(query));
+    if (query) assets = assets.filter(asset => `${asset.name} ${asset.description} ${asset.creator || ''} ${asset.source || ''} ${asset.license || ''} ${asset.folderPath || ''} ${(asset.tags || []).join(' ')}`.toLowerCase().includes(query));
     assets = [...assets].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(normalizeAssetRecord);
     return sendJson(res, 200, { assets });
   }
@@ -431,6 +503,7 @@ async function handleApi(req, res, url) {
     if (Object.hasOwn(body, 'creator')) asset.creator = cleanText(body.creator, 120);
     if (Object.hasOwn(body, 'source')) asset.source = cleanText(body.source, 500);
     if (Object.hasOwn(body, 'license')) asset.license = cleanText(body.license, 160);
+    if (Object.hasOwn(body, 'folderPath')) asset.folderPath = cleanFolderPath(body.folderPath, 300);
     if (Object.hasOwn(body, 'tags')) {
       const rawTags = Array.isArray(body.tags) ? body.tags : String(body.tags ?? '').split(',');
       asset.tags = [...new Set(rawTags
@@ -461,6 +534,7 @@ async function handleApi(req, res, url) {
     const creator = cleanText(decodeHeader(req.headers['x-asset-creator'], ''), 120);
     const source = cleanText(decodeHeader(req.headers['x-asset-source'], ''), 500);
     const license = cleanText(decodeHeader(req.headers['x-asset-license'], ''), 160);
+    const folderPath = cleanFolderPath(decodeHeader(req.headers['x-asset-folder'], ''), 300);
     const id = randomUUID();
     const extension = path.extname(originalName).slice(0, 16);
     const storageName = `${id}${extension}`;
@@ -481,7 +555,7 @@ async function handleApi(req, res, url) {
       uploadedAt, note: 'Versão inicial'
     };
     const asset = {
-      id, projectId, name: originalName, category, description, tags, creator, source, license, favorite: false, originalName,
+      id, projectId, name: originalName, category, description, tags, creator, source, license, folderPath, favorite: false, originalName,
       storageName, mimeType, size, createdAt: uploadedAt, currentVersion: 1,
       versions: [initialVersion]
     };

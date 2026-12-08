@@ -148,6 +148,14 @@ A API local fornece operações GET, POST, PATCH e DELETE em `/api/game-content`
 
 ### Referência a modelos 3D (0.4.1)
 
+### Pastas virtuais por item (0.4.3)
+
+Cada registro de Game Content recebe um caminho lógico com projeto separado do caminho: `Itens do Jogo/{Armas|Armaduras}/{Categoria}/{Nome do item}`. Os assets vinculados são organizados em subpastas `Modelo 3D` e `Referências`. Esses caminhos são metadados dentro do workspace; não correspondem a diretórios físicos no disco. A tela do Game Content Studio filtra os itens por pasta.
+
+### Envio direto de imagem (0.4.3)
+
+O formulário permite enviar PNG, JPG, WEBP, GIF ou SVG até 10 MB. O upload cria um asset da categoria Imagens no projeto, grava o caminho virtual de referências e seleciona automaticamente a imagem no item. O arquivo é armazenado uma única vez.
+
 ### Imagem de referência (0.4.2)
 
 Os registros também podem incluir `linkedImageAssetId`, apontando para uma imagem PNG, JPG, JPEG, WEBP, GIF ou SVG no mesmo projeto. A interface exibe essa imagem como miniatura do item no catálogo. O arquivo continua armazenado uma única vez no Asset Manager. A API valida projeto e extensão e remove a referência automaticamente se o asset de imagem for excluído.

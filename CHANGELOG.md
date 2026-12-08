@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 0.4.3 — 08/12/2026
+
+- Adicionado botão para enviar imagem diretamente pelo formulário de arma/armadura e associá-la automaticamente.
+- Imagens de referência são salvas na pasta virtual de referências do item, limitadas a 10 MB e formatos PNG/JPG/WEBP/GIF/SVG.
+- Cada item ganha uma pasta virtual por projeto, tipo, categoria e nome, como `Itens do Jogo/Armas/Espadas/Espada do Guardião`.
+- Modelo 3D e imagem associados recebem subpastas; o catálogo permite filtrar por pasta.
+- A ficha dos assets registra o caminho da pasta virtual; arquivos físicos não são duplicados.
+
+
 ## 0.4.2 — 08/12/2026
 
 - Adicionada imagem de referência opcional para cada arma ou armadura, selecionada entre imagens do Asset Manager no mesmo projeto.
