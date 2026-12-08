@@ -1371,7 +1371,7 @@ async function deleteProject(id, trigger = null) {
   const assetCount = state.assets.filter(asset => asset.projectId === id).length;
   const itemCount = state.gameContent.filter(item => item.projectId === id).length;
   const confirmed = confirm(
-    `Excluir o projeto “${project.name}”?\\n\\nTambém serão excluídos permanentemente ${assetCount} arquivo(s) e todas as suas versões, além de ${itemCount} item(ns) do Game Content Studio associados a ele.\\n\\nEssa ação não pode ser desfeita. Deseja continuar?`
+    `Excluir o projeto “${project.name}”?\n\nTambém serão excluídos permanentemente ${assetCount} arquivo(s) e todas as suas versões, além de ${itemCount} item(ns) do Game Content Studio associados a ele.\n\nEssa ação não pode ser desfeita. Deseja continuar?`
   );
   if (!confirmed) return;
 
