@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#101218" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.3.6" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.3.6" />
+  <link rel="icon" href="/favicon.svg?v=0.4.0" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.4.0" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -22,6 +22,7 @@
         <button class="nav-item active" data-view="overview"><span class="nav-icon">⌂</span> Visão geral</button>
         <button class="nav-item" data-view="projects"><span class="nav-icon">▦</span> Projetos</button>
         <button class="nav-item" data-view="assets"><span class="nav-icon">▧</span> Biblioteca de assets</button>
+        <button class="nav-item" data-view="content"><span class="nav-icon">⚔</span> Game Content Studio <span class="nav-tag">NOVO</span></button>
         <button class="nav-item" data-view="assistant"><span class="nav-icon">✧</span> Assistente IA <span class="nav-tag">LOCAL</span></button>
       </nav>
       <div class="sidebar-bottom">
@@ -29,7 +30,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.3.6</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.4.0</span></div>
       </div>
     </aside>
 
@@ -91,6 +92,21 @@
         <div class="empty-state hidden" id="assets-empty"><div class="empty-art">▧</div><h3>Sua biblioteca está vazia</h3><p>Abra um projeto e adicione seu primeiro arquivo.</p></div>
       </section>
 
+      <section class="view" id="view-content">
+        <div class="page-heading compact-heading">
+          <div><div class="eyebrow">DADOS DO JOGO</div><h1>Game Content Studio</h1><p>Cadastre armas e armaduras com atributos de gameplay separados dos arquivos 3D.</p></div>
+          <button class="button button-primary" id="game-content-new">＋ Novo item</button>
+        </div>
+        <div class="toolbar content-toolbar">
+          <label class="search-box"><span>⌕</span><input type="search" id="game-content-search" placeholder="Buscar por nome, descrição ou tipo..." /></label>
+          <select id="game-content-project-filter" aria-label="Filtrar conteúdo por projeto"><option value="">Todos os projetos</option></select>
+          <select id="game-content-type-filter" aria-label="Filtrar por tipo de conteúdo"><option value="">Armas e armaduras</option><option value="weapon">Armas</option><option value="armor">Armaduras</option></select>
+        </div>
+        <p class="asset-results-count" id="game-content-count" aria-live="polite">0 itens</p>
+        <div class="content-grid" id="game-content-grid"></div>
+        <div class="empty-state hidden" id="game-content-empty"><div class="empty-art">⚔</div><h3 id="game-content-empty-title">Seu catálogo ainda está vazio</h3><p id="game-content-empty-text">Cadastre sua primeira arma ou armadura para começar a estruturar o conteúdo do jogo.</p><button class="button button-primary" type="button" id="game-content-empty-new">Cadastrar primeiro item</button></div>
+      </section>
+
       <section class="view" id="view-assistant">
         <div class="page-heading compact-heading"><div><div class="eyebrow">INTELIGÊNCIA ARTIFICIAL</div><h1>Assistente de criação</h1><p>Converse com um modelo local para planejar itens, personagens e sistemas de jogo.</p></div><div class="local-model-badge"><span class="status-dot"></span><span id="assistant-model-label">Qwen local</span></div></div>
         <div class="assistant-layout">
@@ -105,7 +121,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.3.6</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.4.0</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -159,7 +175,47 @@
     </div>
   </dialog>
 
+  <dialog class="modal content-modal" id="game-content-modal">
+    <form id="game-content-form">
+      <div class="modal-heading">
+        <div><div class="eyebrow">GAME CONTENT STUDIO</div><h2 id="game-content-modal-title">Novo item</h2></div>
+        <button class="icon-button" type="button" data-close-dialog aria-label="Fechar">×</button>
+      </div>
+      <label class="field-label">Projeto<select id="game-content-project" required></select></label>
+      <div class="content-form-row">
+        <label class="field-label">Tipo<select id="game-content-type"><option value="weapon">Arma</option><option value="armor">Armadura</option></select></label>
+        <label class="field-label">Categoria<select id="game-content-subtype"></select></label>
+      </div>
+      <div class="content-form-row">
+        <label class="field-label">Nome<input id="game-content-name" maxlength="120" placeholder="Ex.: Espada do Guardião" required /></label>
+        <label class="field-label">Raridade<select id="game-content-rarity"><option value="common">Comum</option><option value="uncommon">Incomum</option><option value="rare">Raro</option><option value="epic">Épico</option><option value="legendary">Lendário</option></select></label>
+      </div>
+      <label class="field-label">Descrição<textarea id="game-content-description" rows="2" maxlength="500" placeholder="Descreva a função, aparência ou história deste item..."></textarea></label>
+      <section id="weapon-stat-fields" class="content-stat-fields">
+        <div class="detail-section-heading"><strong>Atributos da arma</strong><span>Valores de gameplay</span></div>
+        <div class="content-form-grid">
+          <label class="field-label">Dano<input id="content-damage" type="number" min="0" max="100000" step="0.1" value="0" /></label>
+          <label class="field-label">Velocidade de ataque<input id="content-attack-speed" type="number" min="0" max="100" step="0.01" value="1" /></label>
+          <label class="field-label">Alcance<input id="content-range" type="number" min="0" max="100000" step="0.1" value="1" /></label>
+          <label class="field-label">Peso<input id="content-weapon-weight" type="number" min="0" max="100000" step="0.1" value="0" /></label>
+          <label class="field-label">Chance crítica (%)<input id="content-critical" type="number" min="0" max="100" step="0.1" value="0" /></label>
+        </div>
+      </section>
+      <section id="armor-stat-fields" class="content-stat-fields hidden">
+        <div class="detail-section-heading"><strong>Atributos da armadura</strong><span>Valores de gameplay</span></div>
+        <div class="content-form-grid">
+          <label class="field-label">Defesa<input id="content-defense" type="number" min="0" max="100000" step="0.1" value="0" /></label>
+          <label class="field-label">Peso<input id="content-armor-weight" type="number" min="0" max="100000" step="0.1" value="0" /></label>
+          <label class="field-label">Resistência física (%)<input id="content-physical-resistance" type="number" min="0" max="100" step="0.1" value="0" /></label>
+          <label class="field-label">Resistência mágica (%)<input id="content-magic-resistance" type="number" min="0" max="100" step="0.1" value="0" /></label>
+        </div>
+      </section>
+      <p class="content-form-note">Esses dados ficam separados do modelo 3D. A exportação estruturada para Unreal Engine e Unity será adicionada em uma etapa futura.</p>
+      <div class="modal-actions"><button class="button button-secondary" type="button" data-close-dialog>Cancelar</button><button class="button button-primary" id="game-content-save" type="submit">Salvar item</button></div>
+    </form>
+  </dialog>
+
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.3.6" defer></script>
+  <script src="/app.js?v=0.4.0" defer></script>
 </body>
 </html>
