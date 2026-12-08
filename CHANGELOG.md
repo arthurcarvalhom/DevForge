@@ -2,6 +2,8 @@
 
 ## 0.5.2 — 08/12/2026
 
+- Ajustada a correspondência da rota POST de geração de referência para reconhecer o sufixo `/generate-reference`, mantendo separadas as rotas de edição e exclusão da ficha.
+
 - Integrada a geração de imagem de referência com Stability AI Stable Image Core, opcional por `STABILITY_API_KEY` no `.env` local.
 - A ficha do item gera a imagem a partir dos campos de descrição, categoria e aparência, com direção de render isolado para asset de jogo.
 - A chamada ao provedor ocorre no servidor; a chave não é enviada ao navegador nem armazenada em `data/db.json`.

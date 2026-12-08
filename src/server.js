@@ -465,9 +465,9 @@ async function handleApi(req, res, url) {
     return sendJson(res, 201, { item });
   }
 
-  const gameContentMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)$/i);
-  if (gameContentMatch && req.method === 'POST' && pathname.endsWith('/generate-reference')) {
-    const itemId = gameContentMatch[1];
+  const referenceGenerationMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)\/generate-reference$/i);
+  if (referenceGenerationMatch && req.method === 'POST') {
+    const itemId = referenceGenerationMatch[1];
     if (!STABILITY_API_KEY) {
       return sendError(res, 503, 'Geração de imagem não configurada. Adicione STABILITY_API_KEY ao arquivo .env local e reinicie o DevForge.');
     }
@@ -651,6 +651,7 @@ async function handleApi(req, res, url) {
     }
   }
 
+  const gameContentMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)$/i);
   if (gameContentMatch && req.method === 'PATCH') {
     let body;
     try { body = await readJson(req, 24 * 1024); }
