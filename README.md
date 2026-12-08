@@ -1,4 +1,4 @@
-# DevForge — Preview 0.3.3
+# DevForge — Preview 0.3.4
 
 Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace atual continua concentrado no **Asset Manager** e possui integração experimental com o ATLAS local.
 
@@ -11,6 +11,11 @@ Protótipo local de um workspace para desenvolvedores de jogos. A página inicia
 5. Para encerrar, clique duas vezes em `ENCERRAR_DEVFORGE.bat`.
 
 O encerrador valida o caminho do processo e para somente o servidor iniciado pelo próprio DevForge; ele não encerra o ATLAS nem outros processos Node.js. Os registros e logs ficam na pasta local `data/`. Não é necessário executar `npm install`.
+
+## Novidades 0.3.4
+
+- Favoritos persistentes para assets, com botão na grade e na ficha técnica.
+- Filtro para exibir somente os assets favoritos.
 
 ## Novidades 0.3.3
 
@@ -50,7 +55,7 @@ O encerrador valida o caminho do processo e para somente o servidor iniciado pel
 
 ## Dados e privacidade do protótipo
 
-Projetos e metadados ficam em `data/db.json`; uploads em `storage/uploads/`; configurações locais em `.env`. Esses arquivos não devem ser enviados ao Git. Faça backup de `data/` e `storage/` antes de atualizar a pasta de trabalho.
+Projetos e metadados (incluindo favoritos) ficam em `data/db.json`; uploads em `storage/uploads/`; configurações locais em `.env`. Esses arquivos não devem ser enviados ao Git. Faça backup de `data/` e `storage/` antes de atualizar a pasta de trabalho. Nesta versão local de usuário único, os favoritos são salvos junto aos assets; quando houver contas, eles deverão ser associados ao perfil de cada pessoa.
 
 O servidor escuta somente em `127.0.0.1`. Esta versão é um protótipo local de usuário único, não exponha diretamente à internet. Ainda não existem autenticação, perfis reais, armazenamento em nuvem, colaboração multiusuário ou pagamentos. A integração com ATLAS exige que ele esteja aberto nesta mesma máquina.
 
