@@ -93,3 +93,7 @@
 .favorite-detail-toggle{min-height:34px;padding:7px 10px;border:1px solid #3c4052;border-radius:8px;background:#202430;color:#9299ad;font-size:10px}
 .favorite-detail-toggle.is-favorite{border-color:#695b37;background:#2b261b}
 .favorite-toggle:disabled{opacity:.55;cursor:wait}
+
+
+/* Ordenação e resumo da biblioteca */
+.asset-results-count{margin:-8px 0 13px;color:#7f879a;font-size:9px}
