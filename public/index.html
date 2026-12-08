@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#101218" />
+  <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
+  <title>DevForge — Game Development Workspace</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#overview" aria-label="DevForge início">
+        <span class="brand-mark">D</span>
+        <span class="brand-name">DevForge<span class="brand-dot">.</span><small>GAME WORKSPACE</small></span>
+      </a>
+      <div class="workspace-label">WORKSPACE</div>
+      <nav class="main-nav" aria-label="Navegação principal">
+        <button class="nav-item active" data-view="overview"><span class="nav-icon">⌂</span> Visão geral</button>
+        <button class="nav-item" data-view="projects"><span class="nav-icon">▦</span> Projetos</button>
+        <button class="nav-item" data-view="assets"><span class="nav-icon">▧</span> Biblioteca de assets</button>
+        <button class="nav-item" data-view="assistant"><span class="nav-icon">✧</span> Assistente IA <span class="nav-tag">LOCAL</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="local-card">
+          <span class="local-indicator"></span>
+          <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
+        </div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.1.0</span></div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobile-menu" aria-label="Abrir menu">☰</button>
+        <div class="breadcrumb"><span>Workspace</span><b>/</b><strong id="breadcrumb-current">Visão geral</strong></div>
+        <div class="topbar-actions">
+          <div class="connection-pill" id="ai-connection"><span class="status-dot"></span><span>Verificando IA...</span></div>
+          <div class="avatar">DF</div>
+        </div>
+      </header>
+
+      <section class="view active" id="view-overview">
+        <div class="page-heading overview-heading">
+          <div><div class="eyebrow">SEU ESPAÇO DE CRIAÇÃO</div><h1>Vamos construir<br /><span>algo incrível.</span></h1><p>Organize os recursos do seu jogo e mantenha o desenvolvimento em um só lugar.</p></div>
+          <button class="button button-primary" id="new-project-top"><span>＋</span> Novo projeto</button>
+        </div>
+        <div class="stats-grid">
+          <article class="stat-card"><div class="stat-label">Projetos <span>▦</span></div><div class="stat-value" id="stat-projects">0</div><div class="stat-foot">Projetos neste workspace</div></article>
+          <article class="stat-card"><div class="stat-label">Assets organizados <span>▧</span></div><div class="stat-value" id="stat-assets">0</div><div class="stat-foot">Arquivos na sua biblioteca</div></article>
+          <article class="stat-card"><div class="stat-label">Assistente IA <span>✧</span></div><div class="stat-value stat-text" id="stat-ai">Desconectada</div><div class="stat-foot">Conexão local via ATLAS</div></article>
+        </div>
+        <div class="section-heading"><div><div class="eyebrow">CONTINUE DE ONDE PAROU</div><h2>Seus projetos</h2></div><button class="text-button" data-go="projects">Ver todos <span>→</span></button></div>
+        <div class="project-grid" id="overview-projects"></div>
+        <div class="empty-state" id="overview-empty"><div class="empty-art">✦</div><h3>Seu próximo jogo começa aqui.</h3><p>Crie um projeto para começar a organizar modelos 3D, imagens, animações, áudio e outros recursos.</p><button class="button button-primary" id="empty-create-project">Criar primeiro projeto</button></div>
+        <div class="tip-banner"><div class="tip-symbol">✧</div><div><strong>Uma ideia para começar</strong><p>Crie um projeto e adicione alguns arquivos que você já usa. Esta primeira versão foi pensada para testar a organização de assets antes de adicionar recursos mais avançados.</p></div></div>
+      </section>
+
+      <section class="view" id="view-projects">
+        <div class="page-heading compact-heading"><div><div class="eyebrow">ORGANIZAÇÃO</div><h1>Projetos</h1><p>Um espaço separado para cada jogo que você está desenvolvendo.</p></div><button class="button button-primary" id="new-project-list">＋ Novo projeto</button></div>
+        <div class="project-grid project-grid-full" id="all-projects"></div>
+        <div class="empty-state hidden" id="projects-empty"><div class="empty-art">▦</div><h3>Nenhum projeto por enquanto</h3><p>Crie um projeto para começar a organizar seus arquivos.</p><button class="button button-primary" id="projects-create-empty">Criar projeto</button></div>
+      </section>
+
+      <section class="view" id="view-assets">
+        <div class="page-heading compact-heading"><div><div class="eyebrow">BIBLIOTECA</div><h1>Seus assets</h1><p>Arquivos organizados por projeto, categoria e tipo.</p></div><button class="button button-primary" id="upload-asset-top">↑ Adicionar asset</button></div>
+        <div class="toolbar">
+          <label class="search-box"><span>⌕</span><input type="search" id="asset-search" placeholder="Buscar por nome, descrição ou tag..." /></label>
+          <select id="asset-project-filter" aria-label="Filtrar por projeto"><option value="">Todos os projetos</option></select>
+          <select id="asset-category-filter" aria-label="Filtrar por categoria"><option>Todas</option><option>Modelos 3D</option><option>Imagens</option><option>Texturas</option><option>Animações</option><option>Áudio</option><option>Documentos</option><option>Outros</option></select>
+        </div>
+        <div class="asset-grid" id="asset-grid"></div>
+        <div class="empty-state hidden" id="assets-empty"><div class="empty-art">▧</div><h3>Sua biblioteca está vazia</h3><p>Abra um projeto e adicione seu primeiro arquivo.</p></div>
+      </section>
+
+      <section class="view" id="view-assistant">
+        <div class="page-heading compact-heading"><div><div class="eyebrow">INTELIGÊNCIA ARTIFICIAL</div><h1>Assistente de criação</h1><p>Converse com um modelo local para planejar itens, personagens e sistemas de jogo.</p></div><div class="local-model-badge"><span class="status-dot"></span><span id="assistant-model-label">Qwen local</span></div></div>
+        <div class="assistant-layout">
+          <div class="chat-panel">
+            <div class="chat-header"><div class="chat-avatar">✧</div><div><strong>DevForge Assistant</strong><small id="chat-status">Verificando conexão com ATLAS...</small></div><button class="icon-button" id="clear-chat" title="Limpar conversa">↺</button></div>
+            <div class="chat-messages" id="chat-messages">
+              <div class="message assistant-message"><div class="message-avatar">✧</div><div class="message-content"><strong>Olá! Vamos criar alguma coisa?</strong><p>Posso ajudar a planejar armas, personagens, inimigos, habilidades, missões e organizar ideias para o seu jogo. Nesta versão, a IA conversa com o ATLAS local; ela ainda não gera imagens nem arquivos 3D dentro do DevForge.</p><div class="suggestion-row"><button class="suggestion-chip">Criar uma espada medieval</button><button class="suggestion-chip">Planejar um inimigo</button><button class="suggestion-chip">Criar uma habilidade</button></div></div></div>
+            </div>
+            <form class="chat-composer" id="chat-form"><textarea id="chat-input" rows="1" placeholder="Descreva o que você quer criar..." aria-label="Mensagem para o assistente"></textarea><button class="send-button" id="chat-send" type="submit" aria-label="Enviar mensagem">↑</button><div class="composer-hint">A IA pode cometer erros. Revise os dados antes de usar no jogo.</div></form>
+          </div>
+          <aside class="assistant-side"><div class="side-card"><div class="side-card-icon">◉</div><h3>ATLAS no seu computador</h3><p>O DevForge conversa com o ATLAS local pela interface HTTP dele. Assim aproveitamos o modelo, as configurações e o contexto que o ATLAS já gerencia, sem pagar por chamada de API.</p><div class="model-info"><span>ENDEREÇO</span><strong>127.0.0.1:3210</strong><span>MODELO CONFIGURADO</span><strong id="model-name">qwen3:1.7b</strong></div><button class="button button-secondary button-wide" id="check-ai">Verificar conexão</button></div><div class="side-card muted-card"><h3>O que vem depois?</h3><ul><li>Gerar referências visuais com IA.</li><li>Salvar criações diretamente no projeto.</li><li>Transformar referências em modelos 3D.</li><li>Exportar dados para Unreal e Unity.</li></ul><small>Esses recursos ainda não estão implementados.</small></div></aside>
+        </div>
+      </section>
+
+      <footer class="app-footer"><span>DevForge Preview 0.1.0</span><span>Feito para criadores independentes.</span></footer>
+    </main>
+  </div>
+
+  <dialog class="modal" id="project-modal"><form method="dialog" id="project-form"><div class="modal-heading"><div><div class="eyebrow">NOVO WORKSPACE</div><h2>Criar projeto</h2></div><button class="icon-button" value="cancel" aria-label="Fechar">×</button></div><label class="field-label">Nome do projeto<input id="project-name" name="name" maxlength="80" placeholder="Ex.: Meu RPG de fantasia" required /></label><label class="field-label">Descrição <span class="optional">(opcional)</span><textarea id="project-description" name="description" rows="3" maxlength="500" placeholder="Uma breve descrição do seu jogo..."></textarea></label><div class="modal-actions"><button class="button button-secondary" value="cancel">Cancelar</button><button class="button button-primary" id="save-project" value="default">Criar projeto</button></div></form></dialog>
+
+  <dialog class="modal" id="upload-modal"><form method="dialog" id="upload-form"><div class="modal-heading"><div><div class="eyebrow">BIBLIOTECA DE ASSETS</div><h2>Adicionar arquivo</h2></div><button class="icon-button" value="cancel" aria-label="Fechar">×</button></div><label class="field-label">Projeto<select id="upload-project" required></select></label><label class="field-label">Arquivo<input id="asset-file" type="file" required /></label><label class="field-label">Categoria<select id="asset-category"><option>Modelos 3D</option><option>Imagens</option><option>Texturas</option><option>Animações</option><option>Áudio</option><option>Documentos</option><option>Outros</option></select></label><label class="field-label">Descrição <span class="optional">(opcional)</span><textarea id="asset-description" rows="2" maxlength="500" placeholder="Descreva este arquivo..."></textarea></label><label class="field-label">Tags <span class="optional">(separadas por vírgula)</span><input id="asset-tags" maxlength="300" placeholder="medieval, arma, versão-final" /></label><div class="upload-note">Os arquivos são salvos localmente nesta versão. Limite inicial: 500 MB por arquivo.</div><div class="modal-actions"><button class="button button-secondary" value="cancel">Cancelar</button><button class="button button-primary" id="save-asset" value="default">Enviar arquivo</button></div></form></dialog>
+
+  <div class="toast-region" id="toast-region" aria-live="polite"></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>

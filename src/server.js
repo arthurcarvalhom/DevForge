@@ -1,0 +1,518 @@
+import http from 'node:http';
+import path from 'node:path';
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { pipeline } from 'node:stream/promises';
+import { Transform } from 'node:stream';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PUBLIC_DIR = path.join(ROOT, 'public');
+const DATA_DIR = path.join(ROOT, 'data');
+const STORAGE_DIR = path.join(ROOT, 'storage', 'uploads');
+const DB_FILE = path.join(DATA_DIR, 'db.json');
+
+loadEnv(path.join(ROOT, '.env'));
+
+const HOST = process.env.HOST || '127.0.0.1';
+const PORT = Number(process.env.PORT || 4173);
+const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
+const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
+const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
+const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
+const OLLAMA_MODEL = process.env.OLLAMA_MODEL || 'qwen3:1.7b';
+const OLLAMA_TIMEOUT_MS = Number(process.env.OLLAMA_TIMEOUT_MS || 120000);
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.pdf': 'application/pdf',
+  '.txt': 'text/plain; charset=utf-8'
+};
+
+function loadEnv(filePath) {
+  if (!fs.existsSync(filePath)) return;
+  const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/);
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const index = trimmed.indexOf('=');
+    if (index < 1) continue;
+    const key = trimmed.slice(0, index).trim();
+    const value = trimmed.slice(index + 1).trim().replace(/^['"]|['"]$/g, '');
+    if (!(key in process.env)) process.env[key] = value;
+  }
+}
+
+async function ensureStorage() {
+  await fsp.mkdir(DATA_DIR, { recursive: true });
+  await fsp.mkdir(STORAGE_DIR, { recursive: true });
+  try {
+    await fsp.access(DB_FILE);
+  } catch {
+    await fsp.writeFile(DB_FILE, JSON.stringify({ projects: [], assets: [], atlasConversationId: null }, null, 2));
+  }
+}
+
+async function readStore() {
+  try {
+    const raw = await fsp.readFile(DB_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    return {
+      projects: Array.isArray(parsed.projects) ? parsed.projects : [],
+      assets: Array.isArray(parsed.assets) ? parsed.assets : [],
+      atlasConversationId: typeof parsed.atlasConversationId === 'string' ? parsed.atlasConversationId : null
+    };
+  } catch (error) {
+    console.error('Não foi possível ler data/db.json:', error.message);
+    throw new Error('O arquivo de dados está inválido. Faça uma cópia de segurança e verifique data/db.json.');
+  }
+}
+
+async function writeStore(store) {
+  const tempFile = `${DB_FILE}.tmp`;
+  await fsp.writeFile(tempFile, JSON.stringify(store, null, 2), 'utf8');
+  await fsp.rename(tempFile, DB_FILE);
+}
+
+function sendJson(res, statusCode, payload) {
+  const body = JSON.stringify(payload);
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(body),
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  res.end(body);
+}
+
+function sendError(res, statusCode, message) {
+  sendJson(res, statusCode, { error: message });
+}
+
+async function readJson(req, maxBytes = 1024 * 1024) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > maxBytes) throw Object.assign(new Error('A solicitação é muito grande.'), { statusCode: 413 });
+    chunks.push(chunk);
+  }
+  if (size === 0) return {};
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw Object.assign(new Error('JSON inválido.'), { statusCode: 400 });
+  }
+}
+
+function cleanText(value, maxLength = 500) {
+  return String(value ?? '').trim().slice(0, maxLength);
+}
+
+function safeFileName(name) {
+  const cleaned = path.basename(String(name || 'arquivo').replace(/\\/g, '/'))
+    .replace(/[<>:"/\\|?*\x00-\x1F]/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned.slice(0, 160) || 'arquivo';
+}
+
+function decodeHeader(value, fallback = '') {
+  if (!value) return fallback;
+  try { return decodeURIComponent(value); } catch { return value; }
+}
+
+function projectWithCounts(project, assets) {
+  return { ...project, assetCount: assets.filter(asset => asset.projectId === project.id).length };
+}
+
+function contentTypeFor(fileName, fallback = 'application/octet-stream') {
+  return MIME_TYPES[path.extname(fileName).toLowerCase()] || fallback;
+}
+
+async function serveStatic(req, res, pathname) {
+  const requestedPath = pathname === '/' ? '/index.html' : pathname;
+  let decoded;
+  try { decoded = decodeURIComponent(requestedPath); } catch { sendError(res, 400, 'Caminho inválido.'); return; }
+  const normalized = path.normalize(decoded).replace(/^([.][.][/\\])+/, '');
+  const filePath = path.resolve(PUBLIC_DIR, `.${normalized}`);
+  if (!filePath.startsWith(PUBLIC_DIR + path.sep) && filePath !== path.join(PUBLIC_DIR, 'index.html')) {
+    sendError(res, 403, 'Acesso negado.');
+    return;
+  }
+  try {
+    const stat = await fsp.stat(filePath);
+    if (!stat.isFile()) throw new Error('Not a file');
+    res.writeHead(200, {
+      'Content-Type': MIME_TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
+      'Content-Length': stat.size,
+      'Cache-Control': path.extname(filePath) === '.html' ? 'no-cache' : 'public, max-age=3600',
+      'X-Content-Type-Options': 'nosniff'
+    });
+    fs.createReadStream(filePath).pipe(res);
+  } catch {
+    sendError(res, 404, 'Página não encontrada.');
+  }
+}
+
+async function handleApi(req, res, url) {
+  const pathname = url.pathname;
+  if (pathname === '/api/health' && req.method === 'GET') {
+    return sendJson(res, 200, { name: 'DevForge', version: '0.1.0', mode: 'local', timestamp: new Date().toISOString() });
+  }
+
+  if (pathname === '/api/projects' && req.method === 'GET') {
+    const store = await readStore();
+    const projects = [...store.projects]
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .map(project => projectWithCounts(project, store.assets));
+    return sendJson(res, 200, { projects });
+  }
+
+  if (pathname === '/api/projects' && req.method === 'POST') {
+    const body = await readJson(req);
+    const name = cleanText(body.name, 80);
+    const description = cleanText(body.description, 500);
+    if (!name) return sendError(res, 400, 'Dê um nome ao projeto.');
+    const store = await readStore();
+    const now = new Date().toISOString();
+    const project = { id: randomUUID(), name, description, createdAt: now, updatedAt: now };
+    store.projects.push(project);
+    await writeStore(store);
+    return sendJson(res, 201, { project: projectWithCounts(project, store.assets) });
+  }
+
+  if (pathname === '/api/assets' && req.method === 'GET') {
+    const store = await readStore();
+    const projectId = url.searchParams.get('projectId');
+    const category = url.searchParams.get('category');
+    const query = cleanText(url.searchParams.get('q'), 100).toLowerCase();
+    let assets = store.assets;
+    if (projectId) assets = assets.filter(asset => asset.projectId === projectId);
+    if (category && category !== 'Todas') assets = assets.filter(asset => asset.category === category);
+    if (query) assets = assets.filter(asset => `${asset.name} ${asset.description} ${(asset.tags || []).join(' ')}`.toLowerCase().includes(query));
+    assets = [...assets].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return sendJson(res, 200, { assets });
+  }
+
+  const uploadMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/assets$/i);
+  if (uploadMatch && req.method === 'POST') {
+    const projectId = uploadMatch[1];
+    const store = await readStore();
+    const project = store.projects.find(item => item.id === projectId);
+    if (!project) return sendError(res, 404, 'Projeto não encontrado.');
+    const originalName = safeFileName(decodeHeader(req.headers['x-file-name'], 'arquivo'));
+    const category = cleanText(decodeHeader(req.headers['x-asset-category'], 'Outros'), 40) || 'Outros';
+    const description = cleanText(decodeHeader(req.headers['x-asset-description'], ''), 500);
+    const tags = cleanText(decodeHeader(req.headers['x-asset-tags'], ''), 300)
+      .split(',').map(tag => tag.trim()).filter(Boolean).slice(0, 12);
+    const id = randomUUID();
+    const extension = path.extname(originalName).slice(0, 16);
+    const storageName = `${id}${extension}`;
+    const target = path.join(STORAGE_DIR, storageName);
+    let size = 0;
+    const limiter = new Transform({
+      transform(chunk, _encoding, callback) {
+        size += chunk.length;
+        if (size > MAX_UPLOAD_BYTES) callback(Object.assign(new Error('O arquivo ultrapassa o limite configurado.'), { code: 'UPLOAD_LIMIT' }));
+        else callback(null, chunk);
+      }
+    });
+    try {
+      await pipeline(req, limiter, fs.createWriteStream(target, { flags: 'wx' }));
+      if (size === 0) {
+        await fsp.rm(target, { force: true });
+        return sendError(res, 400, 'O arquivo está vazio.');
+      }
+    } catch (error) {
+      await fsp.rm(target, { force: true }).catch(() => {});
+      if (error.code === 'UPLOAD_LIMIT') return sendError(res, 413, `Arquivo maior que o limite de ${Math.floor(MAX_UPLOAD_BYTES / 1024 / 1024)} MB.`);
+      if (error.code === 'ECONNRESET' || error.code === 'EPIPE') return;
+      console.error('Falha no upload:', error);
+      return sendError(res, 500, 'Não foi possível salvar o arquivo.');
+    }
+    const asset = {
+      id,
+      projectId,
+      name: originalName,
+      category,
+      description,
+      tags,
+      originalName,
+      storageName,
+      mimeType: req.headers['content-type'] || 'application/octet-stream',
+      size,
+      createdAt: new Date().toISOString()
+    };
+    store.assets.push(asset);
+    project.updatedAt = asset.createdAt;
+    await writeStore(store);
+    return sendJson(res, 201, { asset });
+  }
+
+  const deleteMatch = pathname.match(/^\/api\/assets\/([a-f0-9-]+)$/i);
+  if (deleteMatch && req.method === 'DELETE') {
+    const id = deleteMatch[1];
+    const store = await readStore();
+    const index = store.assets.findIndex(asset => asset.id === id);
+    if (index < 0) return sendError(res, 404, 'Asset não encontrado.');
+    const [asset] = store.assets.splice(index, 1);
+    await fsp.rm(path.join(STORAGE_DIR, asset.storageName), { force: true }).catch(() => {});
+    await writeStore(store);
+    return sendJson(res, 200, { ok: true });
+  }
+
+  const fileMatch = pathname.match(/^\/api\/assets\/([a-f0-9-]+)\/file$/i);
+  if (fileMatch && req.method === 'GET') {
+    const store = await readStore();
+    const asset = store.assets.find(item => item.id === fileMatch[1]);
+    if (!asset) return sendError(res, 404, 'Arquivo não encontrado.');
+    const filePath = path.join(STORAGE_DIR, path.basename(asset.storageName));
+    try {
+      const stat = await fsp.stat(filePath);
+      res.writeHead(200, {
+        'Content-Type': asset.mimeType || contentTypeFor(asset.name),
+        'Content-Length': stat.size,
+        'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(asset.name)}`,
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'private, max-age=3600'
+      });
+      fs.createReadStream(filePath).pipe(res);
+    } catch {
+      sendError(res, 404, 'O arquivo não está disponível no armazenamento.');
+    }
+    return;
+  }
+
+  if (pathname === '/api/ai/status' && req.method === 'GET') {
+    if (AI_PROVIDER === 'atlas') {
+      try {
+        const response = await fetch(`${ATLAS_BASE_URL}/api/status`, { signal: AbortSignal.timeout(5000) });
+        if (!response.ok) throw new Error(`ATLAS respondeu com status ${response.status}.`);
+        const status = await response.json();
+        return sendJson(res, 200, {
+          provider: 'atlas',
+          connected: Boolean(status.ollamaOnline),
+          modelAvailable: Boolean(status.modelInstalled),
+          ready: Boolean(status.modelReady),
+          warming: Boolean(status.modelWarming),
+          model: status.selectedModel || status.configuredModel || 'modelo do ATLAS',
+          assistant: status.assistant || 'ATLAS',
+          hint: status.error || ''
+        });
+      } catch {
+        return sendJson(res, 200, {
+          provider: 'atlas', connected: false, modelAvailable: false, ready: false, warming: false,
+          model: 'ATLAS não encontrado', assistant: 'ATLAS',
+          hint: 'Inicie o ATLAS em http://127.0.0.1:3210 e tente novamente.'
+        });
+      }
+    }
+
+    try {
+      const response = await fetch(`${OLLAMA_BASE_URL}/api/tags`, { signal: AbortSignal.timeout(4000) });
+      if (!response.ok) throw new Error(`Ollama respondeu com status ${response.status}.`);
+      const payload = await response.json();
+      const models = (payload.models || []).map(model => model.name);
+      const modelAvailable = models.some(name => name === OLLAMA_MODEL || name.startsWith(`${OLLAMA_MODEL}:`));
+      return sendJson(res, 200, {
+        connected: true, provider: 'ollama-local', model: OLLAMA_MODEL,
+        modelAvailable, ready: modelAvailable, warming: false, installedModels: models
+      });
+    } catch {
+      return sendJson(res, 200, {
+        connected: false, provider: 'ollama-local', model: OLLAMA_MODEL,
+        modelAvailable: false, ready: false, warming: false, installedModels: [],
+        hint: 'Inicie o Ollama e confirme se o modelo configurado está instalado.'
+      });
+    }
+  }
+
+  if (pathname === '/api/ai/chat' && req.method === 'POST') {
+    let body;
+    try { body = await readJson(req, 128 * 1024); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    const inputMessages = Array.isArray(body.messages) ? body.messages : [];
+    const messages = inputMessages
+      .filter(item => item && ['user', 'assistant'].includes(item.role))
+      .slice(-20)
+      .map(item => ({ role: item.role, content: cleanText(item.content, 8000) }))
+      .filter(item => item.content);
+    if (!messages.length || messages.at(-1).role !== 'user') return sendError(res, 400, 'Envie uma mensagem para a IA.');
+
+    if (AI_PROVIDER === 'atlas') {
+      try {
+        const statusResponse = await fetch(`${ATLAS_BASE_URL}/api/status`, { signal: AbortSignal.timeout(5000) });
+        if (!statusResponse.ok) throw new Error('Não consegui consultar o status do ATLAS.');
+        const atlasStatus = await statusResponse.json();
+        if (!atlasStatus.ollamaOnline || !atlasStatus.modelInstalled) {
+          return sendError(res, 503, 'O ATLAS ou o modelo configurado não está disponível. Abra o ATLAS e confira o modelo local.');
+        }
+        if (!atlasStatus.modelReady) {
+          return sendError(res, 503, atlasStatus.modelWarming ? 'O ATLAS ainda está preparando o modelo. Tente novamente em instantes.' : 'O modelo do ATLAS ainda não está pronto. Verifique o ATLAS e tente novamente.');
+        }
+
+        const store = await readStore();
+        let conversationId = store.atlasConversationId;
+        if (!conversationId) {
+          const createResponse = await fetch(`${ATLAS_BASE_URL}/api/conversations`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title: 'DevForge — Assistente de criação' }),
+            signal: AbortSignal.timeout(10000)
+          });
+          const created = await createResponse.json().catch(() => ({}));
+          if (!createResponse.ok || !created.conversation?.id) {
+            throw new Error(created.error || 'O ATLAS não conseguiu criar uma conversa para o DevForge.');
+          }
+          conversationId = created.conversation.id;
+          store.atlasConversationId = conversationId;
+          await writeStore(store);
+        }
+
+        const latestUserMessage = messages.at(-1).content;
+        const saveResponse = await fetch(`${ATLAS_BASE_URL}/api/conversations/${encodeURIComponent(conversationId)}/messages`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ content: latestUserMessage }),
+          signal: AbortSignal.timeout(10000)
+        });
+        const saved = await saveResponse.json().catch(() => ({}));
+        if (!saveResponse.ok) {
+          if (saveResponse.status === 404 || saveResponse.status === 400) {
+            const resetStore = await readStore();
+            resetStore.atlasConversationId = null;
+            await writeStore(resetStore);
+          }
+          throw new Error(saved.error || 'Não consegui salvar a mensagem na conversa do ATLAS.');
+        }
+        if (saved.proposal) {
+          return sendJson(res, 200, {
+            answer: 'O ATLAS preparou uma proposta de ação local. Por segurança, o DevForge não aprova nem executa ações do ATLAS nesta versão. Abra o ATLAS para revisar a proposta antes de aprová-la.',
+            model: atlasStatus.selectedModel || atlasStatus.configuredModel,
+            toolProposal: true
+          });
+        }
+
+        const atlasResponse = await fetch(`${ATLAS_BASE_URL}/api/chat`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            conversationId,
+            model: atlasStatus.selectedModel || atlasStatus.configuredModel,
+            messages
+          }),
+          signal: AbortSignal.timeout(OLLAMA_TIMEOUT_MS)
+        });
+        if (!atlasResponse.ok) {
+          const detail = await atlasResponse.text().catch(() => '');
+          throw new Error(detail.slice(0, 350) || `ATLAS respondeu com status ${atlasResponse.status}.`);
+        }
+        if (!atlasResponse.body) throw new Error('O ATLAS não iniciou o fluxo de resposta.');
+        let buffer = '';
+        let answer = '';
+        let toolProposal = false;
+        const processLine = (line) => {
+          const trimmed = line.trim();
+          if (!trimmed) return;
+          let packet;
+          try { packet = JSON.parse(trimmed); } catch { return; }
+          if (packet.error) throw new Error(packet.error);
+          if (packet.atlas_tool_proposal) toolProposal = true;
+          const piece = packet.message && typeof packet.message.content === 'string' ? packet.message.content : '';
+          if (piece) answer += piece;
+        };
+        for await (const chunk of atlasResponse.body) {
+          buffer += Buffer.from(chunk).toString('utf8');
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+          for (const line of lines) processLine(line);
+          if (toolProposal) break;
+        }
+        if (buffer.trim()) processLine(buffer);
+        if (toolProposal) {
+          answer = 'O ATLAS preparou uma proposta de ação local. Por segurança, o DevForge não aprova nem executa ações do ATLAS nesta versão. Abra o ATLAS para revisar a proposta antes de aprová-la.';
+        }
+        if (!answer.trim()) throw new Error('O ATLAS não retornou uma resposta de texto.');
+        return sendJson(res, 200, { answer: answer.trim(), model: atlasStatus.selectedModel || atlasStatus.configuredModel, toolProposal });
+      } catch (error) {
+        console.error('Erro na integração com ATLAS:', error.message);
+        const timedOut = error.name === 'TimeoutError' || error.name === 'AbortError';
+        return sendJson(res, 503, {
+          error: timedOut ? 'O ATLAS demorou demais para responder. Tente novamente com uma solicitação menor.' : 'Não consegui conversar com o ATLAS. Confira se ele está aberto em http://127.0.0.1:3210.',
+          detail: error.message.slice(0, 250)
+        });
+      }
+    }
+
+    const systemPrompt = `Você é o assistente de desenvolvimento de jogos do DevForge. Ajude a pessoa a planejar e organizar assets e conteúdo de jogos. Seja claro, prático e honesto. Ao sugerir armas, personagens, habilidades, inimigos ou missões, organize as informações em campos úteis para um jogo. Não afirme que criou arquivos, imagens ou modelos 3D: nesta versão você só conversa e ajuda a planejar. Responda em português, a menos que a pessoa peça outro idioma.`;
+    try {
+      const response = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: OLLAMA_MODEL, messages: [{ role: 'system', content: systemPrompt }, ...messages], stream: false, options: { temperature: 0.5 } }),
+        signal: AbortSignal.timeout(OLLAMA_TIMEOUT_MS)
+      });
+      if (!response.ok) {
+        const detail = await response.text().catch(() => '');
+        throw new Error(`Ollama respondeu com status ${response.status}. ${detail.slice(0, 180)}`);
+      }
+      const payload = await response.json();
+      const answer = payload.message?.content?.trim();
+      if (!answer) throw new Error('O modelo não retornou uma resposta.');
+      return sendJson(res, 200, { answer, model: payload.model || OLLAMA_MODEL });
+    } catch (error) {
+      console.error('Erro na integração com Ollama:', error.message);
+      const isTimeout = error.name === 'TimeoutError' || error.name === 'AbortError';
+      return sendJson(res, 503, {
+        error: isTimeout ? 'A IA demorou demais para responder. Tente uma solicitação menor ou um modelo mais leve.' : 'Não consegui conversar com o Ollama. Verifique se ele está aberto e se o modelo configurado está instalado.',
+        detail: error.message.slice(0, 250)
+      });
+    }
+  }
+
+  return sendError(res, 404, 'Rota da API não encontrada.');
+}
+
+await ensureStorage();
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, `http://${req.headers.host || `${HOST}:${PORT}`}`);
+    if (url.pathname.startsWith('/api/')) {
+      await handleApi(req, res, url);
+      return;
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      sendError(res, 405, 'Método não permitido.');
+      return;
+    }
+    await serveStatic(req, res, url.pathname);
+  } catch (error) {
+    console.error('Erro no servidor:', error);
+    if (!res.headersSent) sendError(res, error.statusCode || 500, error.message || 'Erro interno do servidor.');
+    else res.destroy();
+  }
+});
+
+server.listen(PORT, HOST, () => {
+  console.log('');
+  console.log('  DEVFORGE MVP 0.1.0');
+  console.log(`  Aplicação: http://${HOST}:${PORT}`);
+  console.log(AI_PROVIDER === 'atlas' ? `  Integração IA: ATLAS (${ATLAS_BASE_URL})` : `  Integração IA: Ollama (${OLLAMA_BASE_URL}, ${OLLAMA_MODEL})`);
+  console.log('  Modo local: os dados e arquivos ficam nesta máquina.');
+  console.log('  Segurança: o servidor escuta somente em 127.0.0.1.');
+  console.log('  Pressione Ctrl+C para encerrar.');
+  console.log('');
+});
+
+process.on('SIGINT', () => server.close(() => process.exit(0)));
+process.on('SIGTERM', () => server.close(() => process.exit(0)));

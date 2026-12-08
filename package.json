@@ -1,0 +1,14 @@
+{
+  "name": "devforge-mvp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Protótipo local do DevForge — workspace para desenvolvimento de jogos.",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
