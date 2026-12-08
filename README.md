@@ -1,4 +1,4 @@
-# DevForge — MVP 0.1.1
+# DevForge — MVP 0.1.2
 
 Workspace local para desenvolvedores de jogos. A versão atual concentra-se no **Asset Manager** e possui integração experimental com o ATLAS local.
 
@@ -11,6 +11,11 @@ Workspace local para desenvolvedores de jogos. A versão atual concentra-se no *
 
 Não é necessário executar `npm install`: esta versão usa APIs nativas do Node.js.
 
+## Correção 0.1.2
+
+- Desabilitado o cache de arquivos estáticos durante o protótipo local, evitando que o navegador mantenha JavaScript/CSS antigos após atualizações.
+- Adicionada proteção de CSS para garantir que diálogos fechados permaneçam ocultos.
+
 ## O que funciona
 
 - Projetos de jogos.
@@ -19,7 +24,7 @@ Não é necessário executar `npm install`: esta versão usa APIs nativas do Nod
 - Pré-visualização de imagens e vídeos compatíveis.
 - Integração experimental com ATLAS/Ollama local.
 
-## Correção 0.1.1
+## Correção 0.1.2
 
 Os botões **Cancelar** e **Fechar** dos formulários agora fecham os modais sem tentar enviar o formulário nem exigir um arquivo. A validação continua ativa nos botões de criação e envio.
 
