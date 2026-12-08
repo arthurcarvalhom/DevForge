@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 0.3.1 — 08/12/2026
+
+- O inicializador agora inicia o servidor em segundo plano e abre automaticamente a Home no navegador.
+- Adicionado ENCERRAR_DEVFORGE.bat, que encerra apenas o processo do servidor iniciado pelo próprio DevForge.
+- Adicionados logs locais para facilitar a identificação de falhas ao iniciar.
+- Documentada a primeira proposta de conteúdo e licenciamento da biblioteca inicial compartilhada.
+
 ## 0.3.0 — 08/12/2026
 
 - Criada uma página inicial pública para apresentar o DevForge, seus módulos e os planos planejados.
