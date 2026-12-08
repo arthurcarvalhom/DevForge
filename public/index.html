@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#101218" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.4.4" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.4.4" />
+  <link rel="icon" href="/favicon.svg?v=0.4.5" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.4.5" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -109,20 +109,28 @@
       </section>
 
       <section class="view" id="view-assistant">
-        <div class="page-heading compact-heading"><div><div class="eyebrow">INTELIGÊNCIA ARTIFICIAL</div><h1>Assistente de criação</h1><p>Converse com um modelo local para planejar itens, personagens e sistemas de jogo.</p></div><div class="local-model-badge"><span class="status-dot"></span><span id="assistant-model-label">Qwen local</span></div></div>
+        <div class="page-heading compact-heading"><div><div class="eyebrow">INTELIGÊNCIA ARTIFICIAL</div><h1>Assistente de criação</h1><p>Converse com o ATLAS usando, opcionalmente, os dados do projeto selecionado como contexto.</p></div><div class="local-model-badge"><span class="status-dot"></span><span id="assistant-model-label">Qwen local</span></div></div>
         <div class="assistant-layout">
           <div class="chat-panel">
             <div class="chat-header"><div class="chat-avatar">✧</div><div><strong>DevForge Assistant</strong><small id="chat-status">Verificando conexão com ATLAS...</small></div><button class="icon-button" id="clear-chat" title="Limpar conversa">↺</button></div>
             <div class="chat-messages" id="chat-messages">
-              <div class="message assistant-message"><div class="message-avatar">✧</div><div class="message-content"><strong>Olá! Vamos criar alguma coisa?</strong><p>Posso ajudar a planejar armas, personagens, inimigos, habilidades, missões e organizar ideias para o seu jogo. Nesta versão, a IA conversa com o ATLAS local; ela ainda não gera imagens nem arquivos 3D dentro do DevForge.</p><div class="suggestion-row"><button class="suggestion-chip">Criar uma espada medieval</button><button class="suggestion-chip">Planejar um inimigo</button><button class="suggestion-chip">Criar uma habilidade</button></div></div></div>
+              <div class="message assistant-message"><div class="message-avatar">✧</div><div class="message-content"><strong>Olá! Vamos criar alguma coisa?</strong><p>Posso ajudar a planejar armas, personagens, inimigos, habilidades, missões e organizar ideias para o seu jogo. Se você selecionar um projeto, também envio ao ATLAS os itens cadastrados, seus atributos, pastas e nomes dos assets associados. Ele ainda não recebe o conteúdo visual dos arquivos.</p><div class="suggestion-row"><button class="suggestion-chip">Criar uma espada medieval</button><button class="suggestion-chip">Planejar um inimigo</button><button class="suggestion-chip">Criar uma habilidade</button></div></div></div>
             </div>
             <form class="chat-composer" id="chat-form"><textarea id="chat-input" rows="1" placeholder="Descreva o que você quer criar..." aria-label="Mensagem para o assistente"></textarea><button class="send-button" id="chat-send" type="submit" aria-label="Enviar mensagem">↑</button><div class="composer-hint">A IA pode cometer erros. Revise os dados antes de usar no jogo.</div></form>
           </div>
-          <aside class="assistant-side"><div class="side-card"><div class="side-card-icon">◉</div><h3>ATLAS no seu computador</h3><p>O DevForge conversa com o ATLAS local pela interface HTTP dele. Assim aproveitamos o modelo, as configurações e o contexto que o ATLAS já gerencia, sem pagar por chamada de API.</p><div class="model-info"><span>ENDEREÇO</span><strong>127.0.0.1:3210</strong><span>MODELO CONFIGURADO</span><strong id="model-name">qwen3:1.7b</strong></div><button class="button button-secondary button-wide" id="check-ai">Verificar conexão</button></div><div class="side-card muted-card"><h3>O que vem depois?</h3><ul><li>Gerar referências visuais com IA.</li><li>Salvar criações diretamente no projeto.</li><li>Transformar referências em modelos 3D.</li><li>Exportar dados para Unreal e Unity.</li></ul><small>Esses recursos ainda não estão implementados.</small></div></aside>
+          <aside class="assistant-side">
+            <div class="side-card assistant-project-context">
+              <div class="side-card-icon">▦</div>
+              <h3>Contexto do projeto</h3>
+              <p>Selecione o jogo para que o assistente receba os dados cadastrados no Game Content Studio e os assets relacionados.</p>
+              <label class="field-label">Projeto<select id="assistant-project-context"><option value="">Conversa geral</option></select></label>
+              <small id="assistant-context-status">Sem projeto selecionado: conversa geral.</small>
+            </div>
+            <div class="side-card"><div class="side-card-icon">◉</div><h3>ATLAS no seu computador</h3><p>O DevForge conversa com o ATLAS local pela interface HTTP dele. Assim aproveitamos o modelo, as configurações e o contexto que o ATLAS já gerencia, sem pagar por chamada de API.</p><div class="model-info"><span>ENDEREÇO</span><strong>127.0.0.1:3210</strong><span>MODELO CONFIGURADO</span><strong id="model-name">qwen3:1.7b</strong></div><button class="button button-secondary button-wide" id="check-ai">Verificar conexão</button></div><div class="side-card muted-card"><h3>O que vem depois?</h3><ul><li>Gerar referências visuais com IA.</li><li>Salvar criações diretamente no projeto.</li><li>Transformar referências em modelos 3D.</li><li>Exportar dados para Unreal e Unity.</li></ul><small>Esses recursos ainda não estão implementados.</small></div></aside>
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.4.0</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.4.5</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -225,6 +233,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.4.4" defer></script>
+  <script src="/app.js?v=0.4.5" defer></script>
 </body>
 </html>

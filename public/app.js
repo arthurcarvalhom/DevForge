@@ -166,6 +166,14 @@ function populateProjectSelects() {
   const contentPrevious = contentProject.value;
   contentProject.innerHTML = state.projects.map(project => `<option value="${project.id}">${escapeHtml(project.name)}</option>`).join('');
   if (state.projects.some(project => project.id === contentPrevious)) contentProject.value = contentPrevious;
+
+  const assistantProject = $('#assistant-project-context');
+  const assistantPrevious = assistantProject.value;
+  assistantProject.innerHTML = '<option value="">Conversa geral</option>' + state.projects.map(project =>
+    `<option value="${escapeHtml(project.id)}">${escapeHtml(project.name)}</option>`
+  ).join('');
+  assistantProject.value = state.projects.some(project => project.id === assistantPrevious) ? assistantPrevious : '';
+  updateAssistantContextStatus();
 }
 
 function projectCard(project) {
@@ -884,6 +892,68 @@ function addChatMessage(role, content) {
   $('#chat-messages').scrollTop = $('#chat-messages').scrollHeight;
 }
 
+function buildAssistantProjectContext(projectId) {
+  if (!projectId) return '';
+  const project = state.projects.find(entry => entry.id === projectId);
+  if (!project) return '';
+  const items = state.gameContent.filter(item => item.projectId === projectId);
+  const projectAssets = state.assets.filter(asset => asset.projectId === projectId);
+  const subtypeLabels = GAME_CONTENT_FOLDER_SUBTYPES;
+  const typeLabels = { weapon: 'Arma', armor: 'Armadura' };
+  const rarityLabels = { common: 'Comum', uncommon: 'Incomum', rare: 'Raro', epic: 'Épico', legendary: 'Lendário' };
+
+  const lines = [
+    'CONTEXTO DO PROJETO SELECIONADO NO DEVFORGE',
+    `Projeto: ${project.name}`,
+    `Descrição: ${project.description || 'Não informada'}`,
+    'Use os dados abaixo como referência do jogo atual. Não invente atributos que não estejam cadastrados.'
+  ];
+
+  if (items.length) {
+    lines.push(`ITENS CADASTRADOS (${items.length}):`);
+    for (const item of items.slice(0, 12)) {
+      const model = state.assets.find(asset => asset.id === item.linkedAssetId);
+      const image = state.assets.find(asset => asset.id === item.linkedImageAssetId);
+      const stats = Object.entries(item.stats || {}).map(([key, value]) => `${key}: ${value}`).join(', ');
+      lines.push([
+        `- ${item.name} — ${typeLabels[item.type] || item.type} / ${subtypeLabels[item.subtype] || item.subtype}`,
+        `raridade: ${rarityLabels[item.rarity] || item.rarity}`,
+        `pasta: ${item.folderPath || gameContentFolderPath(item.type, item.subtype, item.name)}`,
+        `atributos: ${stats || 'não cadastrados'}`,
+        `descrição: ${item.description || 'não informada'}`,
+        `modelo 3D: ${model ? (model.displayName || model.name) : 'não associado'}`,
+        `imagem de referência: ${image ? (image.displayName || image.name) : 'não associada'}`
+      ].join(' | '));
+    }
+    if (items.length > 12) lines.push(`Mais ${items.length - 12} itens não incluídos neste resumo.`);
+  } else {
+    lines.push('Ainda não há armas ou armaduras cadastradas neste projeto.');
+  }
+
+  if (projectAssets.length) {
+    lines.push('OUTROS ASSETS DO PROJETO:');
+    for (const asset of projectAssets.filter(asset => !items.some(item => item.linkedAssetId === asset.id || item.linkedImageAssetId === asset.id)).slice(0, 8)) {
+      lines.push(`- ${asset.displayName || asset.name} | categoria: ${asset.category} | pasta: ${asset.folderPath || 'sem pasta'} | descrição: ${asset.description || 'não informada'}`);
+    }
+  }
+
+  lines.push('Observação: o assistente recebe metadados e nomes dos arquivos, não o conteúdo visual dos modelos 3D ou das imagens.');
+  return lines.join('\n').slice(0, 3500);
+}
+
+function updateAssistantContextStatus() {
+  const status = $('#assistant-context-status');
+  if (!status) return;
+  const projectId = $('#assistant-project-context').value;
+  const project = state.projects.find(entry => entry.id === projectId);
+  if (!project) {
+    status.textContent = 'Sem projeto selecionado: conversa geral.';
+    return;
+  }
+  const itemCount = state.gameContent.filter(item => item.projectId === projectId).length;
+  status.textContent = `Contexto ativo: ${project.name} · ${itemCount} item(ns) do jogo`;
+}
+
 async function sendChat(event) {
   event.preventDefault();
   if (state.busy) return;
@@ -906,9 +976,16 @@ async function sendChat(event) {
   $('#chat-messages').append(waiting);
   $('#chat-messages').scrollTop = $('#chat-messages').scrollHeight;
   try {
+    const requestMessages = state.chatHistory.map(message => ({ ...message }));
+    const selectedProjectId = $('#assistant-project-context').value;
+    const projectContext = buildAssistantProjectContext(selectedProjectId);
+    if (projectContext && requestMessages.length) {
+      const lastMessage = requestMessages.at(-1);
+      lastMessage.content = `${projectContext}\n\nMENSAGEM DO USUÁRIO:\n${lastMessage.content}`;
+    }
     const result = await api('/api/ai/chat', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: state.chatHistory })
+      body: JSON.stringify({ messages: requestMessages })
     });
     waiting.remove();
     addChatMessage('assistant', result.answer);
@@ -967,6 +1044,7 @@ function bindEvents() {
   });
   $('#game-content-upload-image').addEventListener('click', uploadGameContentReferenceImage);
   $('#game-content-folder-filter').addEventListener('change', renderGameContent);
+  $('#assistant-project-context').addEventListener('change', updateAssistantContextStatus);
   $('#game-content-search').addEventListener('input', renderGameContent);
   $('#game-content-project-filter').addEventListener('change', () => {
     populateGameContentFolderFilter();

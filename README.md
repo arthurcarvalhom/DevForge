@@ -1,4 +1,4 @@
-# DevForge — Preview 0.4.4
+# DevForge — Preview 0.4.5
 
 Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace atual continua concentrado no **Asset Manager** e possui integração experimental com o ATLAS local.
 
@@ -37,6 +37,13 @@ O encerrador valida o caminho do processo e para somente o servidor iniciado pel
 - O workspace existente foi mantido em `/app`.
 - A proposta de planos está identificada como futura: não há cadastro, assinatura nem cobrança nesta versão.
 - O Game Content Studio permite cadastrar armas e armaduras localmente; exportação para engines, personagens e demais categorias ainda não estão disponíveis.
+
+## Novidades 0.4.5
+
+- O assistente permite selecionar um projeto como contexto.
+- Ao conversar com o ATLAS, o DevForge inclui os itens do Game Content Studio, suas categorias, raridades, atributos, pastas e nomes dos modelos/imagens associados.
+- Também inclui um resumo limitado dos demais assets do projeto.
+- O conteúdo visual dos arquivos não é enviado ao ATLAS; somente metadados e nomes.
 
 ## Novidades 0.4.4
 

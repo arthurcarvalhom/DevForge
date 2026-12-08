@@ -113,6 +113,12 @@ Cada asset pode registrar `creator`, `source` e `license`. Esses campos são opc
 Na futura biblioteca oficial, o cadastro de cada recurso deverá exigir autor, origem, licença exata, evidência dos direitos de redistribuição e eventuais exigências de atribuição. Um campo preenchido pelo usuário não substitui a conferência jurídica dos termos da licença. Assets antigos permanecem compatíveis e aparecem como "não informado".
 
 
+## Contexto do projeto no assistente (0.4.5)
+
+A tela do assistente oferece um seletor de projeto. Quando definido, o DevForge cria um resumo textual dos dados do projeto: descrição, itens cadastrados, tipo/categoria, raridade, atributos, caminho de pasta, nomes dos modelos e imagens associados, além de uma amostra de outros assets. Esse resumo é anexado à cópia da mensagem enviada ao endpoint do ATLAS; o histórico visível do usuário continua guardando somente o texto original.
+
+O limite atual é de 3.500 caracteres por contexto e até 12 itens de Game Content e 8 assets adicionais. O ATLAS recebe nomes e metadados, não o conteúdo visual ou binário de imagens/modelos. Para interpretação visual será necessária uma etapa futura de envio/visão de imagens compatível com o modelo local.
+
 ## Game Content Studio 0.4.0
 
 O Game Content Studio mantém os dados de gameplay separados dos arquivos binários do Asset Manager.

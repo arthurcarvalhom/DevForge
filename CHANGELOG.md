@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 0.4.5 — 08/12/2026
+
+- Adicionado seletor de projeto para o contexto do assistente.
+- O DevForge inclui no prompt do ATLAS os itens cadastrados, classificações, atributos, caminhos de pasta e nomes dos assets associados.
+- Incluído resumo limitado dos demais assets do projeto.
+- O conteúdo binário/visual dos modelos e imagens não é transmitido ao assistente.
+
+
 ## 0.4.4 — 08/12/2026
 
 - Corrigida a sanitização dos nomes e caminhos das pastas virtuais.
