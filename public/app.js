@@ -181,7 +181,7 @@ function renderAssets() {
   const filtered = state.assets.filter(asset => {
     const projectOk = !projectId || asset.projectId === projectId;
     const categoryOk = category === 'Todas' || asset.category === category;
-    const text = `${asset.name} ${asset.description || ''} ${asset.creator || ''} ${asset.source || ''} ${asset.license || ''} ${(asset.tags || []).join(' ')}`.toLowerCase();
+    const text = `${asset.displayName || ''} ${asset.name} ${asset.description || ''} ${asset.creator || ''} ${asset.source || ''} ${asset.license || ''} ${(asset.tags || []).join(' ')}`.toLowerCase();
     return projectOk && categoryOk && (!query || text.includes(query));
   });
   $('#asset-grid').innerHTML = filtered.length ? filtered.map(asset => {
@@ -197,8 +197,8 @@ function renderAssets() {
           : `<span class="asset-file-icon">${assetIcon(asset.category)}</span>`;
     const project = state.projects.find(item => item.id === asset.projectId);
     const versions = asset.versionCount || asset.versions?.length || 1;
-    return `<article class="asset-card"><button class="asset-card-open" type="button" data-asset-details="${asset.id}" aria-label="Ver detalhes de ${escapeHtml(asset.name)}"><div class="asset-preview">${preview}<span class="asset-category">${escapeHtml(asset.category)}</span></div>
-      <div class="asset-info"><h3 title="${escapeHtml(asset.name)}">${escapeHtml(asset.name)}</h3><p title="${escapeHtml(asset.description || '')}">${escapeHtml(asset.description || project?.name || 'Sem descrição')}</p>
+    return `<article class="asset-card"><button class="asset-card-open" type="button" data-asset-details="${asset.id}" aria-label="Ver detalhes de ${escapeHtml(asset.displayName || asset.name)}"><div class="asset-preview">${preview}<span class="asset-category">${escapeHtml(asset.category)}</span></div>
+      <div class="asset-info"><h3 title="${escapeHtml(asset.displayName || asset.name)}">${escapeHtml(asset.displayName || asset.name)}</h3><p title="${escapeHtml(asset.description || '')}">${escapeHtml(asset.description || project?.name || 'Sem descrição')}</p>
       <div class="asset-info-bottom"><span>${formatBytes(asset.size)} · v${asset.currentVersion || 1} · ${versions} versão(ões)</span><span>Detalhes →</span></div></div></button><div class="asset-card-actions"><button type="button" data-open-file="${asset.id}" title="Baixar arquivo">↓ Baixar</button><button type="button" data-delete-asset="${asset.id}" title="Excluir arquivo">×</button></div></article>`;
   }).join('') : `<div class="no-results">${state.assets.length ? 'Nenhum asset corresponde aos filtros.' : 'Ainda não há arquivos na biblioteca.'}</div>`;
   $('#assets-empty').classList.toggle('hidden', state.assets.length > 0);
@@ -222,7 +222,7 @@ function renderAssetDetails() {
   const selected = selectedAssetVersion(asset);
   const project = state.projects.find(item => item.id === asset.projectId);
   const extension = fileExtension(selected.name || asset.name);
-  $('#asset-detail-title').textContent = asset.name;
+  $('#asset-detail-title').textContent = asset.displayName || asset.name;
   $('#asset-detail-subtitle').textContent = `${project?.name || 'Projeto'} · ${asset.category}`;
   $('#asset-detail-preview').innerHTML = assetPreviewMarkup(asset, selected);
   $('#asset-preview-caption').textContent = ['glb', 'gltf'].includes(extension)
@@ -264,9 +264,53 @@ function renderAssetDetails() {
   $('#detail-download').href = assetFileUrl(asset.id, selected.version);
   $('#detail-download').setAttribute('download', selected.name || asset.name);
   $('#version-count').textContent = `${versions.length} versão(ões)`;
+  $('#edit-asset-display-name').value = asset.displayName || asset.name;
+  $('#edit-asset-category').value = asset.category || 'Outros';
+  $('#edit-asset-description').value = asset.description || '';
+  $('#edit-asset-tags').value = (asset.tags || []).join(', ');
+  $('#edit-asset-creator').value = asset.creator || '';
+  $('#edit-asset-source').value = asset.source || '';
+  $('#edit-asset-license').value = asset.license || '';
   $('#asset-version-history').innerHTML = versions.slice().reverse().map(version =>
     `<div class="version-history-item ${Number(version.version) === Number(asset.currentVersion || versions.at(-1).version) ? 'is-current' : ''}"><span class="version-marker">v${version.version}</span><div><strong>${escapeHtml(version.note || `Versão ${version.version}`)}</strong><small>${escapeHtml(version.name || asset.name)} · ${formatBytes(version.size || 0)}</small><small>${escapeHtml(formatDate(version.uploadedAt || asset.createdAt))}</small></div></div>`
   ).join('');
+}
+
+async function saveAssetMetadata(event) {
+  event.preventDefault();
+  const asset = state.assets.find(item => item.id === state.selectedAssetId);
+  if (!asset) return;
+
+  const button = $('#save-asset-metadata');
+  button.disabled = true;
+  button.textContent = 'Salvando...';
+  const selectedVersion = Number($('#detail-version-select').value || asset.currentVersion || 1);
+
+  try {
+    await api('/api/assets/' + encodeURIComponent(asset.id), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        displayName: $('#edit-asset-display-name').value,
+        category: $('#edit-asset-category').value,
+        description: $('#edit-asset-description').value,
+        tags: $('#edit-asset-tags').value.split(',').map(tag => tag.trim()).filter(Boolean),
+        creator: $('#edit-asset-creator').value,
+        source: $('#edit-asset-source').value,
+        license: $('#edit-asset-license').value
+      })
+    });
+
+    await loadAssets();
+    $('#detail-version-select').value = String(selectedVersion);
+    renderAssetDetails();
+    toast('Informações do asset atualizadas. O arquivo e as versões foram preservados.');
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Salvar informações';
+  }
 }
 
 async function uploadAssetVersion() {
@@ -494,6 +538,7 @@ function bindEvents() {
   $('#asset-category-filter').addEventListener('change', renderAssets);
   $('#detail-version-select').addEventListener('change', renderAssetDetails);
   $('#upload-version').addEventListener('click', uploadAssetVersion);
+  $('#asset-edit-form').addEventListener('submit', saveAssetMetadata);
   assetDetailModal.addEventListener('click', event => {
     if (event.target === assetDetailModal) assetDetailModal.close('backdrop');
   });
