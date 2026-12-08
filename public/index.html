@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#101218" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.3.5" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.3.5" />
+  <link rel="icon" href="/favicon.svg?v=0.3.6" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.3.6" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -29,7 +29,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.3.5</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.3.6</span></div>
       </div>
     </aside>
 
@@ -81,6 +81,10 @@
             <option value="smallest">Menor tamanho</option>
             <option value="versions">Mais versões</option>
           </select>
+          <div class="asset-view-toggle" role="group" aria-label="Modo de visualização dos assets">
+            <button type="button" id="asset-view-grid" aria-label="Visualizar em grade" aria-pressed="true" title="Grade">▦</button>
+            <button type="button" id="asset-view-list" aria-label="Visualizar em lista" aria-pressed="false" title="Lista">☷</button>
+          </div>
         </div>
         <p class="asset-results-count" id="asset-results-count" aria-live="polite">Mostrando 0 de 0 assets</p>
         <div class="asset-grid" id="asset-grid"></div>
@@ -101,7 +105,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.3.5</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.3.6</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -156,6 +160,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.3.5" defer></script>
+  <script src="/app.js?v=0.3.6" defer></script>
 </body>
 </html>
