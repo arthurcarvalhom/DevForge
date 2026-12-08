@@ -73,3 +73,13 @@
 .detail-source-link:hover{color:#ddd5ff}
 .rights-notice{margin:10px 0 0;color:#9299ad;font-size:9px;line-height:1.6}
 .rights-notice.rights-warning{color:#e6bd83}
+
+
+/* Editor de metadados do asset */
+.asset-edit-panel{border:1px solid #34394a;border-radius:12px;background:#191d27;padding:13px}
+.asset-edit-panel .field-label{margin:10px 0}
+.asset-edit-panel .field-label input,.asset-edit-panel .field-label select,.asset-edit-panel .field-label textarea{font-size:10px}
+.asset-edit-panel .field-label textarea{min-height:62px}
+.asset-edit-footer{display:grid;gap:9px;margin-top:13px}
+.asset-edit-footer small{font-size:8px;line-height:1.5;color:#798297}
+.asset-edit-footer .button{margin-top:0}
