@@ -216,11 +216,9 @@ const CONTENT_LABELS = {
 };
 
 function gameContentFolderPath(type, subtype, name) {
-  const safeName = String(name || 'Novo item').trim()
-    .replace(/[<>:"/\\\\|?*\\x00-\\x1F]/g, '-')
-    .replace(/\\s+/g, ' ')
-    .replace(/[. ]+$/g, '')
-    .slice(0, 80) || 'Sem nome';
+  let safeName = String(name || 'Novo item').trim();
+  for (const invalid of ['<', '>', ':', '"', '|', '?', '*', '/']) safeName = safeName.replaceAll(invalid, '-');
+  safeName = safeName.replaceAll(String.fromCharCode(92), '-').replace(/^[. ]+|[. ]+$/g, '').slice(0, 80) || 'Sem nome';
   return `Itens do Jogo/${GAME_CONTENT_FOLDER_GROUPS[type] || 'Outros'}/${GAME_CONTENT_FOLDER_SUBTYPES[subtype] || 'Outros'}/${safeName}`;
 }
 
@@ -614,6 +612,7 @@ function renderAssetDetails() {
     ['Tipo MIME', selected.mimeType || asset.mimeType || 'Não identificado'],
     ['Tamanho', formatBytes(selected.size ?? asset.size)],
     ['Enviado em', formatDate(selected.uploadedAt || asset.createdAt)],
+    ['Pasta', asset.folderPath || 'Sem pasta'],
     ['Versão atual', `v${asset.currentVersion || versions.at(-1).version}`]
   ];
   $('#asset-detail-meta').innerHTML = `<div class="detail-section-heading"><strong>Informações técnicas</strong><span>${asset.versionCount || versions.length} versão(ões)</span></div>

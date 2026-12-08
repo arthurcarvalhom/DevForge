@@ -150,7 +150,7 @@ A API local fornece operações GET, POST, PATCH e DELETE em `/api/game-content`
 
 ### Pastas virtuais por item (0.4.3)
 
-Cada registro de Game Content recebe um caminho lógico com projeto separado do caminho: `Itens do Jogo/{Armas|Armaduras}/{Categoria}/{Nome do item}`. Os assets vinculados são organizados em subpastas `Modelo 3D` e `Referências`. Esses caminhos são metadados dentro do workspace; não correspondem a diretórios físicos no disco. A tela do Game Content Studio filtra os itens por pasta.
+Cada registro de Game Content recebe um caminho lógico com projeto separado do caminho: `Itens do Jogo/{Armas|Armaduras}/{Categoria}/{Nome do item}`. Os assets vinculados são organizados em subpastas `Modelo 3D` e `Referências`. Esses caminhos são metadados dentro do workspace; não correspondem a diretórios físicos no disco. A tela do Game Content Studio filtra os itens por pasta, e a ficha técnica de cada asset mostra seu caminho virtual.
 
 ### Envio direto de imagem (0.4.3)
 

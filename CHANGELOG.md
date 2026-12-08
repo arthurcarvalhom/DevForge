@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 0.4.4 — 08/12/2026
+
+- Corrigida a sanitização dos nomes e caminhos das pastas virtuais.
+- A ficha técnica do Asset Manager agora exibe o caminho da pasta do arquivo.
+- Atualizada a versão do aplicativo para 0.4.4.
+
+
 ## 0.4.3 — 08/12/2026
 
 - Adicionado botão para enviar imagem diretamente pelo formulário de arma/armadura e associá-la automaticamente.

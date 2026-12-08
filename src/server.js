@@ -137,23 +137,19 @@ function cleanText(value, maxLength = 500) {
 }
 
 function cleanFolderPath(value, maxLength = 300) {
-  return String(value ?? '')
-    .split(/[\\/]+/)
-    .map(part => cleanText(part, 80)
-      .replace(/[<>:"|?*\\x00-\\x1F]/g, '-')
-      .replace(/^[. ]+|[. ]+$/g, ''))
-    .filter(Boolean)
-    .slice(0, 8)
-    .join('/')
-    .slice(0, maxLength);
+  const segments = String(value ?? '').replaceAll(String.fromCharCode(92), '/').split('/');
+  return segments.map(part => {
+    let safe = cleanText(part, 80);
+    for (const invalid of ['<', '>', ':', '"', '|', '?', '*']) safe = safe.replaceAll(invalid, '-');
+    return safe.replace(/^[. ]+|[. ]+$/g, '');
+  }).filter(Boolean).slice(0, 8).join('/').slice(0, maxLength);
 }
 
 function safeFolderSegment(value) {
-  return cleanText(value, 80)
-    .replace(/[<>:"/\\\\|?*\\x00-\\x1F]/g, '-')
-    .replace(/\\s+/g, ' ')
-    .replace(/[. ]+$/g, '')
-    .slice(0, 80) || 'Sem nome';
+  let safe = cleanText(value, 80);
+  for (const invalid of ['<', '>', ':', '"', '|', '?', '*', '/']) safe = safe.replaceAll(invalid, '-');
+  safe = safe.replaceAll(String.fromCharCode(92), '-').replace(/^[. ]+|[. ]+$/g, '');
+  return safe.slice(0, 80) || 'Sem nome';
 }
 
 const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras' };
@@ -391,7 +387,7 @@ async function serveStatic(req, res, pathname) {
 async function handleApi(req, res, url) {
   const pathname = url.pathname;
   if (pathname === '/api/health' && req.method === 'GET') {
-    return sendJson(res, 200, { name: 'DevForge', version: '0.4.3', mode: 'local', timestamp: new Date().toISOString() });
+    return sendJson(res, 200, { name: 'DevForge', version: '0.4.4', mode: 'local', timestamp: new Date().toISOString() });
   }
 
   if (pathname === '/api/projects' && req.method === 'GET') {
