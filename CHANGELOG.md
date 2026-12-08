@@ -1,3 +1,14 @@
+## 0.5.3 — 08/12/2026
+
+- Adicionada ação "Excluir projeto" na página de Projetos e nos cards da Visão geral.
+- A exclusão solicita confirmação e informa quantos assets, versões e itens de Game Content associados serão removidos.
+- A API exclui os registros do projeto, seus assets, todas as versões de arquivos armazenadas e os itens de Game Content vinculados; bloqueia a exclusão enquanto uma imagem daquele projeto estiver sendo gerada.
+- A geração de imagens por IA ganhou um painel permanente e visível no Game Content Studio.
+- O usuário escolhe um item salvo em uma lista com projeto e nome, pode complementar a orientação visual e iniciar a geração sem abrir a ficha detalhada.
+- O status da Stability AI é exibido no painel, incluindo instrução objetiva quando STABILITY_API_KEY não é encontrada.
+- O carregamento de .env agora remove BOM UTF-8 inicial, evitando que o nome da variável seja interpretado incorretamente em alguns editores do Windows.
+- Atualizados package.json, API, rodapé e cache do JavaScript para 0.5.3.
+
 # Histórico de versões
 
 ## 0.5.2 — 08/12/2026

@@ -18,7 +18,7 @@ loadEnv(path.join(ROOT, '.env'));
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
-const APP_VERSION = '0.5.2';
+const APP_VERSION = '0.5.3';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -63,7 +63,7 @@ function loadEnv(filePath) {
   if (!fs.existsSync(filePath)) return;
   const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/);
   for (const line of lines) {
-    const trimmed = line.trim();
+    const trimmed = line.trim().replace(/^\uFEFF/, '');
     if (!trimmed || trimmed.startsWith('#')) continue;
     const index = trimmed.indexOf('=');
     if (index < 1) continue;
@@ -441,6 +441,42 @@ async function handleApi(req, res, url) {
     store.projects.push(project);
     await writeStore(store);
     return sendJson(res, 201, { project: projectWithCounts(project, store.assets) });
+  }
+
+  const projectDeleteMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)$/i);
+  if (projectDeleteMatch && req.method === 'DELETE') {
+    const projectId = projectDeleteMatch[1];
+    const store = await readStore();
+    const projectIndex = store.projects.findIndex(project => project.id === projectId);
+    if (projectIndex < 0) return sendError(res, 404, 'Projeto não encontrado.');
+
+    const projectItems = store.gameContent.filter(item => item.projectId === projectId);
+    if (projectItems.some(item => activeImageGenerations.has(item.id))) {
+      return sendError(res, 409, 'Há uma imagem sendo gerada para este projeto. Aguarde a geração terminar antes de excluí-lo.');
+    }
+
+    const projectAssets = store.assets.filter(asset => asset.projectId === projectId);
+    const storageNames = [...new Set(projectAssets.flatMap(asset =>
+      getAssetVersions(asset).map(version => version.storageName || asset.storageName).filter(Boolean)
+    ))];
+
+    const [project] = store.projects.splice(projectIndex, 1);
+    store.assets = store.assets.filter(asset => asset.projectId !== projectId);
+    store.gameContent = store.gameContent.filter(item => item.projectId !== projectId);
+    await writeStore(store);
+
+    await Promise.all(storageNames.map(storageName =>
+      fsp.rm(path.join(STORAGE_DIR, path.basename(storageName)), { force: true }).catch(error => {
+        console.warn('Não foi possível remover um arquivo do projeto excluído:', error.message);
+      })
+    ));
+
+    return sendJson(res, 200, {
+      ok: true,
+      project: { id: project.id, name: project.name },
+      deletedAssets: projectAssets.length,
+      deletedItems: projectItems.length
+    });
   }
 
   if (pathname === '/api/game-content' && req.method === 'GET') {

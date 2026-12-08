@@ -128,7 +128,7 @@ function setView(view) {
   $('#sidebar').classList.remove('open');
   if (view === 'assets') renderAssets();
   if (view === 'projects') renderProjects();
-  if (view === 'content') renderGameContent();
+  if (view === 'content') { renderGameContent(); refreshReferenceImageProviderStatus(); }
   if (view === 'assistant') refreshAiStatus();
 }
 
@@ -186,10 +186,14 @@ function populateProjectSelects() {
 
 function projectCard(project) {
   const date = formatDate(project.updatedAt || project.createdAt);
-  return `<article class="project-card" data-project-open="${project.id}" tabindex="0" role="button" aria-label="Abrir projeto ${escapeHtml(project.name)}">
-    <div class="project-card-top"><span class="project-symbol">▦</span><span class="project-more">↗</span></div>
-    <h3>${escapeHtml(project.name)}</h3><p>${escapeHtml(project.description || 'Sem descrição adicionada.')}</p>
-    <div class="project-meta"><span>${project.assetCount || 0} assets · Atualizado ${date}</span><span>Abrir →</span></div>
+  const projectId = escapeHtml(project.id);
+  return `<article class="project-card">
+    <button class="project-card-open" type="button" data-project-open="${projectId}" aria-label="Abrir projeto ${escapeHtml(project.name)}">
+      <div class="project-card-top"><span class="project-symbol">▦</span><span class="project-more">↗</span></div>
+      <h3>${escapeHtml(project.name)}</h3><p>${escapeHtml(project.description || 'Sem descrição adicionada.')}</p>
+      <div class="project-meta"><span>${project.assetCount || 0} assets · Atualizado ${date}</span><span>Abrir →</span></div>
+    </button>
+    <div class="project-card-actions"><button class="project-delete-button" type="button" data-delete-project="${projectId}" aria-label="Excluir projeto ${escapeHtml(project.name)}">Excluir projeto</button></div>
   </article>`;
 }
 
@@ -356,57 +360,87 @@ function populateContentImageSelect(projectId, selectedAssetId = '') {
 
 
 async function refreshReferenceImageProviderStatus() {
-  const button = $('#game-content-reference-generate');
-  const status = $('#game-content-reference-status');
-  const provider = $('#game-content-reference-provider');
+  const detailButton = $('#game-content-reference-generate');
+  const detailStatus = $('#game-content-reference-status');
+  const detailProvider = $('#game-content-reference-provider');
+  const workspaceButton = $('#game-content-image-generate');
+  const workspaceStatus = $('#game-content-image-status');
+  const workspaceProvider = $('#game-content-image-provider');
+  const workspaceItem = $('#game-content-image-item');
+
   try {
     const result = await api('/api/image-generation/status');
     state.referenceImageProviderConfigured = result.configured === true;
-    provider.textContent = result.configured ? 'STABILITY AI · PRONTO' : 'STABILITY AI · NÃO CONFIGURADO';
-    provider.classList.toggle('is-ready', result.configured === true);
-    button.disabled = !result.configured || state.referenceImageGenerationBusy;
-    status.textContent = result.configured
+    const providerLabel = result.configured ? 'STABILITY AI · PRONTO' : 'STABILITY AI · NÃO CONFIGURADO';
+    [detailProvider, workspaceProvider].forEach(element => {
+      element.textContent = providerLabel;
+      element.classList.toggle('is-ready', result.configured === true);
+    });
+
+    detailButton.disabled = !result.configured || state.referenceImageGenerationBusy;
+    workspaceButton.disabled = !result.configured || state.referenceImageGenerationBusy || !workspaceItem.value;
+
+    const missingKeyMessage = 'O DevForge não encontrou STABILITY_API_KEY. Confira se a linha está no arquivo .env (não no .env.example), na mesma pasta de INICIAR_DEVFORGE.bat e package.json. Use STABILITY_API_KEY=sua_chave_aqui, salve o arquivo e reinicie o DevForge.';
+    const readyMessage = state.gameContent.length
+      ? 'API encontrada. Escolha um item salvo e clique em “Gerar imagem”. A Stability AI pode consumir créditos. A validade da chave será confirmada na primeira geração.'
+      : 'API encontrada. Primeiro cadastre e salve uma arma ou armadura; depois selecione o item aqui para gerar a imagem de referência.';
+    detailStatus.textContent = result.configured
       ? 'Serviço configurado. Cada geração usa créditos da conta Stability AI; confira o saldo e confirme antes de gerar.'
-      : 'Para ativar: copie .env.example para .env (se ainda não existir), preencha STABILITY_API_KEY e reinicie o DevForge. A chave fica somente neste computador.';
+      : missingKeyMessage;
+    workspaceStatus.textContent = result.configured ? readyMessage : missingKeyMessage;
   } catch {
     state.referenceImageProviderConfigured = false;
-    provider.textContent = 'SERVIÇO INDISPONÍVEL';
-    button.disabled = true;
-    status.textContent = 'Não foi possível verificar a configuração do serviço de imagens.';
+    [detailProvider, workspaceProvider].forEach(element => {
+      element.textContent = 'SERVIÇO INDISPONÍVEL';
+      element.classList.remove('is-ready');
+    });
+    detailButton.disabled = true;
+    workspaceButton.disabled = true;
+    detailStatus.textContent = 'Não foi possível verificar a configuração do serviço de imagens.';
+    workspaceStatus.textContent = 'Não foi possível verificar a configuração. Confira se o DevForge está aberto e tente novamente.';
   }
 }
 
-async function generateGameContentReferenceImage(itemId) {
+async function generateGameContentReferenceImage(itemId, source = 'detail') {
   if (state.referenceImageGenerationBusy) return;
   if (!state.referenceImageProviderConfigured) {
     await refreshReferenceImageProviderStatus();
     if (!state.referenceImageProviderConfigured) return;
   }
+
   const item = state.gameContent.find(entry => entry.id === itemId);
   if (!item) {
     toast('Salve o item antes de gerar uma imagem de referência.', 'error');
     return;
   }
-  const confirmed = confirm('Gerar uma imagem pela Stability AI pode consumir créditos da sua conta. O resultado será salvo como imagem de referência do item. Deseja continuar?');
+
+  const isWorkspace = source === 'workspace';
+  const button = $(isWorkspace ? '#game-content-image-generate' : '#game-content-reference-generate');
+  const status = $(isWorkspace ? '#game-content-image-status' : '#game-content-reference-status');
+  const promptField = $(isWorkspace ? '#game-content-image-prompt' : '#game-content-reference-prompt');
+  const promptValue = promptField.value.trim();
+  const confirmed = confirm(
+    `Gerar uma imagem para “${item.name}” pela Stability AI pode consumir créditos da sua conta. O resultado será salvo como imagem de referência do item e associado ao projeto. Deseja continuar?`
+  );
   if (!confirmed) return;
 
-  const button = $('#game-content-reference-generate');
-  const status = $('#game-content-reference-status');
-  const extraPrompt = $('#game-content-reference-prompt').value.trim();
   const requestId = ++state.referenceImageGenerationRequestId;
   state.referenceImageGenerationBusy = true;
   button.disabled = true;
   button.textContent = 'Gerando imagem...';
   status.textContent = 'Enviando a ficha do item ao Stable Image Core. A imagem pode levar alguns instantes.';
+  $('#game-content-reference-generate').disabled = true;
+  $('#game-content-image-generate').disabled = true;
+
   try {
-    const result = await api('/api/game-content/' + encodeURIComponent(itemId) + '/generate-reference', {
+    await api('/api/game-content/' + encodeURIComponent(itemId) + '/generate-reference', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ extraPrompt })
+      body: JSON.stringify({ extraPrompt: promptValue })
     });
     await Promise.all([loadAssets(), loadGameContent()]);
     if (requestId === state.referenceImageGenerationRequestId) {
-      $('#game-content-reference-prompt').value = '';
+      promptField.value = '';
       $('#game-content-detail-modal').close();
       openGameContentDetails(itemId);
       toast('Imagem de referência gerada e associada. O histórico de versões foi preservado.');
@@ -419,8 +453,10 @@ async function generateGameContentReferenceImage(itemId) {
   } finally {
     if (requestId === state.referenceImageGenerationRequestId) {
       state.referenceImageGenerationBusy = false;
-      button.disabled = !state.referenceImageProviderConfigured;
-      button.textContent = 'Gerar imagem de referência';
+      $('#game-content-reference-generate').disabled = !state.referenceImageProviderConfigured;
+      $('#game-content-reference-generate').textContent = 'Gerar imagem de referência';
+      $('#game-content-image-generate').disabled = !state.referenceImageProviderConfigured || !$('#game-content-image-item').value;
+      $('#game-content-image-generate').textContent = 'Gerar imagem';
     }
   }
 }
@@ -558,10 +594,24 @@ function updateContentTypeFields() {
   populateContentSubtypes(armor ? 'armor' : 'weapon');
 }
 
+function populateReferenceGenerationItemSelect() {
+  const select = $('#game-content-image-item');
+  const previous = select.value;
+  select.innerHTML = '<option value="">Escolha um item salvo</option>' + state.gameContent.map(item => {
+    const project = state.projects.find(entry => entry.id === item.projectId);
+    const label = (project?.name ? project.name + ' · ' : '') + item.name;
+    return '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(label) + '</option>';
+  }).join('');
+  select.value = state.gameContent.some(item => item.id === previous)
+    ? previous
+    : (state.gameContent[0]?.id || '');
+}
+
 async function loadGameContent() {
   const result = await api('/api/game-content');
   state.gameContent = result.items;
   populateGameContentFolderFilter();
+  populateReferenceGenerationItemSelect();
   updateAssistantContextStatus();
   renderGameContent();
   renderAssets();
@@ -1314,6 +1364,31 @@ async function checkProjectOpen(id) {
   toast(`Biblioteca filtrada para “${project.name}”.`);
 }
 
+async function deleteProject(id, trigger = null) {
+  const project = state.projects.find(item => item.id === id);
+  if (!project) return;
+
+  const assetCount = state.assets.filter(asset => asset.projectId === id).length;
+  const itemCount = state.gameContent.filter(item => item.projectId === id).length;
+  const confirmed = confirm(
+    `Excluir o projeto “${project.name}”?\\n\\nTambém serão excluídos permanentemente ${assetCount} arquivo(s) e todas as suas versões, além de ${itemCount} item(ns) do Game Content Studio associados a ele.\\n\\nEssa ação não pode ser desfeita. Deseja continuar?`
+  );
+  if (!confirmed) return;
+
+  if (trigger) trigger.disabled = true;
+  try {
+    const result = await api(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    await Promise.all([loadProjects(), loadAssets(), loadGameContent()]);
+    toast(
+      `Projeto “${result.project.name}” excluído. ${result.deletedAssets} arquivo(s) e ${result.deletedItems} item(ns) removidos.`
+    );
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    if (trigger?.isConnected) trigger.disabled = false;
+  }
+}
+
 function setAiPill(connected, modelAvailable, ready = modelAvailable) {
   state.aiConnected = connected;
   state.aiModelAvailable = modelAvailable && ready;
@@ -1513,6 +1588,13 @@ function bindEvents() {
     $('#game-content-detail-modal').close();
     openGameContentModal(itemId);
   });
+  $('#game-content-image-item').addEventListener('change', () => {
+    $('#game-content-image-generate').disabled =
+      !state.referenceImageProviderConfigured || state.referenceImageGenerationBusy || !$('#game-content-image-item').value;
+  });
+  $('#game-content-image-generate').addEventListener('click', () => {
+    generateGameContentReferenceImage($('#game-content-image-item').value, 'workspace');
+  });
   $('#game-content-reference-generate').addEventListener('click', () => {
     const itemId = $('#game-content-detail-edit').dataset.contentEdit;
     generateGameContentReferenceImage(itemId);
@@ -1586,6 +1668,13 @@ function bindEvents() {
   });
   $('#mobile-menu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
   document.addEventListener('click', event => {
+    const projectDelete = event.target.closest('[data-delete-project]');
+    if (projectDelete) {
+      event.preventDefault();
+      event.stopPropagation();
+      deleteProject(projectDelete.dataset.deleteProject, projectDelete);
+      return;
+    }
     const favorite = event.target.closest('[data-toggle-favorite]');
     if (favorite) {
       event.preventDefault();
@@ -1641,7 +1730,7 @@ function bindEvents() {
     }
   });
   document.addEventListener('keydown', event => {
-    const card = event.target.closest('[data-project-open]');
+    const card = event.target.closest('.project-card-open[data-project-open]');
     if (card && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault();
       checkProjectOpen(card.dataset.projectOpen);
@@ -1657,7 +1746,7 @@ async function init() {
   } catch (error) {
     toast(`Não foi possível carregar os dados: ${error.message}`, 'error');
   }
-  await refreshAiStatus();
+  await Promise.all([refreshAiStatus(), refreshReferenceImageProviderStatus()]);
 }
 
 init();
