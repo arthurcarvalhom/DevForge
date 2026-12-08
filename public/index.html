@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#101218" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.4.9" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.4.9-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.0" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.0-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -30,7 +30,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.4.9</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.0</span></div>
       </div>
     </aside>
 
@@ -131,7 +131,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.4.9</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.5.0</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -206,8 +206,14 @@
       <details class="content-ai-generator" id="game-content-ai-panel">
         <summary><span class="content-ai-summary-main"><strong>✧ Criar rascunho com IA</strong><small>Gere uma ficha inicial e revise antes de salvar</small></span><span class="content-ai-summary-toggle">Abrir ＋</span></summary>
         <div class="content-ai-generator-body">
-          <label class="field-label">Como deve ser o item?<textarea id="game-content-ai-prompt" rows="3" maxlength="700" placeholder="Ex.: Uma espada longa de aço escurecido, rápida, com aparência antiga e detalhes discretos..."></textarea></label>
-          <div class="content-ai-actions"><button class="button button-secondary" id="game-content-ai-generate" type="button">Gerar sugestão</button><span id="game-content-ai-status" aria-live="polite">A sugestão será exibida para revisão. Nada será salvo automaticamente.</span></div>
+          <label class="field-label">Descreva o equipamento <span class="optional">(opcional para ideia aleatória)</span><textarea id="game-content-ai-prompt" rows="3" maxlength="700" placeholder="Ex.: Uma espada longa de aço escurecido, rápida, com aparência antiga e detalhes discretos..."></textarea></label>
+          <div class="content-ai-actions">
+            <div class="content-ai-buttons">
+              <button class="button button-secondary" id="game-content-ai-generate" type="button">Gerar sugestão</button>
+              <button class="button button-secondary content-ai-random-button" id="game-content-ai-random" type="button">Gerar ideia aleatória</button>
+            </div>
+            <span id="game-content-ai-status" aria-live="polite">Descreva o item ou deixe a IA inventar uma ideia. Nada será salvo automaticamente.</span>
+          </div>
           <div id="game-content-ai-preview" class="content-ai-preview hidden"></div>
           <button class="button button-primary button-wide hidden" id="game-content-ai-apply" type="button">Aplicar sugestão ao formulário</button>
         </div>
@@ -262,6 +268,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.4.9-ui" defer></script>
+  <script src="/app.js?v=0.5.0-ui" defer></script>
 </body>
 </html>

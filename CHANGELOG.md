@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 0.5.0 — 08/12/2026
+
+- Adicionado o modo "Gerar ideia aleatória" no Game Content Studio, além da sugestão baseada em descrição.
+- As ideias aleatórias respeitam o tipo e a categoria selecionados e recebem os nomes dos itens do projeto para reduzir repetições.
+- Criadas sessões/conversas exclusivas no ATLAS para as tarefas de sugestão, separadas da conversa geral do Assistente IA.
+- O DevForge mantém no banco local o mapeamento das até 40 sessões de tarefa mais recentes; o histórico de conversa fica no ATLAS.
+- Alterar projeto, tipo ou categoria inicia uma nova sessão; aplicar uma sugestão continua sem salvar automaticamente.
+- Atualizados package.json, versão da API, terminal, identificadores de cache e documentação para 0.5.0.
+
 ## 0.4.9 — 08/12/2026
 
 - Canceladas respostas de geração antigas quando o projeto, tipo, categoria, descrição ou formulário muda durante a solicitação.

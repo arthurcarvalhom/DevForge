@@ -177,3 +177,10 @@ O formato é uma base estruturada para futuros adaptadores de exportação. Não
 ## Criação assistida de conteúdo (0.4.9)
 
 O formulário do Game Content Studio permite solicitar uma ficha preliminar de arma/armadura ao provedor local já configurado. O retorno é interpretado e limitado no cliente antes de ser exibido. Aplicar a sugestão só preenche os campos do formulário; o registro só é persistido após o usuário revisar e acionar o salvamento normal. A integração reutiliza o endpoint de IA existente no DevForge. Nenhum arquivo, configuração ou código do repositório ATLAS é alterado.
+
+
+## Sessões de IA por tarefa (0.5.0)
+
+O endpoint `/api/ai/chat` aceita `sessionKey` opcional. Quando fornecida, a sessão é mapeada em `atlasTaskConversations` no `data/db.json` e usa uma conversa exclusiva do ATLAS. A conversa geral mantém `atlasConversationId`, portanto tarefas de sugestão não são misturadas com o Assistente IA geral. O mapa local mantém até 40 sessões mais recentes; mensagens e históricos completos permanecem sob o gerenciamento do ATLAS. Sem `sessionKey`, o comportamento anterior do chat geral é preservado.
+
+O gerador do Game Content Studio oferece modo baseado em descrição e modo de ideia aleatória. Ambos respeitam tipo e categoria selecionados, consideram nomes de itens existentes e exigem revisão e salvamento manuais. A sessão é renovada ao abrir o formulário e ao mudar projeto/tipo/categoria.

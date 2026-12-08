@@ -1,4 +1,4 @@
-# Game Content Studio — versão 0.4.9
+# Game Content Studio — versão 0.5.0
 
 O módulo cadastra dados de gameplay sem misturá-los aos arquivos do Asset Manager.
 
@@ -39,6 +39,14 @@ O Asset Manager também oferece navegação pelas pastas virtuais dos arquivos. 
 - Aplicar a sugestão não salva o registro. É necessário revisar os campos e clicar em "Salvar item".
 - Os números são sugestões iniciais, não uma fórmula de balanceamento. Projeto, categoria e tipo continuam definidos pelo usuário.
 - A funcionalidade não cria imagens/modelos 3D e não modifica o repositório do ATLAS.
+
+## Geração por descrição ou ideia aleatória e sessões separadas (0.5.0)
+
+- O usuário pode gerar uma sugestão baseada em sua descrição ou pedir uma ideia aleatória para o tipo e categoria selecionados.
+- O prompt informa ao modelo os itens já cadastrados no projeto para reduzir repetições.
+- Cada sessão de criação usa uma conversa própria do ATLAS, separada da conversa geral do Assistente IA e das outras sessões de criação.
+- Os identificadores de sessões recentes são mantidos no banco local do DevForge; o histórico das conversas continua no ATLAS. O mapa local é limitado às 40 sessões mais recentes.
+- Aplicar uma sugestão apenas preenche o formulário; salvar continua sendo uma ação explícita.
 
 ## Próximas etapas planejadas
 

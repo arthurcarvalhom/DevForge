@@ -6,6 +6,7 @@ const state = {
   contentSuggestion: null,
   contentGenerationBusy: false,
   contentGenerationRequestId: 0,
+  contentAiSessionKey: '',
   assetLayout: 'grid',
   assetFolderFilter: '',
   selectedView: 'overview',
@@ -456,6 +457,19 @@ async function loadGameContent() {
   renderAssets();
 }
 
+function startContentAiSession() {
+  let token = '';
+  try {
+    token = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+  } catch {
+    token = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+  }
+  state.contentAiSessionKey = 'content-suggestion:' + token;
+  return state.contentAiSessionKey;
+}
+
 function openGameContentModal(itemId = null) {
   if (!state.projects.length) {
     toast('Crie um projeto antes de cadastrar conteúdo do jogo.', 'error');
@@ -466,6 +480,7 @@ function openGameContentModal(itemId = null) {
   const item = state.gameContent.find(entry => entry.id === itemId);
   state.editingContentId = item?.id || null;
   $('#game-content-modal-title').textContent = item ? 'Editar item' : 'Novo item';
+  startContentAiSession();
   $('#game-content-ai-panel').open = false;
   $('#game-content-ai-prompt').value = '';
   clearContentSuggestion('Descreva o item para receber uma sugestão revisável.');
@@ -510,9 +525,14 @@ function clearContentSuggestion(message = '') {
   state.contentGenerationRequestId += 1;
   state.contentGenerationBusy = false;
   const generateButton = $('#game-content-ai-generate');
+  const randomButton = $('#game-content-ai-random');
   if (generateButton) {
     generateButton.disabled = false;
     generateButton.textContent = 'Gerar sugestão';
+  }
+  if (randomButton) {
+    randomButton.disabled = false;
+    randomButton.textContent = 'Gerar ideia aleatória';
   }
   state.contentSuggestion = null;
   $('#game-content-ai-preview').classList.add('hidden');
@@ -590,10 +610,11 @@ function renderContentSuggestion(item) {
   $('#game-content-ai-apply').classList.remove('hidden');
 }
 
-async function generateGameContentSuggestion() {
+async function generateGameContentSuggestion(mode = 'description') {
   if (state.contentGenerationBusy) return;
   const description = $('#game-content-ai-prompt').value.trim();
-  if (!description) {
+  const randomMode = mode === 'random';
+  if (!randomMode && !description) {
     toast('Descreva o item que deseja criar primeiro.', 'error');
     $('#game-content-ai-prompt').focus();
     return;
@@ -616,35 +637,47 @@ async function generateGameContentSuggestion() {
     : '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","visual":{"materials":"...","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{"defense":0,"weight":0,"physicalResistance":0,"magicResistance":0}}';
   const request = [
     'Você gera fichas do Game Content Studio do DevForge.',
-    'Crie uma sugestão de ficha com base na descrição abaixo. Responda SOMENTE com JSON válido, sem Markdown ou explicações.',
+    randomMode
+      ? 'Crie UMA ideia original e surpreendente para este equipamento. Não espere uma descrição do usuário: invente conceito, nome, aparência, materiais e função coerentes com o jogo.'
+      : 'Crie uma sugestão de ficha com base na descrição abaixo.',
+    'Responda SOMENTE com JSON válido, sem Markdown ou explicações.',
     'Use exatamente os campos e tipos do esquema. Atributos são sugestões iniciais, não universalmente balanceados; evite números exagerados.',
     'Não crie arquivos, imagens ou modelos 3D. Não diga que salvou o item.',
     'Tipo fixo: ' + type + '. Categoria fixa: ' + subtype + '. Não altere esses valores.',
     'Projeto: ' + (project ? project.name : 'Projeto atual') + '. Contexto: ' + (project && project.description ? project.description : 'Não informado.'),
-    'Itens existentes para evitar nomes repetidos: ' + (names.length ? names.join(', ') : 'nenhum') + '.',
-    'Descrição do usuário: ' + description,
+    'Itens existentes para evitar nomes repetidos: ' + (names.length ? names.join(', ') : 'nenhum') + '. Crie uma ideia diferente deles.',
+    randomMode ? 'O usuário pediu uma ideia aleatória. Escolha um conceito próprio, coerente e distinto para o tipo/categoria selecionados.' : 'Descrição do usuário: ' + description,
     'Esquema obrigatório: ' + schema
   ].join('\n');
-  const button = $('#game-content-ai-generate');
+  const button = randomMode ? $('#game-content-ai-random') : $('#game-content-ai-generate');
+  const otherButton = randomMode ? $('#game-content-ai-generate') : $('#game-content-ai-random');
   const status = $('#game-content-ai-status');
   clearContentSuggestion();
   const requestId = state.contentGenerationRequestId;
+  if (!state.contentAiSessionKey) startContentAiSession();
   state.contentGenerationBusy = true;
   button.disabled = true;
-  button.textContent = 'Gerando sugestão...';
+  otherButton.disabled = true;
+  button.textContent = randomMode ? 'Criando ideia...' : 'Gerando sugestão...';
   status.textContent = 'Consultando o modelo local. Isso pode levar um pouco.';
   try {
     const result = await api('/api/ai/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: [{ role: 'user', content: request }] })
+      body: JSON.stringify({
+        messages: [{ role: 'user', content: request }],
+        sessionKey: state.contentAiSessionKey,
+        sessionTitle: randomMode ? 'DevForge — Ideias aleatórias de equipamento' : 'DevForge — Sugestões de equipamento'
+      })
     });
     if (requestId !== state.contentGenerationRequestId) return;
     if (result.toolProposal) throw new Error('O ATLAS retornou uma proposta de ação em vez de uma ficha. Tente uma descrição mais direta.');
     const suggestion = normalizeContentSuggestion(extractSuggestionJson(result.answer), type, subtype);
     state.contentSuggestion = suggestion;
     renderContentSuggestion(suggestion);
-    status.textContent = 'Sugestão recebida. Revise os campos antes de aplicar.';
+    status.textContent = randomMode
+      ? 'Ideia recebida. Confira a prévia antes de aplicar.'
+      : 'Sugestão recebida. Revise os campos antes de aplicar.';
   } catch (error) {
     if (requestId !== state.contentGenerationRequestId) return;
     status.textContent = error.message;
@@ -653,7 +686,9 @@ async function generateGameContentSuggestion() {
     if (requestId === state.contentGenerationRequestId) {
       state.contentGenerationBusy = false;
       button.disabled = false;
-      button.textContent = 'Gerar sugestão';
+      button.textContent = randomMode ? 'Gerar ideia aleatória' : 'Gerar sugestão';
+      otherButton.disabled = false;
+      otherButton.textContent = randomMode ? 'Gerar sugestão' : 'Gerar ideia aleatória';
     }
   }
 }
@@ -1365,23 +1400,27 @@ function bindEvents() {
   $('#game-content-modal').addEventListener('close', () => {
     if (state.contentGenerationBusy) clearContentSuggestion('Geração interrompida porque o formulário foi fechado.');
   });
-  $('#game-content-ai-generate').addEventListener('click', generateGameContentSuggestion);
+  $('#game-content-ai-generate').addEventListener('click', () => generateGameContentSuggestion('description'));
+  $('#game-content-ai-random').addEventListener('click', () => generateGameContentSuggestion('random'));
   $('#game-content-ai-apply').addEventListener('click', applyContentSuggestion);
   $('#game-content-ai-prompt').addEventListener('input', () => {
     if (state.contentSuggestion || state.contentGenerationBusy) clearContentSuggestion('Descrição alterada. Gere uma nova sugestão para usar esse texto.');
   });
   $('#game-content-project').addEventListener('change', () => {
+    startContentAiSession();
     clearContentSuggestion('Projeto alterado. Gere uma nova sugestão para este projeto.');
     populateContentModelSelect($('#game-content-project').value);
     populateContentImageSelect($('#game-content-project').value);
     updateGameContentFolderPreview();
   });
   $('#game-content-type').addEventListener('change', () => {
+    startContentAiSession();
     clearContentSuggestion('Tipo alterado. Gere uma nova sugestão para o novo tipo de item.');
     updateContentTypeFields();
     updateGameContentFolderPreview();
   });
   $('#game-content-subtype').addEventListener('change', () => {
+    startContentAiSession();
     clearContentSuggestion('Categoria alterada. Gere uma nova sugestão para essa categoria.');
     updateGameContentFolderPreview();
   });

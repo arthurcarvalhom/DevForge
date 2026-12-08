@@ -18,7 +18,7 @@ loadEnv(path.join(ROOT, '.env'));
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
-const APP_VERSION = '0.4.9';
+const APP_VERSION = '0.5.0';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -88,7 +88,12 @@ async function readStore() {
       projects: Array.isArray(parsed.projects) ? parsed.projects : [],
       assets: Array.isArray(parsed.assets) ? parsed.assets : [],
       gameContent: Array.isArray(parsed.gameContent) ? parsed.gameContent : [],
-      atlasConversationId: typeof parsed.atlasConversationId === 'string' ? parsed.atlasConversationId : null
+      atlasConversationId: typeof parsed.atlasConversationId === 'string' ? parsed.atlasConversationId : null,
+      atlasTaskConversations: parsed.atlasTaskConversations && typeof parsed.atlasTaskConversations === 'object' && !Array.isArray(parsed.atlasTaskConversations)
+        ? Object.fromEntries(Object.entries(parsed.atlasTaskConversations)
+            .filter(([key, value]) => /^[a-z0-9:_-]{1,120}$/i.test(key) && typeof value === 'string')
+            .slice(-40))
+        : {}
     };
   } catch (error) {
     console.error('Não foi possível ler data/db.json:', error.message);
@@ -738,6 +743,11 @@ async function handleApi(req, res, url) {
       .map(item => ({ role: item.role, content: cleanText(item.content, 8000) }))
       .filter(item => item.content);
     if (!messages.length || messages.at(-1).role !== 'user') return sendError(res, 400, 'Envie uma mensagem para a IA.');
+    const sessionKey = cleanText(body.sessionKey, 120);
+    if (sessionKey && !/^[a-z0-9:_-]{1,120}$/i.test(sessionKey)) {
+      return sendError(res, 400, 'Identificador da sessão de IA inválido.');
+    }
+    const sessionTitle = cleanText(body.sessionTitle, 100);
 
     if (AI_PROVIDER === 'atlas') {
       try {
@@ -752,11 +762,14 @@ async function handleApi(req, res, url) {
         }
 
         const store = await readStore();
-        let conversationId = store.atlasConversationId;
+        store.atlasTaskConversations = store.atlasTaskConversations || {};
+        let conversationId = sessionKey
+          ? store.atlasTaskConversations[sessionKey] || null
+          : store.atlasConversationId;
         if (!conversationId) {
           const createResponse = await fetch(`${ATLAS_BASE_URL}/api/conversations`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ title: 'DevForge — Assistente de criação' }),
+            body: JSON.stringify({ title: sessionKey ? (sessionTitle || 'DevForge — Tarefa de IA') : 'DevForge — Assistente de criação' }),
             signal: AbortSignal.timeout(10000)
           });
           const created = await createResponse.json().catch(() => ({}));
@@ -764,7 +777,14 @@ async function handleApi(req, res, url) {
             throw new Error(created.error || 'O ATLAS não conseguiu criar uma conversa para o DevForge.');
           }
           conversationId = created.conversation.id;
-          store.atlasConversationId = conversationId;
+          if (sessionKey) {
+            delete store.atlasTaskConversations[sessionKey];
+            store.atlasTaskConversations[sessionKey] = conversationId;
+            const recentSessions = Object.entries(store.atlasTaskConversations).slice(-40);
+            store.atlasTaskConversations = Object.fromEntries(recentSessions);
+          } else {
+            store.atlasConversationId = conversationId;
+          }
           await writeStore(store);
         }
 
@@ -778,7 +798,12 @@ async function handleApi(req, res, url) {
         if (!saveResponse.ok) {
           if (saveResponse.status === 404 || saveResponse.status === 400) {
             const resetStore = await readStore();
-            resetStore.atlasConversationId = null;
+            if (sessionKey) {
+              resetStore.atlasTaskConversations = resetStore.atlasTaskConversations || {};
+              delete resetStore.atlasTaskConversations[sessionKey];
+            } else {
+              resetStore.atlasConversationId = null;
+            }
             await writeStore(resetStore);
           }
           throw new Error(saved.error || 'Não consegui salvar a mensagem na conversa do ATLAS.');
