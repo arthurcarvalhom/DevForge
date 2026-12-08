@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.3.5 — 08/12/2026
+
+- Adicionada ordenação da biblioteca por data, nome, tamanho do arquivo e quantidade de versões.
+- Incluído contador dos resultados exibidos em relação ao total de assets.
+- A ordenação funciona junto com a busca, os filtros de projeto/categoria e os favoritos.
+
 ## 0.3.4 — 08/12/2026
 
 - Adicionados favoritos persistentes para cada asset.
