@@ -1,6 +1,7 @@
 const state = {
   projects: [],
   assets: [],
+  assetLayout: 'grid',
   selectedView: 'overview',
   aiConnected: false,
   aiModelAvailable: false,
@@ -13,6 +14,12 @@ const $$ = (selector) => [...document.querySelectorAll(selector)];
 const projectModal = $('#project-modal');
 const uploadModal = $('#upload-modal');
 const assetDetailModal = $('#asset-detail-modal');
+
+try {
+  state.assetLayout = localStorage.getItem('devforge-asset-layout') === 'list' ? 'list' : 'grid';
+} catch {
+  state.assetLayout = 'grid';
+}
 
 function escapeHtml(value = '') {
   return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -174,6 +181,16 @@ function renderOverview() {
   $('#overview-empty').classList.toggle('hidden', recent.length > 0);
 }
 
+function setAssetLayout(layout) {
+  state.assetLayout = layout === 'list' ? 'list' : 'grid';
+  try {
+    localStorage.setItem('devforge-asset-layout', state.assetLayout);
+  } catch {
+    // A visualização continua funcionando mesmo quando o navegador bloqueia armazenamento local.
+  }
+  renderAssets();
+}
+
 function renderAssets() {
   const query = $('#asset-search').value.trim().toLowerCase();
   const projectId = $('#asset-project-filter').value;
@@ -200,6 +217,10 @@ function renderAssets() {
   };
   filtered.sort(sorters[sortBy] || sorters.recent);
   $('#asset-results-count').textContent = `Mostrando ${filtered.length} de ${state.assets.length} assets`;
+  const listView = state.assetLayout === 'list';
+  $('#asset-grid').classList.toggle('asset-list-view', listView);
+  $('#asset-view-grid').setAttribute('aria-pressed', String(!listView));
+  $('#asset-view-list').setAttribute('aria-pressed', String(listView));
 
   $('#asset-grid').innerHTML = filtered.length ? filtered.map(asset => {
     const extension = fileExtension(asset.name);
@@ -590,6 +611,8 @@ function bindEvents() {
   $('#asset-category-filter').addEventListener('change', renderAssets);
   $('#asset-favorites-only').addEventListener('change', renderAssets);
   $('#asset-sort').addEventListener('change', renderAssets);
+  $('#asset-view-grid').addEventListener('click', () => setAssetLayout('grid'));
+  $('#asset-view-list').addEventListener('click', () => setAssetLayout('list'));
   $('#detail-version-select').addEventListener('change', renderAssetDetails);
   $('#upload-version').addEventListener('click', uploadAssetVersion);
   $('#asset-edit-form').addEventListener('submit', saveAssetMetadata);
