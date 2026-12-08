@@ -80,3 +80,27 @@ A plataforma hospedada não pode acessar `127.0.0.1` do computador do usuário d
 - GET /api/assets/:id/file?version=N entrega a versão selecionada; sem o parâmetro, entrega a versão atual.
 - A exclusão de um asset remove todos os arquivos associados às versões.
 - O visualizador atual cobre GLB e glTF. A conversão de formatos como FBX/OBJ para GLB é uma etapa futura.
+
+
+## Home pública e planejamento de SaaS
+
+- `/` entrega a página pública de apresentação.
+- `/app` mantém o workspace local demonstrativo atual.
+- Os preços exibidos na Home são uma hipótese inicial, não uma oferta ativa. Não há cadastro, cobrança ou assinatura no protótipo.
+- A versão online deverá separar o site público da aplicação autenticada.
+
+## Modelo futuro de contas e assets compartilhados
+
+A versão SaaS deverá considerar pelo menos estas entidades:
+
+- `users`: identidade da conta e dados do perfil.
+- `workspaces`: espaço pessoal ou de equipe, com proprietário e membros.
+- `projects`: pertencem a um workspace.
+- `assets`: pertencem a um usuário/workspace ou à biblioteca oficial.
+- `starter_assets`: catálogo oficial e somente leitura, com licença, versão, categoria e referência para o arquivo armazenado.
+
+A biblioteca inicial não deve ser copiada fisicamente para cada conta. Os arquivos oficiais ficam em um armazenamento central e todas as contas recebem permissão de leitura. Quando alguém precisar modificar um item oficial, o sistema cria uma cópia independente na biblioteca daquele usuário/workspace. Assim, os arquivos pessoais não alteram o catálogo comum e o armazenamento não é desperdiçado com duplicatas.
+
+## Limites da versão 0.3.0
+
+A Home já existe, mas o workspace continua sendo local e de usuário único. Perfis, autenticação, permissões, biblioteca oficial de arquivos, hospedagem e pagamentos são apenas planejamento; não devem ser tratados como recursos disponíveis.
