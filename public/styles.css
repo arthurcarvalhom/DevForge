@@ -97,3 +97,25 @@
 
 /* Ordenação e resumo da biblioteca */
 .asset-results-count{margin:-8px 0 13px;color:#7f879a;font-size:9px}
+
+
+/* Alternância de visualização da biblioteca */
+.asset-view-toggle{display:inline-flex;align-items:center;gap:3px;padding:3px;border:1px solid #303648;border-radius:9px;background:#191c26}
+.asset-view-toggle button{width:32px;height:31px;border:0;border-radius:6px;background:transparent;color:#8f97aa;font-size:16px;cursor:pointer}
+.asset-view-toggle button[aria-pressed="true"]{background:#342e4c;color:#d0c4ff}
+.asset-grid.asset-list-view{grid-template-columns:1fr;gap:8px}
+.asset-grid.asset-list-view .asset-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch}
+.asset-grid.asset-list-view .asset-card-open{display:grid;grid-template-columns:132px minmax(0,1fr);align-items:stretch}
+.asset-grid.asset-list-view .asset-preview{height:100%;min-height:104px}
+.asset-grid.asset-list-view .asset-info{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:12px 15px}
+.asset-grid.asset-list-view .asset-info h3{font-size:12px}
+.asset-grid.asset-list-view .asset-info p{font-size:10px}
+.asset-grid.asset-list-view .asset-info-bottom{gap:12px;flex-wrap:wrap}
+.asset-grid.asset-list-view .asset-card-actions{flex-direction:column;justify-content:center;gap:7px;border-top:0;border-left:1px solid #2b3040;padding:8px 12px}
+@media(max-width:600px){
+  .asset-grid.asset-list-view .asset-card-open{grid-template-columns:86px minmax(0,1fr)}
+  .asset-grid.asset-list-view .asset-preview{min-height:94px}
+  .asset-grid.asset-list-view .asset-info{padding:8px 10px}
+  .asset-grid.asset-list-view .asset-info-bottom{font-size:8px}
+  .asset-grid.asset-list-view .asset-card-actions{padding:6px 8px}
+}
