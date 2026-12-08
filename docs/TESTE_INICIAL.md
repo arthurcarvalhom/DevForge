@@ -37,3 +37,21 @@ Use cópias de arquivos de teste. O botão de excluir remove o arquivo salvo loc
 - Após atualizar com `git pull`, reinicie o servidor local.
 - Abra o DevForge e faça uma recarga forçada com `Ctrl+F5` uma vez para limpar recursos que possam ter sido armazenados pelo navegador em versões anteriores.
 - O servidor agora envia os recursos estáticos sem cache durante o protótipo.
+
+
+## Verificação 0.2.0 — ficha técnica, pré-visualização e versões
+
+1. Adicione um arquivo GLB pequeno a um projeto.
+2. Abra Detalhes no card do asset e confira as informações técnicas.
+3. Aguarde o componente de visualização 3D carregar; tente girar e aproximar o modelo.
+4. Envie uma nova versão do mesmo asset, preenchendo uma nota como "Escala corrigida".
+5. Confirme que a nova versão aparece como atual e que a versão anterior continua na lista.
+6. Selecione a versão anterior e use Baixar versão selecionada.
+7. Repita com uma imagem para confirmar que a pré-visualização de imagem também acompanha a versão escolhida.
+8. Exclua um asset de teste e confirme que a exclusão remove todas as versões daquele asset.
+
+## Limites conhecidos
+
+- O visualizador web usa a CDN oficial do componente model-viewer; a visualização 3D requer conexão à internet para carregar o componente.
+- O visualizador abre GLB e glTF. glTF com dependências externas pode exigir empacotamento em GLB.
+- FBX, OBJ, STL, DAE e BLEND são armazenados e baixáveis, mas não são renderizados diretamente pelo visualizador nesta versão.
