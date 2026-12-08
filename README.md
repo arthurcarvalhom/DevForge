@@ -11,37 +11,27 @@ Workspace local para desenvolvedores de jogos. A versão atual concentra-se no *
 
 Não é necessário executar `npm install`: esta versão usa APIs nativas do Node.js.
 
-## Correção 0.1.2
-
-- Desabilitado o cache de arquivos estáticos durante o protótipo local, evitando que o navegador mantenha JavaScript/CSS antigos após atualizações.
-- Adicionada proteção de CSS para garantir que diálogos fechados permaneçam ocultos.
-
 ## Novidades 0.2.0
 
-- Ficha detalhada para cada asset, com extensão, tipo MIME, tamanho, data, tags e descrição.
-- Pré-visualização interativa de modelos GLB e glTF (o carregamento do visualizador usa a CDN oficial do Google e requer internet).
-- Histórico de versões: enviar uma nova versão sem apagar a anterior, selecionar versões antigas e baixar versões anteriores.
-- Assets já existentes no banco local continuam compatíveis; a versão inicial é reconstruída automaticamente quando o histórico ainda não existe.
+- Ficha técnica para cada asset: formato, tipo MIME, tamanho, data, tags e descrição.
+- Pré-visualização interativa de modelos GLB e glTF.
+- Histórico de versões: enviar uma nova versão sem apagar a anterior, selecionar versões antigas e baixar qualquer versão.
+- Compatibilidade com assets já cadastrados: assets sem histórico são tratados como versão 1.
 
 ### Limites do visualizador 3D
 
-- Visualização web direta: GLB e glTF.
-- Arquivos glTF com referências externas a .bin ou texturas podem precisar ser reunidos/exportados como GLB.
-- FBX, OBJ, STL, DAE e BLEND continuam armazenáveis e baixáveis, mas ainda precisam ser convertidos para GLB para visualização 3D no navegador.
+- Visualização web direta: GLB e glTF. O visualizador é carregado pela CDN oficial do Google e requer internet.
+- glTF com referências externas a arquivos .bin ou texturas pode precisar ser reunido/exportado como GLB.
+- FBX, OBJ, STL, DAE e BLEND continuam armazenáveis e baixáveis, mas precisam ser convertidos para GLB para visualização 3D no navegador.
 
-## O que funciona
+## Funcionalidades disponíveis
 
 - Projetos de jogos.
-- Upload de arquivos e organização por categoria, descrição e tags.
+- Upload e organização de arquivos por categoria, descrição e tags.
 - Busca e filtros na biblioteca.
-- Pré-visualização de imagens e vídeos compatíveis.
+- Visualização de imagens e vídeos compatíveis.
+- Ficha técnica e histórico de versões.
 - Integração experimental com ATLAS/Ollama local.
-
-## Correção 0.1.2
-
-Os botões **Cancelar** e **Fechar** dos formulários agora fecham os modais sem tentar enviar o formulário nem exigir um arquivo. A validação continua ativa nos botões de criação e envio.
-
-Consulte [CHANGELOG.md](CHANGELOG.md) e [docs/TESTE_INICIAL.md](docs/TESTE_INICIAL.md).
 
 ## Dados e privacidade
 
@@ -54,5 +44,6 @@ O servidor escuta somente em `127.0.0.1`. Esta versão é um protótipo local, n
 - [Plano do produto](docs/PLANO_DO_PRODUTO.md)
 - [Arquitetura atual e futura](docs/ARQUITETURA_ATUAL_E_FUTURA.md)
 - [Teste inicial](docs/TESTE_INICIAL.md)
+- [Histórico de versões](CHANGELOG.md)
 
-Ainda não há autenticação, armazenamento em nuvem, colaboração multiusuário, geração de imagens/modelos 3D, Game Content Studio ou pagamentos. O visualizador 3D desta versão apenas exibe modelos existentes; ele não cria nem converte modelos.
+Ainda não há autenticação, armazenamento em nuvem, colaboração multiusuário, geração de imagens/modelos 3D, Game Content Studio ou pagamentos. O visualizador desta versão apenas exibe modelos existentes; ele não cria nem converte modelos.
