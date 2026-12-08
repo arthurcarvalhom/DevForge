@@ -1,22 +1,33 @@
-# DevForge — MVP 0.2.0
+# DevForge — Preview 0.3.0
 
-Workspace local para desenvolvedores de jogos. A versão atual concentra-se no **Asset Manager** e possui integração experimental com o ATLAS local.
+Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace atual continua concentrado no **Asset Manager** e possui integração experimental com o ATLAS local.
 
 ## Executar no Windows
 
 1. Instale Node.js 20 ou superior: https://nodejs.org/
 2. Clone ou atualize o repositório.
 3. Execute `INICIAR_DEVFORGE.bat`.
-4. Acesse http://127.0.0.1:4173.
+4. Abra a página inicial em http://127.0.0.1:4173.
+5. Para entrar no workspace demonstrativo, acesse http://127.0.0.1:4173/app.
 
 Não é necessário executar `npm install`: esta versão usa APIs nativas do Node.js.
 
-## Novidades 0.2.0
+## Novidades 0.3.0
 
-- Ficha técnica para cada asset: formato, tipo MIME, tamanho, data, tags e descrição.
+- Nova Home com apresentação da plataforma, módulos planejados, biblioteca inicial compartilhada e preços estimados.
+- O endereço raiz (`/`) abre a Home.
+- O workspace existente foi mantido em `/app`.
+- A proposta de planos está identificada como futura: não há cadastro, assinatura nem cobrança nesta versão.
+
+## Funcionalidades do workspace
+
+- Projetos de jogos.
+- Upload e organização de arquivos por categoria, descrição e tags.
+- Busca e filtros na biblioteca.
+- Visualização de imagens e vídeos compatíveis.
 - Pré-visualização interativa de modelos GLB e glTF.
-- Histórico de versões: enviar uma nova versão sem apagar a anterior, selecionar versões antigas e baixar qualquer versão.
-- Compatibilidade com assets já cadastrados: assets sem histórico são tratados como versão 1.
+- Ficha técnica e histórico de versões.
+- Integração experimental com ATLAS/Ollama local.
 
 ### Limites do visualizador 3D
 
@@ -24,20 +35,18 @@ Não é necessário executar `npm install`: esta versão usa APIs nativas do Nod
 - glTF com referências externas a arquivos .bin ou texturas pode precisar ser reunido/exportado como GLB.
 - FBX, OBJ, STL, DAE e BLEND continuam armazenáveis e baixáveis, mas precisam ser convertidos para GLB para visualização 3D no navegador.
 
-## Funcionalidades disponíveis
+## Visão futura de contas e biblioteca
 
-- Projetos de jogos.
-- Upload e organização de arquivos por categoria, descrição e tags.
-- Busca e filtros na biblioteca.
-- Visualização de imagens e vídeos compatíveis.
-- Ficha técnica e histórico de versões.
-- Integração experimental com ATLAS/Ollama local.
+- Cada pessoa terá um perfil e um espaço pessoal para seus projetos e assets.
+- Todas as contas terão acesso à mesma biblioteca oficial de assets iniciais, com licenças identificadas.
+- Os arquivos oficiais serão armazenados uma única vez e compartilhados por referência; assets pessoais continuarão separados.
+- A Home apresenta valores ilustrativos para ajudar no planejamento. Preços, armazenamento e limites dependem de custos reais ainda não medidos.
 
-## Dados e privacidade
+## Dados e privacidade do protótipo
 
 Projetos e metadados ficam em `data/db.json`; uploads em `storage/uploads/`; configurações locais em `.env`. Esses arquivos não devem ser enviados ao Git. Faça backup de `data/` e `storage/` antes de atualizar a pasta de trabalho.
 
-O servidor escuta somente em `127.0.0.1`. Esta versão é um protótipo local, não exponha diretamente à internet. A integração com ATLAS exige que ele esteja aberto nesta mesma máquina. O DevForge não aprova nem executa automaticamente propostas de ações locais do ATLAS.
+O servidor escuta somente em `127.0.0.1`. Esta versão é um protótipo local de usuário único, não exponha diretamente à internet. Ainda não existem autenticação, perfis reais, armazenamento em nuvem, colaboração multiusuário ou pagamentos. A integração com ATLAS exige que ele esteja aberto nesta mesma máquina.
 
 ## Planejamento
 
@@ -45,5 +54,3 @@ O servidor escuta somente em `127.0.0.1`. Esta versão é um protótipo local, n
 - [Arquitetura atual e futura](docs/ARQUITETURA_ATUAL_E_FUTURA.md)
 - [Teste inicial](docs/TESTE_INICIAL.md)
 - [Histórico de versões](CHANGELOG.md)
-
-Ainda não há autenticação, armazenamento em nuvem, colaboração multiusuário, geração de imagens/modelos 3D, Game Content Studio ou pagamentos. O visualizador desta versão apenas exibe modelos existentes; ele não cria nem converte modelos.
