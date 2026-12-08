@@ -172,3 +172,8 @@ O registro de conteúdo pode conter `linkedAssetId`, opcional, apontando para um
 A interface permite selecionar o modelo no formulário, visualizar qual asset está associado no card e abrir sua ficha técnica/visualizador. A exportação Unreal/Unity continua planejada; o vínculo atual ainda não gera automaticamente um prefab, Blueprint ou item dentro da engine.
 
 O formato é uma base estruturada para futuros adaptadores de exportação. Não existe exportador Unreal/Unity nesta versão.
+
+
+## Criação assistida de conteúdo (0.4.9)
+
+O formulário do Game Content Studio permite solicitar uma ficha preliminar de arma/armadura ao provedor local já configurado. O retorno é interpretado e limitado no cliente antes de ser exibido. Aplicar a sugestão só preenche os campos do formulário; o registro só é persistido após o usuário revisar e acionar o salvamento normal. A integração reutiliza o endpoint de IA existente no DevForge. Nenhum arquivo, configuração ou código do repositório ATLAS é alterado.

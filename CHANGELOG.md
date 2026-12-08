@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 0.4.9 — 08/12/2026
+
+- Adicionada seção recolhível para gerar rascunhos de armas e armaduras com o provedor local de IA já configurado.
+- A IA sugere nome, raridade, descrição, aparência, requisitos e atributos adequados ao tipo selecionado.
+- A sugestão aparece em uma prévia; o usuário escolhe quando aplicá-la ao formulário e ainda precisa salvar manualmente.
+- Incluída validação e limitação dos campos recebidos da IA; números são apresentados como sugestões iniciais.
+- Corrigida a versão anunciada no terminal do servidor para acompanhar a versão da aplicação e da API.
+- Atualizados package.json, identificadores de cache e documentação para 0.4.9.
+
 ## 0.4.8 — 08/12/2026
 
 - Imagens de referência associadas a itens com modelo 3D passam a funcionar como capa do modelo na Biblioteca de assets.

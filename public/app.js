@@ -3,6 +3,8 @@ const state = {
   assets: [],
   gameContent: [],
   editingContentId: null,
+  contentSuggestion: null,
+  contentGenerationBusy: false,
   assetLayout: 'grid',
   assetFolderFilter: '',
   selectedView: 'overview',
@@ -463,6 +465,9 @@ function openGameContentModal(itemId = null) {
   const item = state.gameContent.find(entry => entry.id === itemId);
   state.editingContentId = item?.id || null;
   $('#game-content-modal-title').textContent = item ? 'Editar item' : 'Novo item';
+  $('#game-content-ai-panel').open = false;
+  $('#game-content-ai-prompt').value = '';
+  clearContentSuggestion('Descreva o item para receber uma sugestão revisável.');
   $('#game-content-project').value = item?.projectId || state.projects[0].id;
   populateContentModelSelect($('#game-content-project').value, item?.linkedAssetId || '');
   populateContentImageSelect($('#game-content-project').value, item?.linkedImageAssetId || '');
@@ -497,6 +502,177 @@ function openGameContentModal(itemId = null) {
   updateContentTypeFields();
   populateContentSubtypes(item?.type || 'weapon', item?.subtype || '');
   $('#game-content-modal').showModal();
+}
+
+
+function clearContentSuggestion(message = '') {
+  state.contentSuggestion = null;
+  $('#game-content-ai-preview').classList.add('hidden');
+  $('#game-content-ai-preview').innerHTML = '';
+  $('#game-content-ai-apply').classList.add('hidden');
+  if (message) $('#game-content-ai-status').textContent = message;
+}
+
+function extractSuggestionJson(answer) {
+  const fence = String.fromCharCode(96).repeat(3);
+  const source = String(answer || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replaceAll(fence + 'json', '').replaceAll(fence, '').trim();
+  const first = source.indexOf('{');
+  const last = source.lastIndexOf('}');
+  if (first < 0 || last <= first) throw new Error('A IA não retornou uma ficha em JSON. Tente uma descrição mais simples.');
+  try {
+    const parsed = JSON.parse(source.slice(first, last + 1));
+    return parsed.item && typeof parsed.item === 'object' ? parsed.item : parsed;
+  } catch {
+    throw new Error('A resposta da IA não pôde ser interpretada. Gere outra sugestão ou simplifique a descrição.');
+  }
+}
+
+function normalizeContentSuggestion(raw, type, subtype) {
+  const txt = (value, max) => String(value ?? '').trim().slice(0, max);
+  const num = (value, fallback, max) => {
+    if (value === null || value === undefined || value === '') return fallback;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? Math.min(max, Math.max(0, parsed)) : fallback;
+  };
+  const req = (value) => {
+    if (value === null || value === undefined || value === '') return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? Math.min(9999, Math.max(0, Math.round(parsed))) : null;
+  };
+  const rarityValues = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+  const rarity = txt(raw.rarity, 20).toLowerCase();
+  const stats = raw.stats && typeof raw.stats === 'object' ? raw.stats : {};
+  const visual = raw.visual && typeof raw.visual === 'object' ? raw.visual : {};
+  const requirements = raw.requirements && typeof raw.requirements === 'object' ? raw.requirements : {};
+  const name = txt(raw.name, 120);
+  if (!name) throw new Error('A sugestão não trouxe um nome válido.');
+  return {
+    type, subtype, name,
+    rarity: rarityValues.includes(rarity) ? rarity : 'common',
+    description: txt(raw.description, 500),
+    visual: { materials: txt(visual.materials, 180), colors: txt(visual.colors, 180), details: txt(visual.details, 700) },
+    requirements: { level: req(requirements.level), strength: req(requirements.strength), dexterity: req(requirements.dexterity), intelligence: req(requirements.intelligence) },
+    stats: type === 'weapon'
+      ? { damage: num(stats.damage, 0, 100000), attackSpeed: num(stats.attackSpeed, 1, 100), range: num(stats.range, 1, 100000), weight: num(stats.weight, 0, 100000), criticalChance: num(stats.criticalChance, 0, 100) }
+      : { defense: num(stats.defense, 0, 100000), weight: num(stats.weight, 0, 100000), physicalResistance: num(stats.physicalResistance, 0, 100), magicResistance: num(stats.magicResistance, 0, 100) }
+  };
+}
+
+function renderContentSuggestion(item) {
+  const rarities = { common: 'Comum', uncommon: 'Incomum', rare: 'Raro', epic: 'Épico', legendary: 'Lendário' };
+  const stats = item.type === 'weapon'
+    ? [['Dano', item.stats.damage], ['Velocidade', item.stats.attackSpeed], ['Alcance', item.stats.range], ['Peso', item.stats.weight], ['Chance crítica', item.stats.criticalChance + '%']]
+    : [['Defesa', item.stats.defense], ['Peso', item.stats.weight], ['Resist. física', item.stats.physicalResistance + '%'], ['Resist. mágica', item.stats.magicResistance + '%']];
+  const visual = [['Materiais', item.visual.materials], ['Cores', item.visual.colors], ['Aparência', item.visual.details]].filter(row => row[1]);
+  const reqs = [['Nível', item.requirements.level], ['Força', item.requirements.strength], ['Destreza', item.requirements.dexterity], ['Inteligência', item.requirements.intelligence]].filter(row => row[1] !== null);
+  const esc = value => escapeHtml(value || '—');
+  const visualHtml = visual.length ? visual.map(row => '<p><b>' + row[0] + ':</b> ' + esc(row[1]) + '</p>').join('') : '<p>Sem detalhes visuais sugeridos.</p>';
+  const statHtml = stats.map(row => '<span><small>' + row[0] + '</small><b>' + escapeHtml(formatGameNumber(row[1])) + '</b></span>').join('');
+  const reqHtml = reqs.length ? reqs.map(row => row[0] + ': ' + row[1]).join(' · ') : 'Sem requisitos sugeridos.';
+  const subtype = CONTENT_LABELS[item.subtype] || item.subtype;
+  $('#game-content-ai-preview').innerHTML =
+    '<div class="content-ai-preview-heading"><strong>Prévia da sugestão</strong><span>Não foi salva</span></div>' +
+    '<h3>' + esc(item.name) + '</h3><div class="content-ai-preview-meta">' + esc(subtype) + ' · ' + esc(rarities[item.rarity]) + '</div>' +
+    '<p class="content-ai-preview-description">' + esc(item.description || 'Sem descrição sugerida.') + '</p>' +
+    '<div class="content-ai-preview-section"><strong>Detalhes visuais</strong>' + visualHtml + '</div>' +
+    '<div class="content-ai-preview-section"><strong>Atributos sugeridos</strong><div class="content-ai-value-grid">' + statHtml + '</div></div>' +
+    '<div class="content-ai-preview-section"><strong>Requisitos</strong><p>' + escapeHtml(reqHtml) + '</p></div>' +
+    '<p class="content-ai-disclaimer">Números iniciais: revise o equilíbrio conforme as regras do seu jogo.</p>';
+  $('#game-content-ai-preview').classList.remove('hidden');
+  $('#game-content-ai-apply').classList.remove('hidden');
+}
+
+async function generateGameContentSuggestion() {
+  if (state.contentGenerationBusy) return;
+  const description = $('#game-content-ai-prompt').value.trim();
+  if (!description) {
+    toast('Descreva o item que deseja criar primeiro.', 'error');
+    $('#game-content-ai-prompt').focus();
+    return;
+  }
+  if (!state.aiConnected || !state.aiModelAvailable || !state.aiReady) {
+    await refreshAiStatus();
+    if (!state.aiConnected || !state.aiModelAvailable || !state.aiReady) {
+      $('#game-content-ai-status').textContent = 'O ATLAS ou o modelo local ainda não está pronto.';
+      toast('Verifique se o ATLAS e o modelo local estão disponíveis.', 'error');
+      return;
+    }
+  }
+
+  const type = $('#game-content-type').value;
+  const subtype = $('#game-content-subtype').value;
+  const project = state.projects.find(entry => entry.id === $('#game-content-project').value);
+  const names = state.gameContent.filter(entry => entry.projectId === $('#game-content-project').value).slice(0, 12).map(entry => entry.name);
+  const schema = type === 'weapon'
+    ? '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","visual":{"materials":"...","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{"damage":0,"attackSpeed":1,"range":1,"weight":0,"criticalChance":0}}'
+    : '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","visual":{"materials":"...","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{"defense":0,"weight":0,"physicalResistance":0,"magicResistance":0}}';
+  const request = [
+    'Você gera fichas do Game Content Studio do DevForge.',
+    'Crie uma sugestão de ficha com base na descrição abaixo. Responda SOMENTE com JSON válido, sem Markdown ou explicações.',
+    'Use exatamente os campos e tipos do esquema. Atributos são sugestões iniciais, não universalmente balanceados; evite números exagerados.',
+    'Não crie arquivos, imagens ou modelos 3D. Não diga que salvou o item.',
+    'Tipo fixo: ' + type + '. Categoria fixa: ' + subtype + '. Não altere esses valores.',
+    'Projeto: ' + (project ? project.name : 'Projeto atual') + '. Contexto: ' + (project && project.description ? project.description : 'Não informado.'),
+    'Itens existentes para evitar nomes repetidos: ' + (names.length ? names.join(', ') : 'nenhum') + '.',
+    'Descrição do usuário: ' + description,
+    'Esquema obrigatório: ' + schema
+  ].join('\n');
+  const button = $('#game-content-ai-generate');
+  const status = $('#game-content-ai-status');
+  state.contentGenerationBusy = true;
+  button.disabled = true;
+  button.textContent = 'Gerando sugestão...';
+  status.textContent = 'Consultando o modelo local. Isso pode levar um pouco.';
+  clearContentSuggestion();
+  try {
+    const result = await api('/api/ai/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: [{ role: 'user', content: request }] })
+    });
+    if (result.toolProposal) throw new Error('O ATLAS retornou uma proposta de ação em vez de uma ficha. Tente uma descrição mais direta.');
+    const suggestion = normalizeContentSuggestion(extractSuggestionJson(result.answer), type, subtype);
+    state.contentSuggestion = suggestion;
+    renderContentSuggestion(suggestion);
+    status.textContent = 'Sugestão recebida. Revise os campos antes de aplicar.';
+  } catch (error) {
+    status.textContent = error.message;
+    toast(error.message, 'error');
+  } finally {
+    state.contentGenerationBusy = false;
+    button.disabled = false;
+    button.textContent = 'Gerar sugestão';
+  }
+}
+
+function applyContentSuggestion() {
+  const item = state.contentSuggestion;
+  if (!item) return;
+  $('#game-content-name').value = item.name;
+  $('#game-content-rarity').value = item.rarity;
+  $('#game-content-description').value = item.description;
+  $('#game-content-visual-materials').value = item.visual.materials;
+  $('#game-content-visual-colors').value = item.visual.colors;
+  $('#game-content-visual-details').value = item.visual.details;
+  $('#game-content-requirement-level').value = item.requirements.level ?? '';
+  $('#game-content-requirement-strength').value = item.requirements.strength ?? '';
+  $('#game-content-requirement-dexterity').value = item.requirements.dexterity ?? '';
+  $('#game-content-requirement-intelligence').value = item.requirements.intelligence ?? '';
+  if (item.type === 'weapon') {
+    $('#content-damage').value = item.stats.damage;
+    $('#content-attack-speed').value = item.stats.attackSpeed;
+    $('#content-range').value = item.stats.range;
+    $('#content-weapon-weight').value = item.stats.weight;
+    $('#content-critical').value = item.stats.criticalChance;
+  } else {
+    $('#content-defense').value = item.stats.defense;
+    $('#content-armor-weight').value = item.stats.weight;
+    $('#content-physical-resistance').value = item.stats.physicalResistance;
+    $('#content-magic-resistance').value = item.stats.magicResistance;
+  }
+  updateGameContentFolderPreview();
+  clearContentSuggestion('Sugestão aplicada ao formulário. Confira e ajuste antes de salvar.');
+  toast('Sugestão aplicada. O item ainda não foi salvo.');
 }
 
 async function saveGameContent(event) {
@@ -1173,16 +1349,26 @@ function bindEvents() {
   $('#game-content-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-empty-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-form').addEventListener('submit', saveGameContent);
+  $('#game-content-ai-generate').addEventListener('click', generateGameContentSuggestion);
+  $('#game-content-ai-apply').addEventListener('click', applyContentSuggestion);
+  $('#game-content-ai-prompt').addEventListener('input', () => {
+    if (state.contentSuggestion) clearContentSuggestion('Descrição alterada. Gere uma nova sugestão para usar esse texto.');
+  });
   $('#game-content-project').addEventListener('change', () => {
+    clearContentSuggestion('Projeto alterado. Gere uma nova sugestão para este projeto.');
     populateContentModelSelect($('#game-content-project').value);
     populateContentImageSelect($('#game-content-project').value);
     updateGameContentFolderPreview();
   });
   $('#game-content-type').addEventListener('change', () => {
+    clearContentSuggestion('Tipo alterado. Gere uma nova sugestão para o novo tipo de item.');
     updateContentTypeFields();
     updateGameContentFolderPreview();
   });
-  $('#game-content-subtype').addEventListener('change', updateGameContentFolderPreview);
+  $('#game-content-subtype').addEventListener('change', () => {
+    clearContentSuggestion('Categoria alterada. Gere uma nova sugestão para essa categoria.');
+    updateGameContentFolderPreview();
+  });
   $('#game-content-name').addEventListener('input', updateGameContentFolderPreview);
   $('#game-content-image').addEventListener('change', () => {
     const selected = state.assets.find(asset => asset.id === $('#game-content-image').value);

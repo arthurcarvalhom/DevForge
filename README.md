@@ -1,6 +1,6 @@
-# DevForge — Preview 0.4.8
+# DevForge — Preview 0.4.9
 
-Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace atual continua concentrado no **Asset Manager** e possui integração experimental com o ATLAS local.
+Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio** e a integração local com o ATLAS. O Game Content Studio pode gerar rascunhos de armas e armaduras para revisão, sem salvar automaticamente.
 
 ## Executar no Windows
 

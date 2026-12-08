@@ -1,4 +1,4 @@
-# Game Content Studio — versão 0.4.6
+# Game Content Studio — versão 0.4.9
 
 O módulo cadastra dados de gameplay sem misturá-los aos arquivos do Asset Manager.
 
@@ -30,6 +30,15 @@ Os valores são dados de projeto. A versão atual não impõe fórmulas de balan
 Os registros ficam em `gameContent` dentro de `data/db.json`, vinculados a um projeto por `projectId`. A coleção é independente de `assets` e não depende da existência de um arquivo GLB/FBX.
 
 O Asset Manager também oferece navegação pelas pastas virtuais dos arquivos. Os caminhos são metadados, não diretórios físicos; mover um asset não altera seu conteúdo binário nem suas versões.
+
+## Criação assistida por IA (0.4.9)
+
+- No formulário de arma/armadura, a seção recolhível "Criar rascunho com IA" recebe uma descrição do item.
+- O DevForge envia o pedido ao provedor local já configurado e solicita uma ficha em JSON.
+- A resposta aparece em uma prévia; o usuário escolhe quando aplicá-la ao formulário.
+- Aplicar a sugestão não salva o registro. É necessário revisar os campos e clicar em "Salvar item".
+- Os números são sugestões iniciais, não uma fórmula de balanceamento. Projeto, categoria e tipo continuam definidos pelo usuário.
+- A funcionalidade não cria imagens/modelos 3D e não modifica o repositório do ATLAS.
 
 ## Próximas etapas planejadas
 

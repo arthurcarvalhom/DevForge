@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#101218" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.4.8" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.4.8-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.4.9" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.4.9-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -30,7 +30,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.4.8</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.4.9</span></div>
       </div>
     </aside>
 
@@ -131,7 +131,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.4.8</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.4.9</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -203,6 +203,15 @@
         <label class="field-label">Raridade<select id="game-content-rarity"><option value="common">Comum</option><option value="uncommon">Incomum</option><option value="rare">Raro</option><option value="epic">Épico</option><option value="legendary">Lendário</option></select></label>
       </div>
       <label class="field-label">Descrição<textarea id="game-content-description" rows="2" maxlength="500" placeholder="Descreva a função, efeito ou história deste item..."></textarea></label>
+      <details class="content-ai-generator" id="game-content-ai-panel">
+        <summary><span class="content-ai-summary-main"><strong>✧ Criar rascunho com IA</strong><small>Gere uma ficha inicial e revise antes de salvar</small></span><span class="content-ai-summary-toggle">Abrir ＋</span></summary>
+        <div class="content-ai-generator-body">
+          <label class="field-label">Como deve ser o item?<textarea id="game-content-ai-prompt" rows="3" maxlength="700" placeholder="Ex.: Uma espada longa de aço escurecido, rápida, com aparência antiga e detalhes discretos..."></textarea></label>
+          <div class="content-ai-actions"><button class="button button-secondary" id="game-content-ai-generate" type="button">Gerar sugestão</button><span id="game-content-ai-status" aria-live="polite">A sugestão será exibida para revisão. Nada será salvo automaticamente.</span></div>
+          <div id="game-content-ai-preview" class="content-ai-preview hidden"></div>
+          <button class="button button-primary button-wide hidden" id="game-content-ai-apply" type="button">Aplicar sugestão ao formulário</button>
+        </div>
+      </details>
       <section class="content-stat-fields">
         <div class="detail-section-heading"><strong>Detalhes visuais</strong><span>Aparência do equipamento</span></div>
         <div class="content-form-grid">
@@ -253,6 +262,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.4.8-ui" defer></script>
+  <script src="/app.js?v=0.4.9-ui" defer></script>
 </body>
 </html>
