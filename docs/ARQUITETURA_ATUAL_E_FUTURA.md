@@ -23,7 +23,8 @@ Servidor Node.js (127.0.0.1:4173)
 - Sem framework e sem dependências npm nesta primeira prova: reduz instalação e consumo de recursos.
 - O servidor nativo do Node.js entrega a interface e as rotas da API.
 - Os metadados ficam em JSON para validar o fluxo. Isso não deve ser usado como banco de dados de uma plataforma pública multiusuário.
-- Os arquivos são salvos em disco. O armazenamento será abstraído antes de migrar para nuvem.
+- Os arquivos são salvos em disco. Cada asset mantém uma lista de versões com metadados e arquivos imutáveis; o asset aponta para a versão atual.
+- O visualizador web usa o componente model-viewer 4.4.0 via CDN para renderizar GLB/glTF. A dependência externa é necessária para a visualização 3D; os arquivos originais continuam armazenados localmente.
 - O DevForge chama o ATLAS pelo servidor local, não diretamente do navegador.
 - O DevForge não chama a rota de aprovação/execução de ações do ATLAS.
 
@@ -70,3 +71,12 @@ A plataforma hospedada não pode acessar `127.0.0.1` do computador do usuário d
 - O protótipo não verifica licenças nem direitos autorais dos assets.
 - Visualização no navegador depende do formato e do navegador.
 - A integração com ATLAS depende de a instância local estar ativa e preservar as rotas utilizadas pelo conector.
+
+
+## Asset Manager 0.2.0
+
+- A API GET /api/assets retorna versões normalizadas. Assets antigos, sem a propriedade versions, são apresentados com uma versão inicial virtual sem alterar o banco na leitura.
+- POST /api/assets/:id/versions recebe um arquivo binário no corpo da requisição e cria uma nova versão.
+- GET /api/assets/:id/file?version=N entrega a versão selecionada; sem o parâmetro, entrega a versão atual.
+- A exclusão de um asset remove todos os arquivos associados às versões.
+- O visualizador atual cobre GLB e glTF. A conversão de formatos como FBX/OBJ para GLB é uma etapa futura.
