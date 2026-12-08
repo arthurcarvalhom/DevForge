@@ -1,19 +1,26 @@
 # Histórico de versões
 
+## 0.2.0 — 08/12/2026
+
+- Adicionada ficha técnica dos assets com formato, extensão, MIME, tamanho, data, tags e descrição.
+- Adicionado visualizador 3D interativo no navegador para arquivos GLB e glTF usando o componente oficial <model-viewer> carregado por CDN.
+- Adicionado histórico de versões por asset.
+- É possível enviar uma nova versão sem perder a anterior, selecionar versões antigas e baixar cada uma.
+- Ativos antigos sem histórico de versões são compatibilizados como versão 1.
+- Ao excluir um asset, todos os arquivos de suas versões são removidos do armazenamento.
+
 ## 0.1.2 — 08/12/2026
 
 - Desabilitado o cache de arquivos estáticos no servidor local para que correções em JavaScript e CSS sejam carregadas após atualizações.
 - Adicionada regra explícita para manter diálogos fechados ocultos.
 - Incluída versão de cache nos caminhos do CSS, JavaScript e favicon.
 
-# Histórico de versões
-
 ## 0.1.1 — 08/12/2026
 
-- Corrigido o fechamento do modal de upload: **Cancelar** e **Fechar** não tentam mais enviar o formulário nem exigem que um arquivo seja selecionado.
+- Corrigido o fechamento do modal de upload: Cancelar e Fechar não tentam mais enviar o formulário nem exigem que um arquivo seja selecionado.
 - Aplicada a mesma correção ao modal de criação de projetos.
-- Mantida a validação obrigatória ao clicar em **Enviar arquivo** ou **Criar projeto**.
+- Mantida a validação obrigatória ao clicar em Enviar arquivo ou Criar projeto.
 
 ## 0.1.0 — 08/12/2026
 
-- Primeira versão local do Asset Manager com projetos, upload, categorias, filtros e integração experimental com ATLAS.
+- Primeira versão local do Asset Manager com projetos, upload, categorias, filtros e integração experimental com ATLAS local.
