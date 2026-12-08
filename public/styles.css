@@ -191,22 +191,15 @@
 @media(max-width:600px){.content-card .content-symbol-image{width:76px;height:96px;flex-basis:76px}}
 
 
-/* Asset Manager 0.4.7 — navegador de pastas virtuais */
-.asset-library-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;align-items:start}
-.asset-folder-panel{min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:#191c25;position:sticky;top:14px;max-height:calc(100vh - 150px);overflow:auto}
-.asset-folder-heading{display:grid;gap:3px;padding:2px 5px 10px}
-.asset-folder-heading strong{font:600 12px var(--display);color:#e1e4ed}
-.asset-folder-heading span{font-size:9px;color:#838da2}
-.asset-folder-item{width:100%;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:7px;padding:8px 7px;border:0;border-radius:7px;background:transparent;color:#aeb6c8;text-align:left;font-size:10px;cursor:pointer}
-.asset-folder-item:hover{background:#252a39;color:#e3e6ef}
-.asset-folder-item.is-active{background:#302b47;color:#ded6ff}
-.asset-folder-label{display:flex;align-items:center;gap:7px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.asset-folder-icon{flex:0 0 12px;color:#9d8be4}
-.asset-folder-count{flex:0 0 auto;min-width:20px;padding:2px 5px;border-radius:20px;background:#292e3d;color:#9099ad;text-align:center;font-size:9px}
-.asset-folder-item.is-active .asset-folder-count{background:#494068;color:#e0d8ff}
-.asset-folder-hint{margin:10px 4px 2px;padding-top:9px;border-top:1px solid #2d3342;color:#7f899e;font-size:9px;line-height:1.5}
-.asset-library-main{min-width:0}
-.asset-library-main .asset-results-count{margin-top:0}
+/* Asset Manager — toolbar compacta e filtro de pastas */
+.asset-toolbar{display:grid;grid-template-columns:minmax(180px,1.4fr) repeat(4,minmax(118px,1fr)) auto auto;align-items:center}
+.asset-toolbar .search-box{min-width:0}
+.asset-toolbar select{min-width:0;width:100%}
+.asset-toolbar .favorite-filter{white-space:nowrap}
 .asset-folder-edit-hint{display:block;margin-top:-3px;color:#828ca0;font-size:9px;line-height:1.5}
-@media(max-width:900px){.asset-library-layout{grid-template-columns:190px minmax(0,1fr)}}
-@media(max-width:700px){.asset-library-layout{grid-template-columns:1fr}.asset-folder-panel{position:static;max-height:220px}.asset-folder-panel:has(.asset-folder-item:nth-of-type(n+7)){max-height:260px}}
+@media(max-width:1250px){
+  .asset-toolbar{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .asset-toolbar .search-box{grid-column:1/-1}
+}
+@media(max-width:850px){.asset-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.asset-toolbar{grid-template-columns:1fr 1fr}.asset-toolbar .search-box{grid-column:1/-1}.asset-toolbar .favorite-filter{grid-column:1/-1}}

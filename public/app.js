@@ -571,9 +571,9 @@ async function deleteGameContent(itemId) {
   }
 }
 
-function renderAssetFolderBrowser() {
-  const browser = $('#asset-folder-browser');
-  if (!browser) return;
+function populateAssetFolderFilter() {
+  const select = $('#asset-folder-filter');
+  if (!select) return;
 
   const projectId = $('#asset-project-filter').value;
   const scopedAssets = state.assets.filter(asset => !projectId || asset.projectId === projectId);
@@ -590,42 +590,27 @@ function renderAssetFolderBrowser() {
     state.assetFolderFilter = '';
   }
 
+  const previous = state.assetFolderFilter;
   const countInside = folderPath => scopedAssets.filter(asset => {
     const currentPath = String(asset.folderPath || '').trim();
     return currentPath === folderPath || currentPath.startsWith(`${folderPath}/`);
   }).length;
 
-  const allSelected = state.assetFolderFilter === '';
-  const noFolderSelected = state.assetFolderFilter === '__none__';
-  const folders = [...folderPaths].sort((a, b) => {
-    const depth = a.split('/').length - b.split('/').length;
-    return depth || a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' });
-  });
+  select.innerHTML = '<option value="">Todas as pastas</option>' + [...folderPaths]
+    .sort((a, b) => {
+      const depth = a.split('/').length - b.split('/').length;
+      return depth || a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' });
+    })
+    .map(folderPath => {
+      const segments = folderPath.split('/');
+      const depth = segments.length - 1;
+      const label = `${'　'.repeat(depth)}${depth ? '↳ ' : ''}${segments.at(-1)}  ·  ${countInside(folderPath)}`;
+      return `<option value="${escapeHtml(folderPath)}">${escapeHtml(label)}</option>`;
+    }).join('');
 
-  browser.innerHTML = `
-    <div class="asset-folder-heading">
-      <strong>Pastas do projeto</strong>
-      <span>Navegue pela biblioteca</span>
-    </div>
-    <button type="button" class="asset-folder-item ${allSelected ? 'is-active' : ''}" data-asset-folder-filter="" aria-pressed="${allSelected}">
-      <span class="asset-folder-label"><span class="asset-folder-icon">▦</span>Todas as pastas</span>
-      <span class="asset-folder-count">${scopedAssets.length}</span>
-    </button>
-    ${folders.map(folderPath => {
-      const depth = folderPath.split('/').length - 1;
-      const folderName = folderPath.split('/').at(-1);
-      const selected = state.assetFolderFilter === folderPath;
-      return `<button type="button" class="asset-folder-item ${selected ? 'is-active' : ''}" style="padding-left:${12 + depth * 14}px" data-asset-folder-filter="${escapeHtml(folderPath)}" title="${escapeHtml(folderPath)}" aria-pressed="${selected}">
-        <span class="asset-folder-label"><span class="asset-folder-icon">▰</span>${escapeHtml(folderName)}</span>
-        <span class="asset-folder-count">${countInside(folderPath)}</span>
-      </button>`;
-    }).join('')}
-    <button type="button" class="asset-folder-item ${noFolderSelected ? 'is-active' : ''}" data-asset-folder-filter="__none__" aria-pressed="${noFolderSelected}">
-      <span class="asset-folder-label"><span class="asset-folder-icon">▱</span>Sem pasta</span>
-      <span class="asset-folder-count">${scopedAssets.filter(asset => !String(asset.folderPath || '').trim()).length}</span>
-    </button>
-    <p class="asset-folder-hint">Para criar uma nova pasta, mova um asset e informe um caminho que ainda não existe.</p>
-  `;
+  const withoutFolder = scopedAssets.filter(asset => !String(asset.folderPath || '').trim()).length;
+  if (withoutFolder) select.insertAdjacentHTML('beforeend', `<option value="__none__">Sem pasta  ·  ${withoutFolder}</option>`);
+  select.value = previous;
 }
 
 function renderAssets() {
@@ -633,7 +618,7 @@ function renderAssets() {
   const projectId = $('#asset-project-filter').value;
   const category = $('#asset-category-filter').value;
   const favoritesOnly = $('#asset-favorites-only').checked;
-  renderAssetFolderBrowser();
+  populateAssetFolderFilter();
   const filtered = state.assets.filter(asset => {
     const projectOk = !projectId || asset.projectId === projectId;
     const categoryOk = category === 'Todas' || asset.category === category;
@@ -1152,10 +1137,8 @@ function bindEvents() {
     state.assetFolderFilter = '';
     renderAssets();
   });
-  $('#asset-folder-browser').addEventListener('click', event => {
-    const folderButton = event.target.closest('[data-asset-folder-filter]');
-    if (!folderButton) return;
-    state.assetFolderFilter = folderButton.dataset.assetFolderFilter;
+  $('#asset-folder-filter').addEventListener('change', () => {
+    state.assetFolderFilter = $('#asset-folder-filter').value;
     renderAssets();
   });
   $('#asset-category-filter').addEventListener('change', renderAssets);

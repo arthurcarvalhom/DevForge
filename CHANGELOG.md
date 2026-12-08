@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## Ajuste visual 0.4.7 — 08/12/2026
+
+- Removido o painel lateral grande de pastas da biblioteca.
+- O filtro de pasta agora fica junto aos demais filtros, com níveis identificados por recuo e contagem de arquivos.
+- Corrigida a versão no rodapé da barra lateral, que mostrava 0.4.0 em vez de 0.4.7.
+
 ## 0.4.7 — 08/12/2026
 
 - Adicionado navegador hierárquico das pastas virtuais com contagem de assets por pasta e subpastas.

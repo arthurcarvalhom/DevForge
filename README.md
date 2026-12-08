@@ -45,6 +45,11 @@ O encerrador valida o caminho do processo e para somente o servidor iniciado pel
 - A ficha do asset permite movê-lo para uma pasta existente ou digitar um novo caminho.
 - A movimentação altera somente o caminho virtual no projeto; o arquivo armazenado e o histórico de versões permanecem intactos.
 
+## Ajuste visual da biblioteca — 0.4.7
+
+- O navegador de pastas foi integrado aos filtros da biblioteca em um seletor compacto.
+- A versão exibida no rodapé da barra lateral foi corrigida para 0.4.7.
+
 ## Novidades 0.4.6
 
 - As fichas de armas e armaduras agora separam a descrição de gameplay dos detalhes visuais.

@@ -7,7 +7,7 @@
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
   <link rel="icon" href="/favicon.svg?v=0.4.7" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.4.7" />
+  <link rel="stylesheet" href="/styles.css?v=0.4.7-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -30,7 +30,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.4.0</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.4.7</span></div>
       </div>
     </aside>
 
@@ -68,10 +68,11 @@
 
       <section class="view" id="view-assets">
         <div class="page-heading compact-heading"><div><div class="eyebrow">BIBLIOTECA</div><h1>Seus assets</h1><p>Arquivos organizados por projeto, categoria e tipo.</p></div><button class="button button-primary" id="upload-asset-top">↑ Adicionar asset</button></div>
-        <div class="toolbar">
+        <div class="toolbar asset-toolbar">
           <label class="search-box"><span>⌕</span><input type="search" id="asset-search" placeholder="Buscar por nome, descrição ou tag..." /></label>
           <select id="asset-project-filter" aria-label="Filtrar por projeto"><option value="">Todos os projetos</option></select>
           <select id="asset-category-filter" aria-label="Filtrar por categoria"><option>Todas</option><option>Modelos 3D</option><option>Imagens</option><option>Texturas</option><option>Animações</option><option>Áudio</option><option>Documentos</option><option>Outros</option></select>
+          <select id="asset-folder-filter" aria-label="Filtrar por pasta"><option value="">Todas as pastas</option></select>
           <label class="favorite-filter"><input type="checkbox" id="asset-favorites-only" /><span>★ Apenas favoritos</span></label>
           <select id="asset-sort" aria-label="Ordenar assets">
             <option value="recent">Mais recentes</option>
@@ -87,16 +88,9 @@
             <button type="button" id="asset-view-list" aria-label="Visualizar em lista" aria-pressed="false" title="Lista">☷</button>
           </div>
         </div>
-        <div class="asset-library-layout">
-          <aside class="asset-folder-panel" id="asset-folder-browser" aria-label="Navegação por pastas">
-            <div class="asset-folder-heading"><strong>Pastas do projeto</strong><span>Carregando pastas...</span></div>
-          </aside>
-          <div class="asset-library-main">
-            <p class="asset-results-count" id="asset-results-count" aria-live="polite">Mostrando 0 de 0 assets</p>
-            <div class="asset-grid" id="asset-grid"></div>
-            <div class="empty-state hidden" id="assets-empty"><div class="empty-art">▧</div><h3>Sua biblioteca está vazia</h3><p>Abra um projeto e adicione seu primeiro arquivo.</p></div>
-          </div>
-        </div>
+        <p class="asset-results-count" id="asset-results-count" aria-live="polite">Mostrando 0 de 0 assets</p>
+        <div class="asset-grid" id="asset-grid"></div>
+        <div class="empty-state hidden" id="assets-empty"><div class="empty-art">▧</div><h3>Sua biblioteca está vazia</h3><p>Abra um projeto e adicione seu primeiro arquivo.</p></div>
       </section>
 
       <section class="view" id="view-content">
@@ -259,6 +253,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.4.7" defer></script>
+  <script src="/app.js?v=0.4.7-ui" defer></script>
 </body>
 </html>
