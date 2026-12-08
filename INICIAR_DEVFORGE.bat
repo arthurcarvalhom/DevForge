@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 echo =============================================
-echo                 DEVFORGE MVP
+echo                 DEVFORGE
 echo =============================================
 echo.
 where node >nul 2>nul
@@ -18,7 +18,8 @@ if not exist ".env" (
   echo Arquivo .env criado com as configuracoes iniciais.
 )
 echo Iniciando o DevForge...
-echo Quando aparecer a mensagem de servidor iniciado, abra http://127.0.0.1:4173
+echo Pagina inicial: http://127.0.0.1:4173
+echo Workspace:     http://127.0.0.1:4173/app
  echo Para encerrar, feche esta janela.
 echo.
 node src/server.js
