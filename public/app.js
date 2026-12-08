@@ -65,7 +65,7 @@ function assetPreviewMarkup(asset, version) {
   if (mime.startsWith('image/')) return `<img class="detail-image-preview" src="${url}" alt="${escapeHtml(version.name || asset.name)}" />`;
   if (mime.startsWith('video/')) return `<video class="detail-video-preview" src="${url}" controls preload="metadata"></video>`;
   if (['glb', 'gltf'].includes(extension)) {
-    return `<model-viewer class="detail-model-viewer" src="${url}" alt="${escapeHtml(version.name || asset.name)}" camera-controls auto-rotate shadow-intensity="1" exposure="1" loading="eager"></model-viewer>`;
+    return `<model-viewer class="detail-model-viewer" src="${url}" alt="${escapeHtml(version.name || asset.name)}" camera-controls auto-rotate shadow-intensity="1" exposure="1" loading="eager"><div slot="poster" class="model-viewer-poster">Carregando visualizador 3D...<small>O componente é carregado pela internet.</small></div></model-viewer>`;
   }
   const modelFormats = ['fbx', 'obj', 'stl', 'dae', 'blend', 'usd', 'usdz'];
   if (modelFormats.includes(extension)) {
