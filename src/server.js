@@ -234,7 +234,7 @@ async function serveStatic(req, res, pathname) {
 async function handleApi(req, res, url) {
   const pathname = url.pathname;
   if (pathname === '/api/health' && req.method === 'GET') {
-    return sendJson(res, 200, { name: 'DevForge', version: '0.3.1', mode: 'local', timestamp: new Date().toISOString() });
+    return sendJson(res, 200, { name: 'DevForge', version: '0.3.2', mode: 'local', timestamp: new Date().toISOString() });
   }
 
   if (pathname === '/api/projects' && req.method === 'GET') {
@@ -266,7 +266,7 @@ async function handleApi(req, res, url) {
     let assets = store.assets;
     if (projectId) assets = assets.filter(asset => asset.projectId === projectId);
     if (category && category !== 'Todas') assets = assets.filter(asset => asset.category === category);
-    if (query) assets = assets.filter(asset => `${asset.name} ${asset.description} ${(asset.tags || []).join(' ')}`.toLowerCase().includes(query));
+    if (query) assets = assets.filter(asset => `${asset.name} ${asset.description} ${asset.creator || ''} ${asset.source || ''} ${asset.license || ''} ${(asset.tags || []).join(' ')}`.toLowerCase().includes(query));
     assets = [...assets].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(normalizeAssetRecord);
     return sendJson(res, 200, { assets });
   }
@@ -282,6 +282,9 @@ async function handleApi(req, res, url) {
     const description = cleanText(decodeHeader(req.headers['x-asset-description'], ''), 500);
     const tags = cleanText(decodeHeader(req.headers['x-asset-tags'], ''), 300)
       .split(',').map(tag => tag.trim()).filter(Boolean).slice(0, 12);
+    const creator = cleanText(decodeHeader(req.headers['x-asset-creator'], ''), 120);
+    const source = cleanText(decodeHeader(req.headers['x-asset-source'], ''), 500);
+    const license = cleanText(decodeHeader(req.headers['x-asset-license'], ''), 160);
     const id = randomUUID();
     const extension = path.extname(originalName).slice(0, 16);
     const storageName = `${id}${extension}`;
@@ -302,7 +305,7 @@ async function handleApi(req, res, url) {
       uploadedAt, note: 'Versão inicial'
     };
     const asset = {
-      id, projectId, name: originalName, category, description, tags, originalName,
+      id, projectId, name: originalName, category, description, tags, creator, source, license, originalName,
       storageName, mimeType, size, createdAt: uploadedAt, currentVersion: 1,
       versions: [initialVersion]
     };
@@ -610,7 +613,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log('');
-  console.log('  DEVFORGE MVP 0.3.1');
+  console.log('  DEVFORGE MVP 0.3.2');
   console.log(`  Aplicação: http://${HOST}:${PORT}`);
   console.log(AI_PROVIDER === 'atlas' ? `  Integração IA: ATLAS (${ATLAS_BASE_URL})` : `  Integração IA: Ollama (${OLLAMA_BASE_URL}, ${OLLAMA_MODEL})`);
   console.log('  Modo local: os dados e arquivos ficam nesta máquina.');
