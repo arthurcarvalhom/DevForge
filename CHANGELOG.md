@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 0.3.2 — 08/12/2026
+
+- Adicionados campos opcionais de autor/criador, origem e licença no envio de assets.
+- A ficha técnica agora apresenta essas informações e destaca licenças ausentes ou não verificadas.
+- A busca da biblioteca também considera autor, origem e licença.
+- Assets antigos continuam compatíveis e são exibidos como informações não cadastradas.
+
 ## 0.3.1 — 08/12/2026
 
 - O inicializador agora inicia o servidor em segundo plano e abre automaticamente a Home no navegador.
