@@ -174,3 +174,18 @@
 .content-form-note{margin:12px 0 0;padding:9px 10px;border-radius:7px;background:#232238;color:#aaa0d1;font-size:9px;line-height:1.55}
 @media(max-width:850px){.content-grid{grid-template-columns:1fr}}
 @media(max-width:600px){.content-form-row,.content-form-grid{grid-template-columns:1fr}.content-modal form{padding:15px}.content-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Game Content Studio 0.4.6 — ficha visual e requisitos */
+.content-card-top{align-items:flex-start}
+.content-card .content-symbol-image{width:86px;height:108px;flex:0 0 86px;overflow:hidden;background:#141821}
+.content-card .content-symbol-image img{display:block;width:100%;height:100%;object-fit:cover}
+.content-extra-info,.content-requirements{margin-top:10px;padding:9px 10px;border:1px solid #2d3342;border-radius:8px;background:#171b24}
+.content-extra-title{display:block;margin-bottom:6px;color:#9099ae;font-size:8px;font-weight:700;letter-spacing:.08em}
+.content-extra-info p{margin:3px 0;color:#b6bdcd;font-size:10px;line-height:1.45;overflow-wrap:anywhere}
+.content-extra-info p strong{color:#e1e4ed}
+.content-requirements>div{display:flex;flex-wrap:wrap;gap:5px}
+.content-requirement-chip{display:inline-flex;gap:4px;align-items:center;padding:5px 7px;border:1px solid #3a4052;border-radius:6px;background:#222738;color:#c5cbe0;font-size:9px}
+.content-requirement-chip strong{color:#e1dcff}
+.content-field-full{grid-column:1/-1}
+@media(max-width:600px){.content-card .content-symbol-image{width:76px;height:96px;flex-basis:76px}}

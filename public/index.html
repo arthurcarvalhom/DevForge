@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#101218" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.4.5" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.4.5" />
+  <link rel="icon" href="/favicon.svg?v=0.4.6" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.4.6" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -130,7 +130,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.4.5</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.4.6</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -199,7 +199,24 @@
         <label class="field-label">Nome<input id="game-content-name" maxlength="120" placeholder="Ex.: Espada do Guardião" required /></label>
         <label class="field-label">Raridade<select id="game-content-rarity"><option value="common">Comum</option><option value="uncommon">Incomum</option><option value="rare">Raro</option><option value="epic">Épico</option><option value="legendary">Lendário</option></select></label>
       </div>
-      <label class="field-label">Descrição<textarea id="game-content-description" rows="2" maxlength="500" placeholder="Descreva a função, aparência ou história deste item..."></textarea></label>
+      <label class="field-label">Descrição<textarea id="game-content-description" rows="2" maxlength="500" placeholder="Descreva a função, efeito ou história deste item..."></textarea></label>
+      <section class="content-stat-fields">
+        <div class="detail-section-heading"><strong>Detalhes visuais</strong><span>Aparência do equipamento</span></div>
+        <div class="content-form-grid">
+          <label class="field-label">Materiais <span class="optional">(opcional)</span><input id="game-content-visual-materials" maxlength="180" placeholder="Ex.: aço escurecido, couro, madeira" /></label>
+          <label class="field-label">Cores <span class="optional">(opcional)</span><input id="game-content-visual-colors" maxlength="180" placeholder="Ex.: preto, prata envelhecida, vermelho" /></label>
+          <label class="field-label content-field-full">Descrição da aparência <span class="optional">(opcional)</span><textarea id="game-content-visual-details" rows="3" maxlength="700" placeholder="Formato, ornamentos, desgaste, acabamento e outros detalhes visuais..."></textarea></label>
+        </div>
+      </section>
+      <section class="content-stat-fields">
+        <div class="detail-section-heading"><strong>Requisitos de uso</strong><span>Deixe vazio quando não houver exigência</span></div>
+        <div class="content-form-grid">
+          <label class="field-label">Nível mínimo<input id="game-content-requirement-level" type="number" min="0" max="9999" step="1" placeholder="Sem requisito" /></label>
+          <label class="field-label">Força mínima<input id="game-content-requirement-strength" type="number" min="0" max="9999" step="1" placeholder="Sem requisito" /></label>
+          <label class="field-label">Destreza mínima<input id="game-content-requirement-dexterity" type="number" min="0" max="9999" step="1" placeholder="Sem requisito" /></label>
+          <label class="field-label">Inteligência mínima<input id="game-content-requirement-intelligence" type="number" min="0" max="9999" step="1" placeholder="Sem requisito" /></label>
+        </div>
+      </section>
       <div class="content-folder-preview"><span>PASTA CRIADA AUTOMATICAMENTE NO PROJETO</span><code id="game-content-folder-preview">Itens do Jogo/Armas/Espadas/Novo item</code></div>
       <label class="field-label">Modelo 3D do Asset Manager <span class="optional">(opcional)</span><select id="game-content-model"><option value="">Sem modelo 3D associado</option></select></label>
       <p class="content-model-help">Escolha um arquivo 3D já enviado para este mesmo projeto. O DevForge apenas cria uma referência; não duplica o arquivo.</p>
@@ -233,6 +250,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.4.5" defer></script>
+  <script src="/app.js?v=0.4.6" defer></script>
 </body>
 </html>

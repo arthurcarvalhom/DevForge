@@ -357,7 +357,8 @@ function renderGameContent() {
     const itemFolder = item.folderPath || gameContentFolderPath(item.type, item.subtype, item.name);
     const folderOk = !folderPath || itemFolder === folderPath;
     const project = state.projects.find(entry => entry.id === item.projectId);
-    const text = `${item.name} ${item.description || ''} ${project?.name || ''} ${CONTENT_LABELS[item.subtype] || item.subtype} ${CONTENT_LABELS[item.rarity] || item.rarity}`.toLowerCase();
+    const visual = item.visual || {};
+    const text = `${item.name} ${item.description || ''} ${visual.materials || ''} ${visual.colors || ''} ${visual.details || ''} ${project?.name || ''} ${CONTENT_LABELS[item.subtype] || item.subtype} ${CONTENT_LABELS[item.rarity] || item.rarity}`.toLowerCase();
     return projectOk && typeOk && folderOk && (!query || text.includes(query));
   });
 
@@ -382,6 +383,24 @@ function renderGameContent() {
           ['Resistência física', `${formatGameNumber(item.stats.physicalResistance)}%`],
           ['Resistência mágica', `${formatGameNumber(item.stats.magicResistance)}%`]
         ];
+    const visual = item.visual || {};
+    const visualRows = [
+      ['Materiais', visual.materials],
+      ['Cores', visual.colors],
+      ['Aparência', visual.details]
+    ].filter(([, value]) => String(value || '').trim());
+    const visualMarkup = visualRows.length
+      ? `<div class="content-extra-info"><span class="content-extra-title">DETALHES VISUAIS</span>${visualRows.map(([label, value]) => `<p><strong>${label}:</strong> ${escapeHtml(value)}</p>`).join('')}</div>`
+      : '';
+    const requirementRows = [
+      ['Nível', item.requirements?.level],
+      ['Força', item.requirements?.strength],
+      ['Destreza', item.requirements?.dexterity],
+      ['Inteligência', item.requirements?.intelligence]
+    ].filter(([, value]) => value !== null && value !== undefined && Number(value) > 0);
+    const requirementsMarkup = requirementRows.length
+      ? `<div class="content-requirements"><span class="content-extra-title">REQUISITOS DE USO</span><div>${requirementRows.map(([label, value]) => `<span class="content-requirement-chip"><strong>${label}</strong> ${formatGameNumber(value)}</span>`).join('')}</div></div>`
+      : '';
     return `<article class="content-card">
       <div class="content-card-top">
         <div class="content-symbol ${linkedImageAsset ? 'content-symbol-image' : ''}">${linkedImageAsset
@@ -391,6 +410,8 @@ function renderGameContent() {
         <span class="content-rarity rarity-${escapeHtml(item.rarity)}">${CONTENT_LABELS[item.rarity] || item.rarity}</span>
       </div>
       <p class="content-description">${escapeHtml(item.description || 'Sem descrição.')}</p>
+      ${visualMarkup}
+      ${requirementsMarkup}
       <div class="content-folder-path"><span>PASTA DO PROJETO</span><strong>▰ ${escapeHtml(itemFolder)}</strong></div>
       <div class="content-stat-grid">${statRows.map(([label, value]) => `<div><span>${label}</span><strong>${value}</strong></div>`).join('')}</div>
       <div class="content-linked-model">${linkedAsset
@@ -448,6 +469,15 @@ function openGameContentModal(itemId = null) {
   $('#game-content-name').value = item?.name || '';
   $('#game-content-rarity').value = item?.rarity || 'common';
   $('#game-content-description').value = item?.description || '';
+  const visual = item?.visual || {};
+  $('#game-content-visual-materials').value = visual.materials || '';
+  $('#game-content-visual-colors').value = visual.colors || '';
+  $('#game-content-visual-details').value = visual.details || '';
+  const requirements = item?.requirements || {};
+  $('#game-content-requirement-level').value = requirements.level ?? '';
+  $('#game-content-requirement-strength').value = requirements.strength ?? '';
+  $('#game-content-requirement-dexterity').value = requirements.dexterity ?? '';
+  $('#game-content-requirement-intelligence').value = requirements.intelligence ?? '';
   $('#game-content-image-upload-status').textContent = item?.linkedImageAssetId
     ? 'Imagem de referência já associada. Você pode substituí-la enviando outra.'
     : 'Nenhuma imagem associada. Escolha um arquivo abaixo para enviar.';
@@ -494,6 +524,17 @@ async function saveGameContent(event) {
     rarity: $('#game-content-rarity').value,
     description: $('#game-content-description').value,
     stats,
+    visual: {
+      materials: $('#game-content-visual-materials').value,
+      colors: $('#game-content-visual-colors').value,
+      details: $('#game-content-visual-details').value
+    },
+    requirements: {
+      level: $('#game-content-requirement-level').value,
+      strength: $('#game-content-requirement-strength').value,
+      dexterity: $('#game-content-requirement-dexterity').value,
+      intelligence: $('#game-content-requirement-intelligence').value
+    },
     linkedAssetId: $('#game-content-model').value || null,
     linkedImageAssetId: $('#game-content-image').value || null
   };
@@ -916,12 +957,24 @@ function buildAssistantProjectContext(projectId) {
       const model = state.assets.find(asset => asset.id === item.linkedAssetId);
       const image = state.assets.find(asset => asset.id === item.linkedImageAssetId);
       const stats = Object.entries(item.stats || {}).map(([key, value]) => `${key}: ${value}`).join(', ');
+      const visual = item.visual || {};
+      const visualSummary = [
+        visual.materials ? `materiais: ${visual.materials}` : '',
+        visual.colors ? `cores: ${visual.colors}` : '',
+        visual.details ? `aparência: ${visual.details}` : ''
+      ].filter(Boolean).join('; ');
+      const requirementLabels = { level: 'nível', strength: 'força', dexterity: 'destreza', intelligence: 'inteligência' };
+      const requirementSummary = Object.entries(item.requirements || {})
+        .filter(([, value]) => value !== null && value !== undefined && Number(value) > 0)
+        .map(([key, value]) => `${requirementLabels[key] || key}: ${value}`).join(', ');
       lines.push([
         `- ${item.name} — ${typeLabels[item.type] || item.type} / ${subtypeLabels[item.subtype] || item.subtype}`,
         `raridade: ${rarityLabels[item.rarity] || item.rarity}`,
         `pasta: ${item.folderPath || gameContentFolderPath(item.type, item.subtype, item.name)}`,
         `atributos: ${stats || 'não cadastrados'}`,
         `descrição: ${item.description || 'não informada'}`,
+        `detalhes visuais: ${visualSummary || 'não informados'}`,
+        `requisitos: ${requirementSummary || 'não definidos'}`,
         `modelo 3D: ${model ? (model.displayName || model.name) : 'não associado'}`,
         `imagem de referência: ${image ? (image.displayName || image.name) : 'não associada'}`
       ].join(' | '));

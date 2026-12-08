@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 0.4.6 — 08/12/2026
+
+- Adicionados campos visuais separados da descrição geral: materiais, cores e detalhes da aparência.
+- Adicionados requisitos mínimos opcionais de nível, força, destreza e inteligência.
+- Os cards exibem os detalhes visuais e requisitos cadastrados; imagens de referência aparecem em tamanho maior.
+- O contexto textual de projeto enviado ao ATLAS agora inclui os novos metadados, sem transmitir arquivos de imagem ou modelos 3D.
+- Dados antigos continuam compatíveis; requisitos em branco são armazenados como não definidos.
+
 ## 0.4.5 — 08/12/2026
 
 - Adicionado seletor de projeto para o contexto do assistente.

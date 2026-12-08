@@ -239,6 +239,27 @@ function buildGameContentRecord(body, store, existing = null) {
     stats[key] = value;
   }
 
+  const sourceVisual = body.visual && typeof body.visual === 'object' && !Array.isArray(body.visual) ? body.visual : {};
+  const existingVisual = existing?.visual || {};
+  const visual = {
+    materials: cleanText(Object.hasOwn(sourceVisual, 'materials') ? sourceVisual.materials : existingVisual.materials, 180),
+    colors: cleanText(Object.hasOwn(sourceVisual, 'colors') ? sourceVisual.colors : existingVisual.colors, 180),
+    details: cleanText(Object.hasOwn(sourceVisual, 'details') ? sourceVisual.details : existingVisual.details, 700)
+  };
+
+  const sourceRequirements = body.requirements && typeof body.requirements === 'object' && !Array.isArray(body.requirements) ? body.requirements : {};
+  const existingRequirements = existing?.requirements || {};
+  const requirementLimits = { level: 9999, strength: 9999, dexterity: 9999, intelligence: 9999 };
+  const requirements = {};
+  for (const [key, max] of Object.entries(requirementLimits)) {
+    const raw = Object.hasOwn(sourceRequirements, key) ? sourceRequirements[key] : (existingRequirements[key] ?? '');
+    const value = raw === '' || raw === null || raw === undefined ? null : Number(raw);
+    if (value !== null && (!Number.isInteger(value) || value < 0 || value > max)) {
+      throw Object.assign(new Error(`O requisito "${key}" precisa ser um número inteiro entre 0 e ${max}.`), { statusCode: 400 });
+    }
+    requirements[key] = value;
+  }
+
   const now = new Date().toISOString();
   return {
     id: existing?.id || randomUUID(),
@@ -249,6 +270,8 @@ function buildGameContentRecord(body, store, existing = null) {
     description: cleanText(body.description ?? existing?.description, 500),
     rarity,
     stats,
+    visual,
+    requirements,
     linkedAssetId,
     linkedImageAssetId,
     folderPath: gameContentFolderPath(type, subtype, name),
@@ -387,7 +410,7 @@ async function serveStatic(req, res, pathname) {
 async function handleApi(req, res, url) {
   const pathname = url.pathname;
   if (pathname === '/api/health' && req.method === 'GET') {
-    return sendJson(res, 200, { name: 'DevForge', version: '0.4.5', mode: 'local', timestamp: new Date().toISOString() });
+    return sendJson(res, 200, { name: 'DevForge', version: '0.4.6', mode: 'local', timestamp: new Date().toISOString() });
   }
 
   if (pathname === '/api/projects' && req.method === 'GET') {

@@ -1,4 +1,4 @@
-# Game Content Studio — versão inicial
+# Game Content Studio — versão 0.4.6
 
 O módulo cadastra dados de gameplay sem misturá-los aos arquivos do Asset Manager.
 
@@ -16,7 +16,14 @@ Armas: dano, velocidade de ataque, alcance, peso e chance crítica.
 
 Armaduras: defesa, peso, resistência física e resistência mágica.
 
-Os valores são dados de projeto. A versão atual não impõe fórmulas de balanceamento nem define como a engine deverá interpretar cada atributo.
+## Ficha visual e requisitos de uso
+
+- Materiais, cores e descrição da aparência são campos visuais separados da descrição geral do item.
+- Nível, força, destreza e inteligência podem ser definidos como requisitos mínimos opcionais.
+- As imagens de referência aparecem em tamanho maior nos cards.
+- O contexto textual de projeto enviado ao ATLAS inclui esses metadados, mas não transmite os arquivos de imagem ou modelos 3D.
+
+Os valores são dados de projeto. A versão atual não impõe fórmulas de balanceamento nem define como a engine deverá interpretar cada atributo. Requisitos em branco significam que o item não possui aquela exigência.
 
 ## Persistência
 
