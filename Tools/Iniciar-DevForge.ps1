@@ -20,6 +20,13 @@ if (-not (Test-Path $ServerFile)) {
 }
 New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
 
+# Inicia o ComfyUI local apenas quando ainda não estiver respondendo.
+# Se a inicialização falhar, o DevForge continua funcionando normalmente.
+$ComfyLauncher = Join-Path $PSScriptRoot 'Iniciar-ComfyUI.ps1'
+if (Test-Path -LiteralPath $ComfyLauncher) {
+    try { & $ComfyLauncher } catch { Write-Warning "A inicialização automática do ComfyUI falhou: $($_.Exception.Message)" }
+}
+
 # Se o DevForge já estiver ativo, apenas abre a página.
 if (Test-DevForgeHealth) {
     Start-Process $BaseUrl
