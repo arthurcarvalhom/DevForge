@@ -9,9 +9,6 @@ const state = {
   referenceImageProviderConfigured: false,
   referenceImageLocalConnected: false,
   referenceImageLocalCheckpointAvailable: null,
-  referenceImageCloudConfigured: false,
-  referenceImageCloudProvider: '',
-  referenceImageProviderChoice: 'stable-cloud',
   referenceImageGenerationBusy: false,
   modelGenerationConfigured: false,
   modelGenerationProviderChoice: 'stable-fast-3d',
@@ -368,15 +365,10 @@ function populateContentImageSelect(projectId, selectedAssetId = '') {
 
 
 function isReferenceImageProviderReady() {
-  if (state.referenceImageProviderChoice === 'stable-cloud') return state.referenceImageCloudConfigured;
   return state.referenceImageLocalConnected && state.referenceImageLocalCheckpointAvailable !== false;
 }
 
 function syncReferenceImageProviderControls() {
-  ['#game-content-image-provider-choice', '#game-content-reference-provider-choice'].forEach(selector => {
-    const element = $(selector);
-    if (element) element.value = state.referenceImageProviderChoice;
-  });
   const ready = isReferenceImageProviderReady();
   state.referenceImageProviderConfigured = ready;
   const detailButton = $('#game-content-reference-generate');
@@ -384,11 +376,9 @@ function syncReferenceImageProviderControls() {
   if (detailButton) detailButton.disabled = !ready || state.referenceImageGenerationBusy;
   if (workspaceButton) workspaceButton.disabled = !ready || state.referenceImageGenerationBusy || !$('#game-content-image-item').value;
 
-  const label = state.referenceImageProviderChoice === 'stable-cloud'
-    ? (state.referenceImageCloudConfigured ? 'CLOUD · ' + state.referenceImageCloudProvider.toUpperCase() : 'CLOUD · API KEY AUSENTE')
-    : (state.referenceImageLocalConnected
-      ? (state.referenceImageLocalCheckpointAvailable === false ? 'COMFYUI · CHECKPOINT AUSENTE' : 'COMFYUI LOCAL · CONECTADO')
-      : 'COMFYUI LOCAL · FECHADO');
+  const label = state.referenceImageLocalConnected
+    ? (state.referenceImageLocalCheckpointAvailable === false ? 'COMFYUI · CHECKPOINT AUSENTE' : 'COMFYUI LOCAL · CONECTADO')
+    : 'COMFYUI LOCAL · FECHADO';
   ['#game-content-reference-provider', '#game-content-image-provider'].forEach(selector => {
     const element = $(selector);
     if (!element) return;
@@ -405,15 +395,13 @@ function syncModelGenerationControls() {
   const itemId = $('#game-content-detail-edit')?.dataset.contentEdit;
   const item = state.gameContent.find(entry => entry.id === itemId);
   const hasReference = Boolean(item?.linkedImageAssetId);
-  state.modelGenerationConfigured = state.referenceImageCloudConfigured;
-  button.disabled = !state.modelGenerationConfigured || !hasReference || state.modelGenerationBusy;
+  state.modelGenerationConfigured = false;
+  button.disabled = true;
   if (state.modelGenerationBusy) return;
   if (!hasReference) {
-    status.textContent = 'Gere ou associe primeiro uma imagem de referência. O modelo 3D será criado a partir dela e não modificará a imagem.';
-  } else if (!state.modelGenerationConfigured) {
-    status.textContent = 'Para gerar o GLB, configure COMFY_API_KEY no .env local. A geração 3D em nuvem pode consumir créditos.';
+    status.textContent = 'Gere ou associe primeiro uma imagem de referência. Depois ela poderá ser usada no gerador 3D local.';
   } else {
-    status.textContent = 'Pronto. Stable Fast 3D usará a imagem de referência atual, sem regenerá-la. O resultado será salvo como modelo GLB separado.';
+    status.textContent = 'A imagem de referência já está salva. O gerador 3D local para ComfyUI ainda está sendo preparado e validado para este computador. Nenhuma API ou serviço pago será usado.';
   }
 }
 
@@ -424,25 +412,15 @@ async function refreshReferenceImageProviderStatus() {
     const result = await api('/api/image-generation/status');
     state.referenceImageLocalConnected = result.local?.connected === true;
     state.referenceImageLocalCheckpointAvailable = result.local?.checkpointAvailable ?? null;
-    state.referenceImageCloudConfigured = result.cloud?.configured === true;
-    state.referenceImageCloudProvider = result.cloud?.provider || 'Comfy Platform API';
     syncReferenceImageProviderControls();
 
     let message;
-    if (state.referenceImageProviderChoice === 'comfyui') {
-      if (!state.referenceImageLocalConnected) {
-        message = 'ComfyUI local está fechado ou indisponível. Abra o servidor local na porta 8188. Isso não é erro de chave de API.';
-      } else if (state.referenceImageLocalCheckpointAvailable === false) {
-        message = 'ComfyUI conectado, mas não encontrou um checkpoint utilizável em models/checkpoints.';
-      } else {
-        message = 'ComfyUI local conectado. A imagem será gerada na RX 580 via DirectML, sem créditos de API.';
-      }
+    if (!state.referenceImageLocalConnected) {
+      message = 'ComfyUI local está fechado ou indisponível. Abra o servidor local na porta 8188. Nenhuma chave de API é necessária.';
+    } else if (state.referenceImageLocalCheckpointAvailable === false) {
+      message = 'ComfyUI conectado, mas não encontrou um checkpoint utilizável em models/checkpoints.';
     } else {
-      message = state.referenceImageCloudConfigured
-        ? (result.cloud.usesLegacyStabilityKey
-          ? 'API Stability antiga detectada. Migre para COMFY_API_KEY antes da transição de 10/12/2026. A imagem pode consumir créditos.'
-          : 'Comfy Platform API conectada. Stable Image Core pode consumir créditos por geração.')
-        : 'Nenhuma chave de geração em nuvem encontrada. Configure COMFY_API_KEY no .env ou escolha ComfyUI local.';
+      message = 'ComfyUI local conectado. A imagem será gerada no computador pela RX 580, sem API ou créditos.';
     }
     if (detailStatus) detailStatus.textContent = message;
     if (workspaceStatus) {
@@ -454,10 +432,8 @@ async function refreshReferenceImageProviderStatus() {
   } catch {
     state.referenceImageLocalConnected = false;
     state.referenceImageLocalCheckpointAvailable = null;
-    state.referenceImageCloudConfigured = false;
-    state.referenceImageCloudProvider = '';
     syncReferenceImageProviderControls();
-    const message = 'Não foi possível consultar o status dos geradores. Confira se o DevForge está aberto e tente novamente.';
+    const message = 'Não foi possível consultar o ComfyUI local. Confira se o DevForge está aberto e tente novamente.';
     if (detailStatus) detailStatus.textContent = message;
     if (workspaceStatus) workspaceStatus.textContent = message;
   }
@@ -480,19 +456,12 @@ async function generateGameContentReferenceImage(itemId, source = 'detail') {
   const status = $(isWorkspace ? '#game-content-image-status' : '#game-content-reference-status');
   const promptField = $(isWorkspace ? '#game-content-image-prompt' : '#game-content-reference-prompt');
   const promptValue = promptField.value.trim();
-  const provider = state.referenceImageProviderChoice;
-  if (provider === 'stable-cloud') {
-    const confirmed = confirm('Gerar a imagem de referência pela API em nuvem pode consumir créditos. Deseja continuar?');
-    if (!confirmed) return;
-  }
 
   const requestId = ++state.referenceImageGenerationRequestId;
   state.referenceImageGenerationBusy = true;
   button.disabled = true;
   button.textContent = 'Gerando imagem...';
-  status.textContent = provider === 'comfyui'
-    ? 'Enviando o workflow ao ComfyUI local. A RX 580 está processando a imagem.'
-    : 'Enviando o pedido ao Stable Image Core em nuvem. A imagem atual só será substituída quando o novo arquivo estiver salvo.';
+  status.textContent = 'Enviando o workflow ao ComfyUI local. A RX 580 está processando a imagem.';
   $('#game-content-reference-generate').disabled = true;
   $('#game-content-image-generate').disabled = true;
 
@@ -500,16 +469,14 @@ async function generateGameContentReferenceImage(itemId, source = 'detail') {
     await api('/api/game-content/' + encodeURIComponent(itemId) + '/generate-reference', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ extraPrompt: promptValue, provider })
+      body: JSON.stringify({ extraPrompt: promptValue })
     });
     await Promise.all([loadAssets(), loadGameContent()]);
     if (requestId === state.referenceImageGenerationRequestId) {
       promptField.value = '';
       $('#game-content-detail-modal').close();
       openGameContentDetails(itemId);
-      toast(provider === 'comfyui'
-        ? 'Imagem de referência gerada localmente e associada ao item.'
-        : 'Imagem de referência gerada em nuvem e associada ao item. O histórico de versões foi preservado.');
+      toast('Imagem de referência gerada localmente e associada ao item.');
     }
   } catch (error) {
     if (requestId === state.referenceImageGenerationRequestId) {
@@ -527,47 +494,14 @@ async function generateGameContentReferenceImage(itemId, source = 'detail') {
 }
 
 async function generateGameContentModel(itemId) {
-  if (state.modelGenerationBusy) return;
   const item = state.gameContent.find(entry => entry.id === itemId);
   if (!item || !item.linkedImageAssetId) {
     toast('Associe uma imagem de referência antes de gerar o modelo 3D.', 'error');
     return;
   }
-  if (!state.modelGenerationConfigured) {
-    await refreshReferenceImageProviderStatus();
-    if (!state.modelGenerationConfigured) return;
-  }
-  const provider = $('#game-content-model-provider-choice').value || 'stable-fast-3d';
-  const providerLabel = provider === 'spar3d' ? 'SPAR3D' : 'Stable Fast 3D';
-  const confirmed = confirm(
-    'Gerar o modelo 3D de "' + item.name + '" usando ' + providerLabel + ' pode consumir créditos da API. Será usada a imagem de referência atual, sem substituí-la. Deseja continuar?'
-  );
-  if (!confirmed) return;
-
-  const button = $('#game-content-model-generate');
   const status = $('#game-content-model-status');
-  state.modelGenerationBusy = true;
-  button.disabled = true;
-  button.textContent = 'Gerando modelo 3D...';
-  status.textContent = 'Enviando a imagem de referência salva para ' + providerLabel + '. O PNG original será preservado.';
-  try {
-    await api('/api/game-content/' + encodeURIComponent(itemId) + '/generate-model', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ provider })
-    });
-    await Promise.all([loadAssets(), loadGameContent()]);
-    $('#game-content-detail-modal').close();
-    openGameContentDetails(itemId);
-    toast('Modelo GLB gerado e salvo separadamente. A imagem de referência original foi preservada.');
-  } catch (error) {
-    status.textContent = error.message;
-    toast(error.message, 'error');
-  } finally {
-    state.modelGenerationBusy = false;
-    syncModelGenerationControls();
-    button.textContent = 'Gerar modelo 3D a partir da referência';
-  }
+  status.textContent = 'O gerador 3D local ainda está sendo preparado. Nenhuma imagem será enviada para a nuvem.';
+  toast('A integração 3D local ainda não está pronta para este computador.', 'info');
 }
 
 function openGameContentDetails(itemId) {
@@ -1699,16 +1633,6 @@ function bindEvents() {
   });
   $('#game-content-image-item').addEventListener('change', () => {
     syncReferenceImageProviderControls();
-  });
-  ['#game-content-image-provider-choice', '#game-content-reference-provider-choice'].forEach(selector => {
-    $(selector).addEventListener('change', event => {
-      state.referenceImageProviderChoice = event.target.value === 'stable-cloud' ? 'stable-cloud' : 'comfyui';
-      syncReferenceImageProviderControls();
-      refreshReferenceImageProviderStatus();
-    });
-  });
-  $('#game-content-model-provider-choice').addEventListener('change', event => {
-    state.modelGenerationProviderChoice = event.target.value === 'spar3d' ? 'spar3d' : 'stable-fast-3d';
   });
   $('#game-content-model-generate').addEventListener('click', () => {
     const itemId = $('#game-content-detail-edit').dataset.contentEdit;
