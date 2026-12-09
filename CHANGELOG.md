@@ -1,3 +1,9 @@
+# 0.5.9 — 09/12/2026
+
+- Corrigida a compatibilidade do nó TripoSR com ComfyUI 0.3.x, removendo a dependência de `comfy_api.latest`.
+- O Sampler agora transmite objetos `trimesh` pelo tipo legado `MESH`; o exportador GLB aceita tanto a lista `trimesh` quanto o objeto MESH baseado em tensores.
+- A correção não atualiza nem substitui PyTorch/DirectML do ambiente ComfyUI existente.
+
 # 0.5.8 — 09/12/2026
 
 - O inicializador do DevForge verifica se o ComfyUI local já está respondendo e, caso contrário, inicia-o em segundo plano com DirectML.
