@@ -1,3 +1,9 @@
+# 0.5.32 — 09/12/2026
+
+- Espada: substituído o prompt longo por uma descrição compacta da espada inteira, começando pela silhueta completa e pela lâmina longa; guarda, cabo curto de couro e pomo aparecem na ordem correta e no mesmo eixo.
+- Simplificada a lista negativa para reduzir a sobrecarga de termos e bloquear principalmente peças isoladas, lâminas extras e categorias incompatíveis.
+- Prompt das luvas de ferro espinhoso não foi alterado.
+
 # 0.5.31 — 09/12/2026
 
 - Espada: reforçado o cabo como uma empunhadura cilíndrica revestida por tiras de couro escuro enroladas em espiral, com textura fosca, visualmente distinta do aço polido da lâmina, guarda e pomo.

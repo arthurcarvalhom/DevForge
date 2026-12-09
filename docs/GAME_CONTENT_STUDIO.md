@@ -1,4 +1,10 @@
-# Game Content Studio — versão 0.5.31
+# Game Content Studio — versão 0.5.32
+
+## Prompt compacto para espada completa (0.5.32)
+
+- O prompt da espada foi reduzido para caber melhor no codificador do checkpoint local. A descrição começa pela espada inteira e pela lâmina longa; em seguida define guarda, empunhadura curta de couro e pomo, todos no mesmo eixo.
+- A lista negativa foi simplificada para evitar excesso de termos. Não exige textura em espiral nem detalhes decorativos que possam disputar espaço com a silhueta principal.
+- O prompt das luvas de ferro espinhoso permanece inalterado.
 
 ## Empunhadura de couro e acabamento clássico (0.5.31)
 

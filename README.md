@@ -1,4 +1,4 @@
-# DevForge — Preview 0.5.31
+# DevForge — Preview 0.5.32
 
 Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio** e a integração local com o ATLAS. O Game Content Studio pode gerar rascunhos de armas e armaduras por descrição ou ideia aleatória, mantendo conversas de geração separadas da conversa geral do assistente. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração das imagens de referência usa o ComfyUI local. A reconstrução 3D oferece dois motores locais: Modelado (ONNX/DirectML) e o TripoSR integrado ao ComfyUI. O Modelado usa a mesma família TripoSR com um runtime separado e não chama serviços em nuvem pelo DevForge.
 
@@ -12,6 +12,11 @@ Protótipo local de um workspace para desenvolvedores de jogos. A página inicia
 6. Para encerrar, clique duas vezes em `ENCERRAR_DEVFORGE.bat`.
 
 O encerrador valida os processos e para somente o servidor DevForge e a instância do ComfyUI iniciada pelo próprio DevForge; instâncias do ComfyUI abertas manualmente, o ATLAS e outros processos Node.js não são encerrados. Os registros e logs ficam na pasta local `data/`. Não é necessário executar `npm install`.
+
+## Novidades 0.5.32
+- Espada: substituído o prompt extenso por uma instrução curta que começa pela arma completa, com lâmina longa à esquerda, guarda, empunhadura curta de couro e pomo à direita. O objetivo é manter todos os componentes dentro do limite de texto do modelo local.
+- A lista negativa também foi simplificada para bloquear apenas peças isoladas e categorias erradas, sem sobrecarregar o prompt.
+- O prompt das luvas de ferro espinhoso permanece inalterado.
 
 ## Novidades 0.5.31
 - Espada: cabo reforçado como um cilindro revestido por tiras de couro escuro em espiral, com textura fosca e contraste claro com a lâmina e a guarda de aço.
