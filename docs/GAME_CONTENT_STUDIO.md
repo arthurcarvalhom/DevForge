@@ -1,4 +1,12 @@
-# Game Content Studio — versão 0.5.18
+# Game Content Studio — versão 0.5.19
+
+## Consistência da forma e orientação (0.5.19)
+
+- O nome do item não é mais enviado ao gerador de imagens. Ele continua nos metadados e no arquivo salvo, mas não pode influenciar a forma gerada.
+- Cada subtipo tem uma vista de catálogo fixa: espadas em perfil lateral horizontal; arco, cajado e lança verticais; capacete, peitoral, luvas, botas e escudo em vistas frontais.
+- Inclinação dramática, diagonal, foreshortening e perspectiva exagerada são excluídos. A câmera e a silhueta são reforçadas no final do prompt.
+- Descrição, materiais, cores e orientação adicional continuam sendo considerados como detalhes decorativos, sem permissão para alterar a categoria ou a câmera.
+
 
 ## Correspondência física da referência (0.5.18)
 

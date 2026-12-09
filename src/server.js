@@ -22,7 +22,7 @@ loadEnv(path.join(ROOT, '.env'));
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
-const APP_VERSION = '0.5.18';
+const APP_VERSION = '0.5.19';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -246,6 +246,27 @@ const GAME_CONTENT_REFERENCE_SHAPES = {
     exclusions: 'unrelated equipment categories, duplicate items, firearm parts, random props'
   }
 };
+
+
+
+const GAME_CONTENT_REFERENCE_VIEWS = {
+  sword: 'LOCKED VIEW: strict flat side profile of the entire sword, horizontal left-to-right, pointed blade tip on the LEFT and pommel/grip on the RIGHT, camera perpendicular to the flat blade face, straight level axis, almost orthographic, only a tiny amount of depth visible. No diagonal tilt, no dramatic rotation, no foreshortening.',
+  greatsword: 'LOCKED VIEW: strict flat side profile of the entire greatsword, horizontal left-to-right, blade tip LEFT and long handle/pommel RIGHT, camera perpendicular to the broad blade face, straight level axis, almost orthographic. No diagonal tilt, no dramatic rotation, no foreshortening.',
+  daggers: 'LOCKED VIEW: show exactly two separate daggers side by side, parallel and horizontal, both tips pointing LEFT and both handles on the RIGHT, equal scale and fully visible, flat side profiles, camera perpendicular to the blades. No crossed blades, no diagonal placement, no perspective distortion.',
+  bow: 'LOCKED VIEW: one bow standing perfectly upright, top limb up and lower limb down, bowstring clearly visible connecting both tips, front view with a nearly orthographic camera. No diagonal tilt, no extreme perspective.',
+  staff: 'LOCKED VIEW: one complete magic staff standing perfectly vertical, ornament/head at the TOP and the bottom end at the BOTTOM, straight front view, nearly orthographic, entire shaft visible. No diagonal tilt or extreme perspective.',
+  spear: 'LOCKED VIEW: one complete spear standing perfectly vertical, spearhead at the TOP and the straight shaft extending to the BOTTOM, front/side profile with almost orthographic perspective. No diagonal tilt or foreshortening.',
+  axe: 'LOCKED VIEW: one complete axe upright, handle vertical, axe head across the TOP portion, full handle extending straight down, clear side/front profile, nearly orthographic. No diagonal tilt or dramatic perspective.',
+  mace: 'LOCKED VIEW: one complete mace upright, striking head at the TOP and handle extending straight down, front/side profile, nearly orthographic, full length visible. No diagonal tilt.',
+  helmet: 'LOCKED VIEW: one helmet facing directly toward the camera, front view, level and symmetrical, eye/visor opening facing forward, nearly orthographic. No tilted camera and no dramatic rotation.',
+  chest: 'LOCKED VIEW: one breastplate facing directly toward the camera, straight-on frontal view, upright and symmetrical, neck opening at the TOP and waist edge at the BOTTOM, nearly orthographic. No three-quarter twist or dramatic angle.',
+  gloves: 'LOCKED VIEW: exactly one matching pair of armored gloves/gauntlets arranged side by side, wrists at the TOP and fingers pointing DOWN, palms/front armor facing the camera, equal scale, symmetrical spacing, straight frontal view. No floating extra hands, no perspective distortion.',
+  legs: 'LOCKED VIEW: one matching pair of leg armor pieces standing upright side by side, knee sections at the TOP and shin guards down, front view, parallel alignment and equal scale. No crossed legs, no diagonal tilt.',
+  boots: 'LOCKED VIEW: exactly one matching pair of armored boots side by side, both toes pointing toward the camera, upright on the same level baseline, mild front view, equal scale and spacing. No walking pose, no tilted camera.',
+  shield: 'LOCKED VIEW: one shield upright and facing directly toward the camera, centered symmetrical frontal view, top edge level, almost orthographic, full outline visible. No dramatic rotation or perspective.',
+  other: 'LOCKED VIEW: simple catalog product view, camera level with the object, nearly orthographic, minimal perspective, straight horizontal or vertical alignment according to the object natural shape. No dramatic rotation, diagonal tilt or foreshortening.'
+};
+
 
 function gameContentFolderPath(type, subtype, name) {
   return cleanFolderPath([
@@ -971,22 +992,24 @@ async function handleApi(req, res, url) {
       const typeLabel = item.type === 'weapon' ? 'weapon' : 'armor piece';
       const subtypeLabel = GAME_CONTENT_FOLDER_SUBTYPES[item.subtype] || item.subtype;
       const shape = GAME_CONTENT_REFERENCE_SHAPES[item.subtype] || GAME_CONTENT_REFERENCE_SHAPES.other;
-      const extraPrompt = cleanText(body.extraPrompt, 900);
+      const referenceView = GAME_CONTENT_REFERENCE_VIEWS[item.subtype] || GAME_CONTENT_REFERENCE_VIEWS.other;
+      const extraPrompt = cleanText(body.extraPrompt, 600);
       const negativePrompt = [
-        'paper, sheet of paper, parchment, blueprint, sketch, drawing, illustration, poster, frame, border, card, packaging, product box, background scenery, environment, landscape, battlefield, desert, sand, dirt, grass, rocks, floor, ground plane, table, pedestal, horizon, sky, room, architecture, props, extra objects, cast shadow, long shadow, reflection on background, textured backdrop, gradient background, cluttered background, multiple objects, duplicate item, cropped object, cut off, human, person, hands, fingers, character holding weapon, mannequin, collage, grid, multiple panels, text, logo, watermark, blurry, low detail, plastic look, toy look',
+        'paper, sheet of paper, parchment, blueprint, sketch, drawing, illustration, poster, frame, border, card, packaging, product box, background scenery, environment, landscape, battlefield, desert, sand, dirt, grass, rocks, floor, ground plane, table, pedestal, horizon, sky, room, architecture, props, extra objects, cast shadow, long shadow, reflection on background, textured backdrop, gradient background, cluttered background, multiple objects, duplicate item, cropped object, cut off, human, person, hands, fingers, character holding weapon, mannequin, collage, grid, multiple panels, text, logo, watermark, blurry, low detail, plastic look, toy look, dynamic action pose, dutch angle, extreme perspective, foreshortening, diagonal tilt, rotated object',
         shape.exclusions
       ].filter(Boolean).join(', ');
       const localPrompt = [
-        'Registered equipment name: ' + item.name + '. This name is a fantasy title only; it must not change the physical equipment category.',
         'Registered equipment type: ' + typeLabel + '. Registered subtype: ' + subtypeLabel + '.',
         shape.identity,
+        referenceView,
+        'Create a clean isolated game-asset reference, not an action scene or concept-art composition.',
         cleanText(visual.materials, 160),
         cleanText(visual.colors, 160),
-        cleanText(visual.details, 420),
-        cleanText(item.description, 260),
+        cleanText(visual.details, 360),
+        cleanText(item.description, 220),
         extraPrompt,
-        'ABSOLUTE SHAPE REQUIREMENT: ' + shape.identity + ' The item must remain exactly this equipment category even if its name, description or decorative theme suggests another object. Do not invent, substitute or hybridize its silhouette.',
-        'one single premium fantasy game equipment asset only, no scene and no presentation board, complete object fully visible from end to end, perfectly centered with wide clear margins, object occupies about 70 percent of the image, isolated catalog cutout, uniform solid chroma green background (#00FF00), perfectly flat evenly colored background with no texture, gradient, paper, floor or horizon, no cast shadow or reflection outside the object, front three-quarter product view, high-end AAA video game asset render, physically based realistic materials, fine surface microdetail, crisp crafted edges, clean readable silhouette, intricate but coherent design, sharp focus, balanced studio lighting on the object'
+        'FINAL LOCK — CATEGORY AND CAMERA OVERRIDE ALL OTHER WORDING: ' + shape.identity + ' ' + referenceView + ' Descriptive text may change only materials, colors and small decoration. It must never change the object category, silhouette, count, orientation or camera view.',
+        'one single premium fantasy game equipment asset only, no scene and no presentation board, complete object fully visible, centered with wide clear margins, object occupies about 70 percent of the frame, isolated catalog cutout, uniform solid chroma green background (#00FF00), perfectly flat evenly colored background with no texture, gradient, paper, floor or horizon, no cast shadow or reflection outside the object, high-end AAA video game asset render, physically based realistic materials, fine surface microdetail, crisp crafted edges, clean readable silhouette, intricate but coherent design, sharp focus, balanced studio lighting on the object'
       ].filter(Boolean).join(', ');
       const generated = await generateImageWithComfyUI(localPrompt, negativePrompt, item.name);
       const imageBuffer = generated.imageBuffer;

@@ -1,3 +1,10 @@
+# 0.5.19 — 09/12/2026
+
+- Removido o nome do item do prompt visual. O título continua usado nos metadados e no nome do arquivo, mas não interfere na categoria física.
+- Padronizada a câmera por subtipo: espada em perfil lateral horizontal; espadão horizontal; arco, cajado e lança verticais; armaduras em vistas frontais; pares de luvas, adagas, pernas e botas alinhados.
+- A silhueta/categoria e a vista de catálogo são repetidas no final do prompt como regra prioritária. Incluídas exclusões para ângulos dramáticos, inclinação e perspectiva excessiva.
+- Mantidos os ajustes de recorte transparente e geração local das versões 0.5.17–0.5.18.
+
 # 0.5.18 — 09/12/2026
 
 - Corrigida a confusão de categoria na geração de referência: cada subtipo agora tem uma descrição física obrigatória e termos de exclusão específicos.
