@@ -1,4 +1,10 @@
-# Game Content Studio — versão 0.5.29
+# Game Content Studio — versão 0.5.30
+
+## Correção da empunhadura da espada (0.5.30)
+
+- Removida a exclusão genérica de objetos de couro do prompt negativo da espada, que podia inibir o cabo revestido de couro.
+- A empunhadura deve ficar claramente visível e ocupar cerca de 20% do comprimento, depois da guarda e antes do pomo. Bolsas, cintos, bainhas e couro isolado continuam excluídos.
+- O prompt das luvas com material de ferro foi preservado sem alterações.
 
 ## Aço visível na espada e nas luvas (0.5.29)
 

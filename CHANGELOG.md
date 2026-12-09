@@ -1,3 +1,9 @@
+# 0.5.30 — 09/12/2026
+
+- Espada: removida a contradição que excluía genericamente objetos/tiras de couro, o que também podia inibir a empunhadura revestida. O punho é solicitado como peça grossa, visível, com cerca de 20% do comprimento, entre guarda e pomo.
+- Mantidas exclusões específicas para cabos soltos, bolsas, cintos, roupas, armaduras, bainhas e objetos de couro sem relação.
+- Prompt das luvas de aço e espinhos preservado integralmente nesta versão.
+
 # 0.5.29 — 09/12/2026
 
 - Espada: o prompt curto agora começa pela lâmina longa, larga e pontiaguda de aço prateado (aprox. 75% do comprimento), com guarda e cabo curto como elementos secundários. São excluídas saídas contendo apenas objetos de couro, tiras, bolsas ou o punho isolado.
