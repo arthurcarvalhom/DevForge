@@ -20,6 +20,7 @@ O encerrador valida os processos e para somente o servidor DevForge e a instânc
 - A referência aprovada é processada em uma pasta temporária e preservada; o GLB gerado é salvo separadamente no Asset Manager.
 - Adicionado instalador oficial do Modelado com verificação SHA-256 antes de executar o instalador upstream.
 - A integração do DevForge chama somente o comando local de reconstrução; não usa as opções de nuvem do Modelado.
+- Antes de rodar o Modelado, o DevForge confere se a fila do ComfyUI está vazia e solicita a liberação dos modelos carregados; gerações 2D ativas são protegidas para evitar disputa de memória.
 
 ## Novidades 0.5.13
 
