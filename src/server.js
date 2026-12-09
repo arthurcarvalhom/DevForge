@@ -22,7 +22,7 @@ loadEnv(path.join(ROOT, '.env'));
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
-const APP_VERSION = '0.5.21';
+const APP_VERSION = '0.5.22';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -186,8 +186,8 @@ const GAME_CONTENT_FOLDER_SUBTYPES = {
 
 const GAME_CONTENT_REFERENCE_SHAPES = {
   sword: {
-    identity: 'ONE complete medieval fantasy SWORD shown in full from tip to pommel. REQUIRED CONSTRUCTION, all four parts must be separately readable and connected in the correct order: (1) a long continuous rigid METAL BLADE occupying about 68 to 72 percent of the total sword length; (2) a distinct crossguard exactly where blade meets handle; (3) a clearly visible separate HANDLE/GRIP occupying about 18 to 22 percent of total length, made for a human hand to hold, wrapped in dark leather or textured grip material, visibly narrower than the blade and NOT metal blade; (4) a small distinct POMMEL at the far end of the grip. The blade must be the dominant long metal portion. Never omit, merge, shorten or hide the grip, crossguard or pommel. The sword is a bladed melee weapon, never a firearm.',
-    exclusions: 'pistol, handgun, revolver, gun, firearm, rifle, shotgun, submachine gun, silencer, suppressor, barrel, muzzle, trigger, trigger guard, magazine, ammunition, firearm pistol grip, gun stock, sights, laser attachment, scope, blade without handle, handle missing, handle merged into blade, extremely short blade, oversized handle'
+    identity: 'ONE recognizable traditional medieval longsword, complete from its pointed blade tip to its pommel. A long straight steel blade with a clear cutting edge; a simple crossguard at the base of the blade; a separate dark leather-wrapped handle/grip; and a distinct pommel at the end of the grip. The grip is visibly shorter and narrower than the blade and sits between the crossguard and pommel. All parts belong to one connected, conventional sword with a clean, familiar silhouette.',
+    exclusions: 'pistol, handgun, revolver, gun, firearm, rifle, shotgun, submachine gun, bow, staff, spear, axe, mace, dagger, knife, futuristic hybrid weapon, mechanical weapon'
   },
   greatsword: {
     identity: 'ONE oversized TWO-HANDED GREATSWORD. It must have a very long broad metal blade, a large crossguard, a long two-handed grip and a pommel. Its unmistakable silhouette is a huge sword blade, not a gun.',
@@ -226,8 +226,8 @@ const GAME_CONTENT_REFERENCE_SHAPES = {
     exclusions: 'pistol, gun, firearm, rifle, shotgun, sword, blade, bow, spear, axe, shield, full character, mannequin, human body'
   },
   gloves: {
-    identity: 'ONE PAIR of highly detailed fantasy ARMORED GAUNTLETS, both left and right gloves fully visible as separate objects. Each glove must have a complete readable construction: five individually shaped armored fingers with visible segmented finger plates and joint gaps; distinct thumb; articulated knuckle plates; a broad dorsal hand plate covering the back of the hand; layered side plates; a clearly separate wrist cuff/bracelet with layered armor. Show the full fingers from fingertips to wrist on BOTH gloves. Fine seams, rivets, overlapping metal plates and small functional joints must be visible. These are wearable gloves, not mittens, not fists, and not bare human hands. Do not show a weapon or a full character.',
-    exclusions: 'pistol, gun, firearm, rifle, shotgun, sword, blade, bow, spear, axe, shield, full character, mannequin, human arms, bare human skin, exposed flesh, human forearms, clenched fists, mitten-shaped gloves, missing fingers, fused fingers, extra hands, extra arms'
+    identity: 'ONE matching pair of complete fantasy ARMORED GAUNTLETS. Show two full wearable gloves, each as one connected object from wrist cuff to fingertips. Each glove has a complete palm and backhand, one thumb and four separate armored fingers attached to the hand, visible segmented finger plates, knuckle protection, a broad dorsal hand plate and a layered wrist cuff. Keep the five digits distinct and fully formed on BOTH gloves. Add clear seams, rivets and overlapping armor plates without hiding the hand shape. Do not show a weapon or a full character.',
+    exclusions: 'pistol, gun, firearm, rifle, shotgun, sword, blade, bow, spear, axe, shield, full character, mannequin, bare human skin, exposed flesh, human arms, human forearms, clenched fists, extra hands, extra arms, floating hands, disconnected armor pieces'
   },
   legs: {
     identity: 'ONE matching pair of fantasy LEG ARMOR, with two separate leg guards or greaves, knee protection and shin plates. Do not show a weapon or a full character.',
@@ -250,7 +250,7 @@ const GAME_CONTENT_REFERENCE_SHAPES = {
 
 
 const GAME_CONTENT_REFERENCE_VIEWS = {
-  sword: 'LOCKED VIEW: strict flat side profile of the entire sword, horizontal left-to-right, pointed blade tip on the LEFT and pommel/grip on the RIGHT, camera perpendicular to the flat blade face, straight level axis, almost orthographic, only a tiny amount of depth visible. No diagonal tilt, no dramatic rotation, no foreshortening.',
+  sword: 'VIEW: one complete traditional longsword in a clean side profile, laid horizontally. The pointed steel blade extends to the LEFT; at the RIGHT end show the crossguard, a clearly separate leather-wrapped grip and the pommel. Keep the entire connected sword inside the image, camera perpendicular to the blade, with no dramatic perspective.',
   greatsword: 'LOCKED VIEW: strict flat side profile of the entire greatsword, horizontal left-to-right, blade tip LEFT and long handle/pommel RIGHT, camera perpendicular to the broad blade face, straight level axis, almost orthographic. No diagonal tilt, no dramatic rotation, no foreshortening.',
   daggers: 'LOCKED VIEW: show exactly two separate daggers side by side, parallel and horizontal, both tips pointing LEFT and both handles on the RIGHT, equal scale and fully visible, flat side profiles, camera perpendicular to the blades. No crossed blades, no diagonal placement, no perspective distortion.',
   bow: 'LOCKED VIEW: one bow standing perfectly upright, top limb up and lower limb down, bowstring clearly visible connecting both tips, front view with a nearly orthographic camera. No diagonal tilt, no extreme perspective.',
@@ -260,7 +260,7 @@ const GAME_CONTENT_REFERENCE_VIEWS = {
   mace: 'LOCKED VIEW: one complete mace upright, striking head at the TOP and handle extending straight down, front/side profile, nearly orthographic, full length visible. No diagonal tilt.',
   helmet: 'LOCKED VIEW: one helmet facing directly toward the camera, front view, level and symmetrical, eye/visor opening facing forward, nearly orthographic. No tilted camera and no dramatic rotation.',
   chest: 'LOCKED VIEW: one breastplate facing directly toward the camera, straight-on frontal view, upright and symmetrical, neck opening at the TOP and waist edge at the BOTTOM, nearly orthographic. No three-quarter twist or dramatic angle.',
-  gloves: 'LOCKED VIEW: exactly one matching pair of armored gauntlets, each fully visible and clearly separated, arranged side by side with a small gap. Keep the wrists generally toward the TOP and fingers toward the BOTTOM. Allow a subtle natural 10-to-15-degree opposing tilt and slight independent angle so the left and right glove silhouettes and finger plates are easy to distinguish; do not overlap them. Show the armored back of each hand and all five fingers clearly. Mild three-quarter product angle is allowed only for revealing layered armor depth; keep both gloves at equal scale. No floating extra hands, no cropped fingers, no dramatic perspective.',
+  gloves: 'VIEW: exactly two complete armored gloves, side by side with a small clear gap. Show each full glove from wrist cuff to all fingertips; all five digits on each glove must be present and attached to its palm. Keep wrists toward the TOP and fingers toward the BOTTOM, with only a slight natural opposing tilt so each glove is distinguishable. Show the armored back of each hand and enough side depth to read the plates. Equal scale, neither glove overlapping or cropped.',
   legs: 'LOCKED VIEW: one matching pair of leg armor pieces standing upright side by side, knee sections at the TOP and shin guards down, front view, parallel alignment and equal scale. No crossed legs, no diagonal tilt.',
   boots: 'LOCKED VIEW: exactly one matching pair of armored boots side by side, both toes pointing toward the camera, upright on the same level baseline, mild front view, equal scale and spacing. No walking pose, no tilted camera.',
   shield: 'LOCKED VIEW: one shield upright and facing directly toward the camera, centered symmetrical frontal view, top edge level, almost orthographic, full outline visible. No dramatic rotation or perspective.',
@@ -997,21 +997,19 @@ async function handleApi(req, res, url) {
       const negativePrompt = [
         'paper, sheet of paper, parchment, blueprint, sketch, drawing, illustration, poster, frame, border, card, packaging, product box, background scenery, environment, landscape, battlefield, desert, sand, dirt, grass, rocks, floor, ground plane, table, pedestal, horizon, sky, room, architecture, props, extra objects, cast shadow, long shadow, reflection on background, textured backdrop, gradient background, cluttered background, multiple objects, duplicate item, cropped object, cut off, human, person, character holding weapon, mannequin, collage, grid, multiple panels, text, logo, watermark, blurry, low detail, plastic look, toy look, dynamic action pose, dutch angle, extreme perspective, foreshortening, diagonal tilt, rotated object',
         shape.exclusions,
-        item.subtype === 'gloves' ? 'bare human hands, exposed skin, human fingers, human arms, human forearms' : 'separate human hands, fingers, arms'
+        item.subtype === 'gloves' ? 'bare skin, exposed human skin, human arms, human forearms, extra hands, extra arms, floating hands' : 'separate human hands, fingers, arms'
       ].filter(Boolean).join(', ');
       const localPrompt = [
         'Registered equipment type: ' + typeLabel + '. Registered subtype: ' + subtypeLabel + '.',
         shape.identity,
         referenceView,
-        item.subtype === 'sword' ? 'SWORD PART VISIBILITY CHECK: show a long broad metal blade taking roughly 70 percent of the full length; a distinct crossguard; a separate dark leather-wrapped grip long enough for a hand to hold; and a clearly visible pommel at the far end. The grip must be a separate non-blade section between guard and pommel, fully inside the frame.' : '',
-        item.subtype === 'gloves' ? 'GAUNTLET DETAIL VISIBILITY CHECK: do not simplify into smooth mittens. On EACH glove show five individually articulated finger segments, a separate thumb, visible knuckle plates, layered dorsal hand armor, small joint gaps, side plates, seams, rivets and a distinct layered wrist cuff. Both gloves must show all fingers completely.' : '',
         'Create a clean isolated game-asset reference, not an action scene or concept-art composition.',
         cleanText(visual.materials, 160),
         cleanText(visual.colors, 160),
         cleanText(visual.details, 360),
         cleanText(item.description, 220),
         extraPrompt,
-        'FINAL LOCK — CATEGORY, REQUIRED PARTS AND CAMERA OVERRIDE ALL OTHER WORDING: ' + shape.identity + ' ' + referenceView + ' All required structural parts must be fully visible and separately readable. Descriptive text may change materials, colors and small decoration, but never remove required parts, simplify the silhouette, change object count or override the camera view.',
+        'FINAL CHECK: keep the selected equipment category and its view. Show the entire object with all main structural parts attached, distinct and fully inside the frame. Design notes may add surface decoration but must not replace or remove the object's basic construction.',
         'one single premium fantasy game equipment asset only, no scene and no presentation board, complete object fully visible, centered with wide clear margins, object occupies about 70 percent of the frame, isolated catalog cutout, uniform solid chroma green background (#00FF00), perfectly flat evenly colored background with no texture, gradient, paper, floor or horizon, no cast shadow or reflection outside the object, high-end AAA video game asset render, physically based realistic materials, fine surface microdetail, crisp crafted edges, clean readable silhouette, intricate but coherent design, sharp focus, balanced studio lighting on the object'
       ].filter(Boolean).join(', ');
       const generated = await generateImageWithComfyUI(localPrompt, negativePrompt, item.name);

@@ -110,8 +110,10 @@ class DevForgeIsolateObject:
             if largest:
                 keep = np.zeros(count, dtype=np.uint8)
                 for component_id in range(1, count):
+                    # Keep small disconnected armor details (finger tips, rivets,
+                    # plate edges) instead of deleting them as segmentation noise.
                     if stats[component_id, cv2.CC_STAT_AREA] >= max(
-                        24, int(largest * 0.003)
+                        12, int(largest * 0.0002)
                     ):
                         keep[component_id] = 1
                 foreground = keep[components]

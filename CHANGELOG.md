@@ -1,3 +1,9 @@
+# 0.5.22 — 09/12/2026
+
+- Simplificado o prompt de espada para recuperar a leitura de uma espada medieval convencional: lâmina longa, guarda, empunhadura de couro separada e pomo. Mantida a vista horizontal com ponta à esquerda.
+- Reescritas as instruções de luvas para descrever duas peças completas e conectadas; removidas proibições negativas que citavam dedos humanos e dedos ausentes/fundidos.
+- Reduzido o descarte de componentes pequenos na máscara alfa de 0,3% para 0,02% da maior região (mínimo de 12 pixels), preservando detalhes separados sem alterar a geração nem instalar dependências.
+
 # 0.5.21 — 09/12/2026
 
 - Reforçadas instruções finais específicas para garantir que a espada mostre a empunhadura de couro separada da lâmina, além da guarda e do pomo.

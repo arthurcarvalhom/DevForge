@@ -1,4 +1,12 @@
-# Game Content Studio — versão 0.5.21
+# Game Content Studio — versão 0.5.22
+
+## Silhueta mais simples e preservação de detalhes (0.5.22)
+
+- O prompt de espada foi simplificado para uma espada medieval tradicional com lâmina, guarda, cabo de couro e pomo em perfil horizontal.
+- O prompt de luvas não usa mais termos negativos como "human fingers"; cada peça é descrita como uma luva blindada inteira, com dedos presos à palma.
+- A segmentação transparente mantém componentes menores, reduzindo o risco de apagar detalhes separados de armaduras.
+
+
 
 ## Estrutura completa de armas e armaduras (0.5.20)
 
