@@ -170,6 +170,35 @@ try {
         throw "A versão baixada do nó mudou e a adaptação DirectML não pôde ser aplicada com segurança."
     }
 
+    # ComfyUI 0.3.x does not include comfy_api.latest. Use the legacy custom
+    # node type protocol and pass trimesh objects directly to the GLB exporter.
+    $meshImportPattern = '(?m)^from comfy_api\.latest\._util\.geometry_types import MESH\r?\n'
+    $initText = [regex]::Replace($initText, $meshImportPattern, "")
+    $initText = $initText.Replace("RETURN_TYPES = (MESH,)", 'RETURN_TYPES = ("MESH",)')
+    $initText = $initText.Replace("return (mesh_out,)", "return (meshes,)")
+    if ($initText.Contains("comfy_api.latest._util.geometry_types") -or
+        $initText.Contains("RETURN_TYPES = (MESH,)") -or
+        $initText.Contains("return (mesh_out,)")) {
+        throw "Não consegui adaptar o nó TripoSR para a API legada do ComfyUI."
+    }
+    Set-Content -LiteralPath $nodeInit -Value $initText -Encoding UTF8
+
+    $systemPath = Join-Path $nodePath "tsr\system.py"
+    $systemText = Get-Content -LiteralPath $systemPath -Raw
+    $systemText = [regex]::Replace($systemText, $meshImportPattern, "")
+    $legacyMeshMethod = '(?ms)^    def trimesh_list_to_comfy_mesh\(self, meshes\):.*?(?=^    def trimesh_list_to_comfy_mesh_with_colors\(self, meshes\):)'
+    if ([regex]::IsMatch($systemText, $legacyMeshMethod)) {
+        $systemText = [regex]::Replace($systemText, $legacyMeshMethod, "    def trimesh_list_to_comfy_mesh(self, meshes):" + [Environment]::NewLine + "        return meshes" + [Environment]::NewLine + [Environment]::NewLine)
+    }
+    $legacyColorMethod = '(?ms)^    def trimesh_list_to_comfy_mesh_with_colors\(self, meshes\):.*\z'
+    if ([regex]::IsMatch($systemText, $legacyColorMethod)) {
+        $systemText = [regex]::Replace($systemText, $legacyColorMethod, "    def trimesh_list_to_comfy_mesh_with_colors(self, meshes):" + [Environment]::NewLine + "        return meshes" + [Environment]::NewLine)
+    }
+    if ($systemText.Contains("comfy_api.latest._util.geometry_types")) {
+        throw "Não consegui remover a dependência da nova API de geometria do ComfyUI."
+    }
+    Set-Content -LiteralPath $systemPath -Value $systemText -Encoding UTF8
+
     $isoPath = Join-Path $nodePath "tsr\models\isosurface.py"
     $isoText = Get-Content -LiteralPath $isoPath -Raw
     $oldTensorConvert = "level.detach().cpu() if level.is_cuda else level.detach()"
