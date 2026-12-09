@@ -1,3 +1,9 @@
+# 0.5.8 — 09/12/2026
+
+- O inicializador do DevForge verifica se o ComfyUI local já está respondendo e, caso contrário, inicia-o em segundo plano com DirectML.
+- Adicionados scripts para iniciar e encerrar com segurança somente a instância do ComfyUI gerenciada pelo DevForge.
+- Os logs do ComfyUI iniciado pelo DevForge ficam em `data/comfyui.log` e `data/comfyui-error.log`.
+
 # 0.5.7 — 08/12/2026
 
 - Integrada a reconstrução de imagem para 3D com TripoSR dentro do ComfyUI local.
