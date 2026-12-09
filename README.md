@@ -1,4 +1,4 @@
-# DevForge — Preview 0.5.10
+# DevForge — Preview 0.5.11
 
 Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio** e a integração local com o ATLAS. O Game Content Studio pode gerar rascunhos de armas e armaduras por descrição ou ideia aleatória, mantendo conversas de geração separadas da conversa geral do assistente. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração de referências e a reconstrução 3D usam o ComfyUI local. O 3D usa TripoSR e não depende de APIs pagas.
 
@@ -11,6 +11,13 @@ Protótipo local de um workspace para desenvolvedores de jogos. A página inicia
 5. Para encerrar, clique duas vezes em `ENCERRAR_DEVFORGE.bat`.
 
 O encerrador valida os processos e para somente o servidor DevForge e a instância do ComfyUI iniciada pelo próprio DevForge; instâncias do ComfyUI abertas manualmente, o ATLAS e outros processos Node.js não são encerrados. Os registros e logs ficam na pasta local `data/`. Não é necessário executar `npm install`.
+
+## Novidades 0.5.11
+
+- As imagens de referência do Game Content Studio passam por isolamento local do objeto e são salvas como PNG com transparência, sem cenário, chão ou areia.
+- A etapa TripoSR recebe a máscara do objeto; referências antigas sem transparência passam por uma tentativa local de separação do fundo.
+- Adicionado o nó local de isolamento com OpenCV; o instalador instala a dependência somente quando ela estiver ausente.
+- Atualizados servidor, package.json, barra lateral, rodapé e identificadores de cache para 0.5.11.
 
 ## Novidades 0.5.10
 
@@ -179,4 +186,4 @@ O servidor escuta somente em `127.0.0.1`. Esta versão é um protótipo local de
 
 ## Geração local de referência e 3D (0.5.7)
 
-A referência 2D é gerada pelo ComfyUI local. A reconstrução 3D usa TripoSR instalado no próprio ComfyUI: o DevForge envia a imagem aprovada ao servidor local, acompanha o workflow e salva o GLB como asset separado. Execute `INSTALAR_3D_LOCAL.bat` com o ComfyUI fechado, depois reinicie o ComfyUI e o DevForge. O fluxo inicial usa resolução 128 e chunk 512 para reduzir memória; a compatibilidade efetiva com RX 580/DirectML e 8 GB de RAM ainda precisa ser confirmada no primeiro teste. Nenhuma API paga é usada.
+A referência 2D é gerada pelo ComfyUI local. Antes de ser salva, o DevForge tenta isolar automaticamente o equipamento e grava a imagem como PNG transparente. A reconstrução 3D usa TripoSR com a máscara do objeto; referências antigas sem transparência também passam por uma tentativa local de separação do fundo. Execute `INSTALAR_3D_LOCAL.bat` com o ComfyUI fechado, depois reinicie o ComfyUI e o DevForge. O fluxo inicial usa resolução 128 e chunk 512 para reduzir memória; a compatibilidade efetiva com RX 580/DirectML e 8 GB de RAM ainda precisa ser confirmada no primeiro teste. Nenhuma API paga é usada.
