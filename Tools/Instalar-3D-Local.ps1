@@ -106,7 +106,7 @@ print(" ".join(missing))
 '@
 
 try {
-    [System.IO.File]::WriteAllText($probePath, $probeScript, (New-Object System.Text.UTF8Encoding($false)))
+    [System.IO.File]::WriteAllText($probePath, $probeScript)
     Push-Location $ComfyRoot
     try {
         $probeOutput = @(& $python $probePath 2>&1)
