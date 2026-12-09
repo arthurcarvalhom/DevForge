@@ -1924,10 +1924,13 @@ function updateExportCenterSummary() {
     return total + versions.reduce((sum, version) => sum + Number(version.size || 0), 0);
   }, 0);
   const expectedBytes = history ? allVersions : currentBytes;
+  const exceedsLimit = expectedBytes > 2 * 1024 * 1024 * 1024;
 
-  $('#export-project-summary').textContent = project
-    ? project.description || 'Projeto selecionado para exportação.'
-    : 'Crie ou selecione um projeto para preparar o pacote.';
+  $('#export-project-summary').textContent = !project
+    ? 'Crie ou selecione um projeto para preparar o pacote.'
+    : exceedsLimit
+      ? 'A estimativa ultrapassa 2 GB. Desmarque o histórico de versões ou divida o projeto antes de exportar.'
+      : project.description || 'Projeto selecionado para exportação.';
   $('#export-stat-items').textContent = project ? String(items.length) : '—';
   $('#export-stat-assets').textContent = project ? String(assets.length) : '—';
   $('#export-stat-size').textContent = project ? formatBytes(expectedBytes) : '—';
@@ -1938,9 +1941,10 @@ function updateExportCenterSummary() {
   download.href = project
     ? '/api/projects/' + encodeURIComponent(project.id) + '/export?history=' + (history ? 'true' : 'false')
     : '#';
-  download.setAttribute('aria-disabled', project ? 'false' : 'true');
-  download.classList.toggle('is-disabled', !project);
-  download.tabIndex = project ? 0 : -1;
+  const disabled = !project || exceedsLimit;
+  download.setAttribute('aria-disabled', disabled ? 'true' : 'false');
+  download.classList.toggle('is-disabled', disabled);
+  download.tabIndex = disabled ? -1 : 0;
 }
 
 function bindEvents() {
@@ -2185,6 +2189,7 @@ async function init() {
   try {
     await Promise.all([loadProjects(), loadAssets()]);
     await loadGameContent();
+    renderExportCenter();
   } catch (error) {
     toast(`Não foi possível carregar os dados: ${error.message}`, 'error');
   }

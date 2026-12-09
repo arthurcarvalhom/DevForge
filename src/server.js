@@ -495,9 +495,9 @@ function buildGameContentExportCsv(items) {
       item.folderPath, item.createdAt, item.updatedAt
     ];
   });
-  return '\\uFEFF' + [headers, ...rows]
+  return '\uFEFF' + [headers, ...rows]
     .map(row => row.map(csvExportCell).join(';'))
-    .join('\\r\\n');
+    .join('\r\n');
 }
 
 function contentTypeFor(fileName, fallback = 'application/octet-stream') {
@@ -1189,7 +1189,12 @@ async function handleApi(req, res, url) {
         'utf8'
       );
 
-      const safeProjectName = safeExportFileName(project.name).replace(/\s+/g, '-');
+      const safeProjectName = safeExportFileName(project.name)
+        .normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^A-Za-z0-9_-]+/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '') || 'projeto';
       const archiveName = 'DevForge-' + safeProjectName + '-' +
         new Date().toISOString().slice(0, 10) + '.zip';
       const archivePath = path.join(temporaryDirectory, archiveName);
