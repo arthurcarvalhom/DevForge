@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101218" />
-  <meta name="devforge-version" content="0.5.49" />
+  <meta name="devforge-version" content="0.5.50" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.49" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.49-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.50" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.50-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -32,7 +32,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.49</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.50</span></div>
       </div>
     </aside>
 
@@ -167,9 +167,10 @@
               <li><strong>manifest.json</strong> — projeto, itens, atributos e vínculos entre assets.</li>
               <li><strong>game-content.csv</strong> — planilha para consultar ou tratar os dados.</li>
               <li><strong>assets/</strong> — imagens, modelos 3D e demais arquivos do projeto.</li>
+              <li><strong>unreal/</strong> — CSV para DataTable, estrutura C++ e mapa dos assets.</li>
               <li><strong>README.txt</strong> — guia da estrutura exportada.</li>
             </ul>
-            <div class="export-info-note">Por padrão, exportamos somente a versão atual de cada asset. O histórico completo é opcional. Configurações privadas, arquivos .env, banco local e conversas do ATLAS nunca entram no pacote.</div>
+            <div class="export-info-note">Por padrão, exportamos somente a versão atual de cada asset. O histórico completo é opcional. Configurações privadas, arquivos .env, banco local e conversas do ATLAS nunca entram no pacote. O preset Unreal prepara a DataTable; a ligação automática dos modelos e imagens como referências UAsset ainda não está implementada.</div>
           </aside>
         </div>
         <div class="tip-banner export-tip"><div class="tip-symbol">◇</div><div><strong>Seus arquivos continuam no DevForge</strong><p>A exportação cria uma cópia portátil. Ela não move, apaga ou altera os assets originais do projeto.</p></div></div>
@@ -197,7 +198,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.5.49</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.5.50</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -410,6 +411,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.49-ui" defer></script>
+  <script src="/app.js?v=0.5.50-ui" defer></script>
 </body>
 </html>

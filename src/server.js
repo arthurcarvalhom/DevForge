@@ -27,7 +27,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
 const MAX_PROJECT_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
-const APP_VERSION = '0.5.49';
+const APP_VERSION = '0.5.50';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -502,6 +502,158 @@ function buildGameContentExportCsv(items) {
   return '\uFEFF' + [headers, ...rows]
     .map(row => row.map(csvExportCell).join(';'))
     .join('\r\n');
+}
+
+
+function unrealCsvCell(value) {
+  const text = value === null || value === undefined ? '' : String(value);
+  return '"' + text.replaceAll('"', '""') + '"';
+}
+
+function unrealRowName(item) {
+  const slug = safeExportFileName(item.name || 'Item')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9_]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 52) || 'Item';
+  const stableId = String(item.id || '').replace(/[^A-Za-z0-9]/g, '').slice(-12) || 'semid';
+  return slug + '_' + stableId;
+}
+
+function buildUnrealGameContentCsv(items) {
+  const headers = [
+    'Name', 'DevForgeId', 'ProjectId', 'ContentType', 'Subtype', 'Rarity', 'Description',
+    'Damage', 'AttackSpeed', 'Range', 'Weight', 'Defense',
+    'PhysicalResistance', 'MagicResistance', 'CriticalChance',
+    'RequiredLevel', 'RequiredStrength', 'RequiredDexterity', 'RequiredIntelligence',
+    'Materials', 'Colors', 'VisualDetails',
+    'ModelAssetId', 'ImageAssetId', 'GenerationBaseImageAssetId', 'AssetFolder'
+  ];
+  const rows = items.map(item => {
+    const stats = item.stats || {};
+    const requirements = item.requirements || {};
+    const visual = item.visual || {};
+    return [
+      unrealRowName(item), item.id, item.projectId, item.type, item.subtype,
+      item.rarity, item.description || '',
+      Number(stats.damage) || 0, Number(stats.attackSpeed) || 0,
+      Number(stats.range) || 0, Number(stats.weight) || 0,
+      Number(stats.defense) || 0, Number(stats.physicalResistance) || 0,
+      Number(stats.magicResistance) || 0, Number(stats.criticalChance) || 0,
+      Number(requirements.level) || 0, Number(requirements.strength) || 0,
+      Number(requirements.dexterity) || 0, Number(requirements.intelligence) || 0,
+      visual.materials || '', visual.colors || '', visual.details || '',
+      item.linkedAssetId || '', item.linkedImageAssetId || '',
+      item.generationBaseImageAssetId || '',
+      item.folderPath || gameContentFolderPath(item.type, item.subtype, item.name)
+    ];
+  });
+  return '\uFEFF' + [headers, ...rows].map(row => row.map(unrealCsvCell).join(',')).join('\r\n');
+}
+
+function buildUnrealAssetMappingCsv(assets) {
+  const headers = [
+    'AssetId', 'DisplayName', 'Category', 'Version', 'IsCurrent',
+    'File', 'OriginalName', 'MimeType', 'SizeBytes', 'Creator',
+    'Source', 'License', 'VirtualFolder'
+  ];
+  const rows = [];
+  for (const asset of assets) {
+    for (const version of asset.versions || []) {
+      rows.push([
+        asset.id, asset.displayName || asset.name, asset.category,
+        version.version, version.current ? 'true' : 'false',
+        version.file, version.originalName || version.name,
+        version.mimeType, version.size, asset.creator || '',
+        asset.source || '', asset.license || '', asset.folderPath || ''
+      ]);
+    }
+  }
+  return '\uFEFF' + [headers, ...rows].map(row => row.map(unrealCsvCell).join(',')).join('\r\n');
+}
+
+function buildUnrealGameContentRowHeader() {
+  return [
+    '#pragma once',
+    '',
+    '#include "CoreMinimal.h"',
+    '#include "Engine/DataTable.h"',
+    '#include "FDevForgeGameContentRow.generated.h"',
+    '',
+    'USTRUCT(BlueprintType)',
+    'struct FDevForgeGameContentRow : public FTableRowBase',
+    '{',
+    '    GENERATED_BODY()',
+    '',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") FString DevForgeId;',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") FString ProjectId;',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") FString ContentType;',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") FString Subtype;',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") FString Rarity;',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") FString Description;',
+    '',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") float Damage = 0.0f;',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") float AttackSpeed = 0.0f;',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") float Range = 0.0f;',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") float Weight = 0.0f;',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") float Defense = 0.0f;',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") float PhysicalResistance = 0.0f;',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") float MagicResistance = 0.0f;',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") float CriticalChance = 0.0f;',
+    '',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") int32 RequiredLevel = 0;',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") int32 RequiredStrength = 0;',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") int32 RequiredDexterity = 0;',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") int32 RequiredIntelligence = 0;',
+    '',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") FString Materials;',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") FString Colors;',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") FString VisualDetails;',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") FString ModelAssetId;',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") FString ImageAssetId;',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") FString GenerationBaseImageAssetId;',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") FString AssetFolder;',
+    '};',
+    ''
+  ].join('\r\n');
+}
+
+function buildUnrealImportReadme() {
+  return [
+    'DEVFORGE — PRESET DE IMPORTAÇÃO PARA UNREAL ENGINE 5',
+    '',
+    'CONTEÚDO',
+    '- GameContent.csv: tabela CSV para importar como DataTable.',
+    '- FDevForgeGameContentRow.h: estrutura C++ correspondente às colunas da tabela.',
+    '- AssetMapping.csv: relação entre IDs do DevForge, arquivos exportados e versões.',
+    '',
+    'PASSO 1 — ADICIONAR A ESTRUTURA C++',
+    '1. Feche o Unreal Editor.',
+    '2. Copie FDevForgeGameContentRow.h para Source/<SeuModulo>/Public/ no projeto Unreal.',
+    '3. Compile o projeto C++ e abra novamente o Unreal Editor.',
+    '4. A estrutura FDevForgeGameContentRow deverá aparecer na lista de tipos de linha.',
+    '',
+    'PASSO 2 — IMPORTAR A DATATABLE',
+    '1. No Content Browser, navegue até a pasta onde deseja guardar os dados.',
+    '2. Clique em Import e selecione GameContent.csv.',
+    '3. Escolha DataTable e use FDevForgeGameContentRow como Row Type.',
+    '4. Abra a tabela e confira as linhas importadas.',
+    '',
+    'CUIDADOS IMPORTANTES',
+    '- A primeira coluna Name cria o identificador de cada linha e termina com parte do ID estável do DevForge.',
+    '- Os cabeçalhos correspondem às propriedades UPROPERTY do header C++.',
+    '- Campos numéricos opcionais são exportados como zero.',
+    '- ModelAssetId e ImageAssetId são IDs do DevForge, não referências automáticas a UObjects nem caminhos /Game/.',
+    '- Use AssetMapping.csv para localizar os arquivos e importar os modelos/imagens ao Content Browser.',
+    '- A ligação automática a Static Mesh, Texture ou Soft Object exigirá um futuro importador/plugin da Unreal.',
+    '- AssetFolder é o caminho virtual do DevForge, não um diretório /Game/ criado automaticamente.',
+    '- Balanceamento, inventário, equipagem e fórmulas de gameplay continuam sob responsabilidade do jogo.',
+    '',
+    'VERSÃO DO FORMATO: 1',
+    'FLUXO: DataTable com FTableRowBase.',
+    ''
+  ].join('\r\n');
 }
 
 function contentTypeFor(fileName, fallback = 'application/octet-stream') {
@@ -1173,6 +1325,16 @@ async function handleApi(req, res, url) {
         buildGameContentExportCsv(projectItems),
         'utf8'
       );
+
+      const unrealDirectory = path.join(packageDirectory, 'unreal');
+      await fsp.mkdir(unrealDirectory, { recursive: true });
+      await Promise.all([
+        fsp.writeFile(path.join(unrealDirectory, 'GameContent.csv'), buildUnrealGameContentCsv(projectItems), 'utf8'),
+        fsp.writeFile(path.join(unrealDirectory, 'AssetMapping.csv'), buildUnrealAssetMappingCsv(exportedAssets), 'utf8'),
+        fsp.writeFile(path.join(unrealDirectory, 'FDevForgeGameContentRow.h'), buildUnrealGameContentRowHeader(), 'utf8'),
+        fsp.writeFile(path.join(unrealDirectory, 'README-IMPORT.txt'), buildUnrealImportReadme(), 'utf8')
+      ]);
+
       await fsp.writeFile(
         path.join(packageDirectory, 'README.txt'),
         [
@@ -1183,6 +1345,7 @@ async function handleApi(req, res, url) {
           'manifest.json: dados estruturados, assets, versões e caminhos relativos dos arquivos.',
           'game-content.csv: tabela dos itens cadastrados no Game Content Studio.',
           'assets/: arquivos exportados, organizados por identificador de asset e versão.',
+          'unreal/: preset de DataTable para Unreal Engine 5, estrutura C++ e mapa de assets.',
           '',
           'Os campos linkedAssetId, linkedImageAssetId e generationBaseImageAssetId',
           'no manifest.json apontam para os assets correspondentes na lista "assets".',

@@ -123,6 +123,33 @@ try {
   Assert-True ($exportedItem.generationBaseImageAssetId -eq $imageAsset.id) 'O vínculo com a imagem-base foi perdido.'
   Assert-True (Test-Path (Join-Path $defaultFolder 'game-content.csv')) 'O CSV não foi incluído.'
   Assert-True (Test-Path (Join-Path $defaultFolder 'README.txt')) 'O README do pacote não foi incluído.'
+
+  $unrealFolder = Join-Path $defaultFolder 'unreal'
+  $unrealCsvPath = Join-Path $unrealFolder 'GameContent.csv'
+  $unrealHeaderPath = Join-Path $unrealFolder 'FDevForgeGameContentRow.h'
+  $unrealMapPath = Join-Path $unrealFolder 'AssetMapping.csv'
+  $unrealGuidePath = Join-Path $unrealFolder 'README-IMPORT.txt'
+  Assert-True (Test-Path $unrealCsvPath) 'O preset Unreal não incluiu GameContent.csv.'
+  Assert-True (Test-Path $unrealHeaderPath) 'O preset Unreal não incluiu o header C++.'
+  Assert-True (Test-Path $unrealMapPath) 'O preset Unreal não incluiu o mapa dos assets.'
+  Assert-True (Test-Path $unrealGuidePath) 'O preset Unreal não incluiu as instruções.'
+
+  $unrealRows = @(Import-Csv -Path $unrealCsvPath -Delimiter ',' -Encoding utf8)
+  Assert-True ($unrealRows.Count -eq 1) 'O CSV da Unreal não tem uma linha por item.'
+  Assert-True ($unrealRows[0].Name -like 'Espada_Export_Smoke_*') 'A coluna Name não gerou a chave estável esperada.'
+  Assert-True ($unrealRows[0].DevForgeId -eq $itemResult.item.id) 'DevForgeId não corresponde ao item original.'
+  Assert-True ([double]::Parse($unrealRows[0].Damage, [Globalization.CultureInfo]::InvariantCulture) -eq 42) 'O dano não foi exportado corretamente.'
+  Assert-True ($unrealRows[0].ModelAssetId -eq $modelAsset.id) 'O CSV da Unreal perdeu o ID do modelo.'
+  Assert-True ($unrealRows[0].ImageAssetId -eq $imageAsset.id) 'O CSV da Unreal perdeu o ID da imagem.'
+
+  $unrealHeader = Get-Content $unrealHeaderPath -Raw
+  Assert-True ($unrealHeader.Contains('struct FDevForgeGameContentRow : public FTableRowBase')) 'O header Unreal não deriva de FTableRowBase.'
+  Assert-True ($unrealHeader.Contains('float Damage')) 'O header Unreal não declara o campo Damage.'
+  Assert-True ($unrealHeader.Contains('FString ModelAssetId')) 'O header Unreal não declara o campo ModelAssetId.'
+
+  $unrealMapRows = @(Import-Csv -Path $unrealMapPath -Delimiter ',' -Encoding utf8)
+  Assert-True (($unrealMapRows | Where-Object { $_.AssetId -eq $modelAsset.id -and $_.IsCurrent -eq 'true' }).Count -eq 1) 'O mapa Unreal não identifica a versão atual do modelo.'
+  Assert-True (($unrealMapRows | Where-Object { $_.AssetId -eq $imageAsset.id }).Count -eq 1) 'O mapa Unreal não inclui a imagem de referência.'
   $csv = [System.IO.File]::ReadAllText((Join-Path $defaultFolder 'game-content.csv'))
   Assert-True ($csv.Contains('Espada Export Smoke')) 'O CSV não contém o item de teste.'
 
@@ -148,7 +175,7 @@ try {
     $archive.Dispose()
   }
 
-  Write-Host 'PASS: ZIP, manifesto, CSV, binários, vínculos e histórico validados.'
+  Write-Host 'PASS: ZIP, manifesto, CSV, binários, vínculos, histórico e preset Unreal DataTable validados.'
 } finally {
   if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
   $env:HOST = $oldHost

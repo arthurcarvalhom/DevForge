@@ -1,3 +1,9 @@
+# 0.5.50 — 09/12/2026
+
+- Adicionado preset Unreal Engine 5 ao ZIP do Export Center: CSV para DataTable, estrutura C++ `FDevForgeGameContentRow`, mapa CSV de assets e guia de importação.
+- Os cabeçalhos correspondem às propriedades UPROPERTY do header e a primeira coluna `Name` gera identificadores estáveis por item.
+- IDs de assets e caminhos relativos são preservados; associação automática a UObjects/UAssets não é prometida.
+
 # 0.5.49 — 09/12/2026
 
 - Adicionado o Export Center com pacote ZIP contendo `manifest.json`, `game-content.csv`, `README.txt` e os arquivos binários do projeto.
