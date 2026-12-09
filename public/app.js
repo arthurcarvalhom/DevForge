@@ -425,7 +425,7 @@ function syncModelGenerationControls() {
       : 'O TripoSR do ComfyUI não está pronto. Confira a instalação local do gerador 3D.');
   } else {
     status.textContent = selectedEngine === 'modelado'
-      ? 'Pronto. O Modelado receberá a referência aprovada e criará um GLB local via ONNX/DirectML. Antes disso, o DevForge libera os modelos do ComfyUI; aguarde qualquer geração 2D terminar. Na primeira execução, baixa cerca de 1,0 GB no modo GPU ou 1,85 GB no modo CPU.'
+      ? 'Pronto. O Modelado receberá a referência aprovada e criará um GLB local via ONNX/DirectML. Antes disso, o DevForge solicita ao ComfyUI que descarregue os modelos; aguarde qualquer geração 2D terminar. Na primeira execução, baixa cerca de 1,0 GB no modo GPU ou 1,85 GB no modo CPU.'
       : 'Pronto. O TripoSR do ComfyUI receberá a referência aprovada e criará um GLB local.';
   }
 }
@@ -557,7 +557,7 @@ async function generateGameContentModel(itemId) {
   button.disabled = true;
   button.textContent = 'Gerando modelo 3D...';
   status.textContent = engine === 'modelado'
-    ? 'Preparando o Modelado local: o DevForge libera os modelos do ComfyUI e depois executa a reconstrução. O primeiro uso baixa cerca de 1,0 GB no modo GPU ou 1,85 GB no modo CPU. Feche ATLAS e outros programas pesados.'
+    ? 'Preparando o Modelado local: o DevForge solicita ao ComfyUI que descarregue os modelos e depois executa a reconstrução. O primeiro uso baixa cerca de 1,0 GB no modo GPU ou 1,85 GB no modo CPU. Feche ATLAS e outros programas pesados.'
     : 'Enviando a referência aprovada ao TripoSR no ComfyUI local. Em 8 GB de RAM, feche outros programas durante a geração.';
   try {
     await api('/api/game-content/' + encodeURIComponent(itemId) + '/generate-model?provider=' + engine, {
