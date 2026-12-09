@@ -459,6 +459,18 @@ async function releaseComfyUIResourcesForModelado() {
     );
   }
 
+  // ComfyUI 0.3.26 consumes /free flags only after a queue item has been processed.
+  // Queue a tiny PreviewImage so the idle worker wakes up, unloads models and runs GC.
+  for (const nodeName of ['EmptyImage', 'PreviewImage']) {
+    const response = await fetch(new URL('/object_info/' + nodeName, COMFYUI_BASE_URL), { signal: AbortSignal.timeout(4000) });
+    if (!response.ok) {
+      throw Object.assign(
+        new Error('O ComfyUI não disponibilizou os nós básicos para liberar a memória. A reconstrução 3D foi cancelada por segurança.'),
+        { statusCode: 503 }
+      );
+    }
+  }
+
   try {
     const freeResponse = await fetch(new URL('/free', COMFYUI_BASE_URL), {
       method: 'POST',
@@ -469,12 +481,76 @@ async function releaseComfyUIResourcesForModelado() {
     if (!freeResponse.ok) throw new Error('HTTP ' + freeResponse.status);
   } catch {
     throw Object.assign(
-      new Error('Não consegui liberar a memória dos modelos do ComfyUI. Reinicie o ComfyUI e tente novamente.'),
+      new Error('Não consegui solicitar a liberação dos modelos do ComfyUI. Reinicie o ComfyUI e tente novamente.'),
       { statusCode: 503 }
     );
   }
 
-  // ComfyUI releases cached models asynchronously on its next idle queue tick.
+  let releasePromptId = null;
+  try {
+    const promptResponse = await fetch(new URL('/prompt', COMFYUI_BASE_URL), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        client_id: 'devforge-memory-release',
+        prompt: {
+          '1': { class_type: 'EmptyImage', inputs: { width: 8, height: 8, batch_size: 1, color: 0 } },
+          '2': { class_type: 'PreviewImage', inputs: { images: ['1', 0] } }
+        }
+      }),
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!promptResponse.ok) throw new Error('HTTP ' + promptResponse.status);
+    const result = await promptResponse.json();
+    releasePromptId = result.prompt_id;
+    if (!releasePromptId) throw new Error('O ComfyUI não retornou um identificador para a tarefa de liberação.');
+  } catch {
+    throw Object.assign(
+      new Error('Não consegui executar a tarefa mínima para liberar a memória do ComfyUI. A geração 3D foi cancelada.'),
+      { statusCode: 503 }
+    );
+  }
+
+  const deadline = Date.now() + 30000;
+  let released = false;
+  while (Date.now() < deadline) {
+    try {
+      const historyResponse = await fetch(
+        new URL('/history/' + encodeURIComponent(releasePromptId), COMFYUI_BASE_URL),
+        { signal: AbortSignal.timeout(5000) }
+      );
+      if (historyResponse.ok) {
+        const history = await historyResponse.json();
+        const job = history?.[releasePromptId];
+        const executionError = (job?.status?.messages || []).find(entry =>
+          Array.isArray(entry) && entry[0] === 'execution_error'
+        );
+        if (executionError) {
+          throw Object.assign(
+            new Error('O ComfyUI não conseguiu concluir a liberação de memória: ' +
+              String(executionError[1]?.exception_message || executionError[1]?.exception_type || 'erro desconhecido').slice(0, 300)),
+            { statusCode: 503 }
+          );
+        }
+        if (job?.status?.completed === true) {
+          released = true;
+          break;
+        }
+      }
+    } catch (error) {
+      if (error.statusCode) throw error;
+    }
+    await new Promise(resolve => setTimeout(resolve, 300));
+  }
+
+  if (!released) {
+    throw Object.assign(
+      new Error('O ComfyUI não confirmou a liberação de memória dentro do limite. Reinicie-o e tente novamente.'),
+      { statusCode: 503 }
+    );
+  }
+
+  // The worker records history just before it unloads models and collects memory.
   await new Promise(resolve => setTimeout(resolve, 1500));
 }
 
