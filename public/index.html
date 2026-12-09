@@ -118,13 +118,7 @@
                 <option value="stability">Nuvem — Stability AI (usa créditos)</option>
               </select>
             </label>
-            <label class="field-label">Gerador
-          <select id="game-content-reference-provider-choice" class="image-provider-choice">
-            <option value="comfyui">Local — ComfyUI / RX 580</option>
-            <option value="stability">Nuvem — Stability AI (usa créditos)</option>
-          </select>
-        </label>
-        <label class="field-label">Orientação visual adicional <span class="optional">(opcional)</span>
+            <label class="field-label">Orientação visual adicional <span class="optional">(opcional)</span>
               <textarea id="game-content-image-prompt" rows="2" maxlength="900" placeholder="Ex.: vista de três quartos, fundo neutro, aço escurecido e detalhes em couro..."></textarea>
             </label>
             <button class="button button-primary" id="game-content-image-generate" type="button" disabled>Gerar imagem</button>
@@ -326,6 +320,12 @@
           <div><strong>Criar imagem de referência</strong><small>Gera uma imagem conceitual do equipamento e a associa a esta ficha.</small></div>
           <span class="content-reference-provider" id="game-content-reference-provider">Verificando serviço...</span>
         </div>
+        <label class="field-label">Gerador
+          <select id="game-content-reference-provider-choice" class="image-provider-choice">
+            <option value="comfyui">Local — ComfyUI / RX 580</option>
+            <option value="stability">Nuvem — Stability AI (usa créditos)</option>
+          </select>
+        </label>
         <label class="field-label">Orientação visual adicional <span class="optional">(opcional)</span>
           <textarea id="game-content-reference-prompt" rows="2" maxlength="900" placeholder="Ex.: vista frontal e três quartos, fundo cinza neutro, couro escuro nas articulações..."></textarea>
         </label>

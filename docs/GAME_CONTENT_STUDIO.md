@@ -54,7 +54,7 @@ O Asset Manager também oferece navegação pelas pastas virtuais dos arquivos. 
 - Clicar em um card abre a ficha detalhada em uma janela separada.
 - A ficha diferencia a imagem de referência (intenção visual) da prévia do modelo 3D associado (resultado atual).
 - A prévia 3D web funciona para GLB/glTF. Outros formatos continuam associados e podem ser abertos pelo Asset Manager.
-- A criação automática de imagens e malhas 3D ainda depende da integração de um provedor que realmente gere esses arquivos; a versão atual não apresenta botões falsos para essa função.
+- A geração de imagens de referência 2D já está integrada ao ComfyUI local; a geração de malhas/modelos 3D ainda depende de uma integração específica.
 
 ## Geração de imagem de referência (0.5.4)
 
