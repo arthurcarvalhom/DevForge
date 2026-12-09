@@ -278,23 +278,45 @@ function populateGameContentFolderFilter() {
 
 async function saveGameContentGenerationBaseImage() {
   const itemId = $('#game-content-detail-modal').dataset.itemId;
-  const item = state.gameContent.find(entry => entry.id === itemId);
+  const itemIndex = state.gameContent.findIndex(entry => entry.id === itemId);
+  const item = state.gameContent[itemIndex];
   if (!item) return toast('Abra os detalhes de uma espada primeiro.', 'error');
-  const assetId = $('#game-content-generation-base-image').value || null;
+
+  const assetId = $('#game-content-generation-base-image').value;
   const status = $('#game-content-generation-base-status');
   const button = $('#game-content-generation-base-save');
+  if (!assetId) {
+    status.textContent = 'Nenhuma imagem selecionada. A base atual não foi removida.';
+    return toast('Escolha uma imagem no menu antes de confirmar.', 'error');
+  }
+  const selectedAsset = state.assets.find(asset =>
+    asset.id === assetId && asset.projectId === item.projectId && isLinkableImageAsset(asset)
+  );
+  if (!selectedAsset) {
+    status.textContent = 'A imagem selecionada não está disponível neste projeto. Atualize a lista e escolha novamente.';
+    return toast('A imagem selecionada não está disponível como base.', 'error');
+  }
+
   button.disabled = true;
   try {
-    await api('/api/game-content/' + encodeURIComponent(itemId), {
+    const result = await api('/api/game-content/' + encodeURIComponent(itemId), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ generationBaseImageAssetId: assetId })
     });
-    await Promise.all([loadAssets(), loadGameContent()]);
-    openGameContentDetails(itemId);
-    toast(assetId ? 'Imagem-base da espada salva e exibida na prévia.' : 'Imagem-base removida.');
+    if (result.item?.generationBaseImageAssetId !== assetId) {
+      throw new Error('O servidor não confirmou a imagem-base. A imagem anterior foi mantida.');
+    }
+
+    // Update only the item currently being edited. Do not reload/reopen the
+    // already-open dialog, which can reset the preview and selection state.
+    state.gameContent[itemIndex] = result.item;
+    renderGameContent();
+    populateGenerationBaseImageSelect(result.item);
+    status.textContent = 'Imagem-base salva e confirmada. A miniatura acima é a imagem que será usada na próxima geração.';
+    toast('Imagem-base confirmada e mantida na prévia.');
   } catch (error) {
-    status.textContent = error.message;
+    status.textContent = 'Não foi possível confirmar a imagem-base: ' + error.message;
     toast(error.message, 'error');
   } finally {
     button.disabled = false;
@@ -334,15 +356,23 @@ async function uploadGameContentGenerationBaseImage() {
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Não foi possível enviar a imagem-base.');
 
-    await api('/api/game-content/' + encodeURIComponent(itemId), {
+    const saved = await api('/api/game-content/' + encodeURIComponent(itemId), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ generationBaseImageAssetId: result.asset.id })
     });
-    await Promise.all([loadAssets(), loadGameContent()]);
+    if (saved.item?.generationBaseImageAssetId !== result.asset.id) {
+      throw new Error('O servidor não confirmou o vínculo da imagem enviada.');
+    }
+    await loadAssets();
+    const currentIndex = state.gameContent.findIndex(entry => entry.id === itemId);
+    if (currentIndex < 0) throw new Error('O item deixou de aparecer no catálogo.');
+    state.gameContent[currentIndex] = saved.item;
     $('#game-content-generation-base-file').value = '';
-    openGameContentDetails(itemId);
-    toast('Imagem original salva como base. Confira a miniatura exibida antes de gerar.');
+    renderGameContent();
+    populateGenerationBaseImageSelect(saved.item);
+    status.textContent = 'Imagem enviada, salva e confirmada como base. A miniatura permanece visível após o envio.';
+    toast('Imagem original salva e confirmada como base.');
   } catch (error) {
     status.textContent = error.message;
     toast(error.message, 'error');
@@ -1894,19 +1924,23 @@ function bindEvents() {
   });
   $('#game-content-upload-image').addEventListener('click', uploadGameContentReferenceImage);
   $('#game-content-generation-base-image').addEventListener('change', () => {
-    const selected = state.assets.find(asset => asset.id === $('#game-content-generation-base-image').value);
+    const selectedId = $('#game-content-generation-base-image').value;
+    const selected = state.assets.find(asset => asset.id === selectedId);
+    const currentItem = state.gameContent.find(entry => entry.id === $('#game-content-detail-modal').dataset.itemId);
+    const saved = state.assets.find(asset => asset.id === currentItem?.generationBaseImageAssetId);
     if (selected) {
-      renderGenerationBaseImagePreview(selected, 'SELECIONADA · AINDA NÃO ATIVA');
-      $('#game-content-generation-base-status').textContent =
-        'Prévia da seleção: ' + (selected.displayName || selected.name) + '. Ela só vira a base ativa depois de clicar em "Confirmar imagem-base".';
+      renderGenerationBaseImagePreview(selected, selected.id === currentItem?.generationBaseImageAssetId
+        ? 'IMAGEM-BASE ATIVA'
+        : 'SELECIONADA · AINDA NÃO ATIVA');
+      $('#game-content-generation-base-status').textContent = selected.id === currentItem?.generationBaseImageAssetId
+        ? 'Esta imagem já está salva e ativa como base.'
+        : 'Esta é apenas uma prévia. Clique em "Confirmar imagem-base" para salvá-la como base ativa.';
     } else {
-      const currentItem = state.gameContent.find(entry => entry.id === $('#game-content-detail-modal').dataset.itemId);
-      const saved = state.assets.find(asset => asset.id === currentItem?.generationBaseImageAssetId);
       if (saved) renderGenerationBaseImagePreview(saved, 'IMAGEM-BASE ATIVA');
       else renderGenerationBaseImagePreview(null, '');
       $('#game-content-generation-base-status').textContent = saved
-        ? 'A base atual continua ativa. Clique em "Confirmar imagem-base" para remover a seleção salva.'
-        : 'Nenhuma imagem-base selecionada.';
+        ? 'A base atual continua ativa. Nenhuma alteração foi feita.'
+        : 'Nenhuma imagem-base ativa. Escolha uma imagem no menu ou envie um arquivo.';
     }
   });
   $('#game-content-generation-base-save').addEventListener('click', saveGameContentGenerationBaseImage);

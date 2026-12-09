@@ -1,3 +1,9 @@
+# 0.5.37 — 09/12/2026
+
+- Corrigido o fluxo de confirmar imagem-base: o cliente não recarrega todos os assets nem reabre o modal já aberto; atualiza o registro ativo e a prévia diretamente com o item confirmado pelo servidor.
+- A confirmação exige imagem selecionada e válida do mesmo projeto. Um seletor vazio não remove nem desassocia a base atual.
+- O upload também atualiza a prévia sem reabrir o modal. O prompt e o fluxo das luvas continuam inalterados.
+
 # 0.5.36 — 09/12/2026
 
 - A área de imagem-base da espada agora exibe uma miniatura persistente da imagem armazenada.

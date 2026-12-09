@@ -1,3 +1,9 @@
+## Correção da confirmação da imagem-base (0.5.37)
+
+- Ao confirmar uma imagem existente, a interface usa a resposta PATCH para atualizar somente o item em edição e a miniatura. Não recarrega tudo nem chama novamente `showModal()` no diálogo que já está aberto.
+- O botão exige uma imagem válida selecionada no mesmo projeto; deixar o menu vazio não remove a base.
+- Ao enviar arquivo novo, a tela confirma o vínculo e atualiza a prévia sem reabrir o diálogo.
+
 ## Prévia e confirmação da imagem-base (0.5.36)
 
 - A área de imagem-base exibe uma miniatura persistente da imagem escolhida. A seleção no menu aparece como “SELECIONADA · AINDA NÃO ATIVA” até ser confirmada.
@@ -13,7 +19,7 @@
 
 - Ajustados os índices de saída dos nós CLIPTextEncode usados pelo KSampler. O restante do fluxo, a imagem-base, a intensidade de alteração e os prompts de outras categorias permanecem inalterados.
 
-# Game Content Studio — versão 0.5.36
+# Game Content Studio — versão 0.5.37
 
 ## Geração de espada por imagem-base (0.5.33)
 
