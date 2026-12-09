@@ -326,11 +326,17 @@
       </section>
       <section class="content-model-generator">
         <div class="content-model-generator-heading">
-          <div><strong>Gerar modelo 3D a partir da referência isolada</strong><small>Usa a máscara transparente da referência; referências antigas também passam por tentativa local de separação do fundo.</small></div>
-          <span class="content-reference-provider" id="game-content-model-provider">COMFYUI LOCAL · TRIPOSR</span>
+          <div><strong>Gerar modelo 3D a partir da referência isolada</strong><small>A imagem aprovada pelo ComfyUI é enviada ao motor escolhido. O arquivo original permanece preservado.</small></div>
+          <span class="content-reference-provider" id="game-content-model-provider">MODELADO LOCAL · VERIFICANDO</span>
         </div>
+        <label class="field-label" for="game-content-model-engine">Motor de reconstrução 3D
+          <select id="game-content-model-engine">
+            <option value="modelado">Modelado local — ONNX / DirectML (recomendado)</option>
+            <option value="comfyui">ComfyUI local — TripoSR (alternativa para comparar)</option>
+          </select>
+        </label>
         <div class="content-reference-generator-footer">
-          <small id="game-content-model-status" aria-live="polite">Verificando os nós TripoSR locais e os pesos do modelo. A referência aprovada será usada como entrada e o GLB será salvo separadamente.</small>
+          <small id="game-content-model-status" aria-live="polite">Verificando os motores 3D locais. O Modelado baixa cerca de 1 GB de modelos na primeira execução; depois funciona localmente.</small>
           <button class="button button-primary" id="game-content-model-generate" type="button" disabled>Gerar modelo 3D a partir da referência</button>
         </div>
       </section>
