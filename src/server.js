@@ -430,7 +430,7 @@ async function getTripoSRStatus() {
   };
 
   try {
-    const nodeNames = ['TripoSRModelLoader', 'TripoSRSampler', 'DevForgeSaveMeshGLB'];
+    const nodeNames = ['TripoSRModelLoader', 'TripoSRSampler', 'DevForgeSaveMeshGLB', 'DevForgeIsolateObject'];
     const responses = await Promise.all(nodeNames.map(name =>
       fetch(new URL('/object_info/' + name, COMFYUI_BASE_URL), { signal: AbortSignal.timeout(4000) })
     ));
@@ -443,7 +443,8 @@ async function getTripoSRStatus() {
     const loader = infos[0]?.TripoSRModelLoader;
     const sampler = infos[1]?.TripoSRSampler;
     const exporter = infos[2]?.DevForgeSaveMeshGLB;
-    status.installed = Boolean(loader && sampler && exporter);
+    const isolator = infos[3]?.DevForgeIsolateObject;
+    status.installed = Boolean(loader && sampler && exporter && isolator);
     if (!status.installed) {
       status.message = 'A instalação do gerador 3D local está incompleta. Feche o ComfyUI e execute INSTALAR_3D_LOCAL.bat novamente.';
       return status;
@@ -470,17 +471,19 @@ function buildTripoSRWorkflow(imageName, itemName, modelName) {
   const filePrefix = 'DevForge/' + safeFileName(itemName).replace(/\s+/g, '_') + '-3D';
   return {
     '1': { class_type: 'LoadImage', inputs: { image: imageName } },
-    '2': { class_type: 'TripoSRModelLoader', inputs: { model: modelName, chunk_size: 512 } },
-    '3': {
+    '2': { class_type: 'DevForgeIsolateObject', inputs: { image: ['1', 0], mask: ['1', 1] } },
+    '3': { class_type: 'TripoSRModelLoader', inputs: { model: modelName, chunk_size: 512 } },
+    '4': {
       class_type: 'TripoSRSampler',
       inputs: {
-        model: ['2', 0],
-        reference_image: ['1', 0],
+        model: ['3', 0],
+        reference_image: ['2', 0],
+        reference_mask: ['2', 2],
         geometry_resolution: 128,
         threshold: 25.0
       }
     },
-    '4': { class_type: 'DevForgeSaveMeshGLB', inputs: { mesh: ['3', 0], filename_prefix: filePrefix } }
+    '5': { class_type: 'DevForgeSaveMeshGLB', inputs: { mesh: ['4', 0], filename_prefix: filePrefix } }
   };
 }
 
@@ -500,7 +503,8 @@ function buildComfyUIWorkflow(prompt, negativePrompt, itemName) {
       }
     },
     '6': { class_type: 'VAEDecode', inputs: { samples: ['5', 0], vae: ['1', 2] } },
-    '7': { class_type: 'SaveImage', inputs: { filename_prefix: filePrefix, images: ['6', 0] } }
+    '7': { class_type: 'DevForgeIsolateObject', inputs: { image: ['6', 0] } },
+    '8': { class_type: 'SaveImage', inputs: { filename_prefix: filePrefix, images: ['7', 1] } }
   };
 }
 
@@ -742,7 +746,7 @@ async function handleApi(req, res, url) {
       const typeLabel = item.type === 'weapon' ? 'weapon' : 'armor piece';
       const subtypeLabel = GAME_CONTENT_FOLDER_SUBTYPES[item.subtype] || item.subtype;
       const extraPrompt = cleanText(body.extraPrompt, 900);
-      const negativePrompt = 'multiple objects, duplicate item, cropped object, cut off, human, person, hands, fingers, character holding weapon, mannequin, collage, grid, multiple panels, text, logo, watermark, cluttered background, blurry, low detail';
+      const negativePrompt = 'background scenery, environment, landscape, battlefield, desert, sand, dirt, grass, rocks, floor, ground plane, table, pedestal, horizon, sky, room, architecture, scenery, props, extra objects, cast shadow, long shadow, textured backdrop, cluttered background, multiple objects, duplicate item, cropped object, cut off, human, person, hands, fingers, character holding weapon, mannequin, collage, grid, multiple panels, text, logo, watermark, blurry, low detail';
       const localPrompt = [
         item.name + ', ' + typeLabel + ', ' + subtypeLabel,
         cleanText(visual.materials, 160),
@@ -750,7 +754,7 @@ async function handleApi(req, res, url) {
         cleanText(visual.details, 420),
         cleanText(item.description, 260),
         extraPrompt,
-        'single isolated fantasy game equipment asset, complete object fully visible from end to end, centered composition, object occupies about 68 percent of the image with clear empty margins on every side, plain neutral light gray studio background, clean product view, realistic materials, detailed video game asset render'
+        'one single fantasy game equipment object only, isolated product cutout, complete object fully visible from end to end, centered composition, object occupies about 65 percent of the image with wide clear margins on every side, plain uniform medium gray studio backdrop for automatic background removal, no visible floor or ground plane, no environment, no scenery, no props, no cast shadow, front three-quarter product view, realistic materials, detailed video game asset render'
       ].filter(Boolean).join(', ');
       const generated = await generateImageWithComfyUI(localPrompt, negativePrompt, item.name);
       const imageBuffer = generated.imageBuffer;
@@ -951,7 +955,7 @@ async function handleApi(req, res, url) {
         if (historyResponse.ok) {
           const history = await historyResponse.json();
           const job = history?.[promptId];
-          const outputs = job?.outputs?.['4']?.mesh;
+          const outputs = job?.outputs?.['5']?.mesh;
           if (Array.isArray(outputs) && outputs.length && outputs[0]?.filename) {
             outputFile = outputs[0];
             break;
