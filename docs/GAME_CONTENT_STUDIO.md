@@ -1,4 +1,10 @@
-# Game Content Studio — versão 0.5.24
+# Game Content Studio — versão 0.5.25
+
+## Material de ferro e espada sem cruzamento (0.5.25)
+
+- Luvas blindadas recebem um bloqueio de material: ferro/aço em cinza frio e gunmetal; ouro, dourado, latão, bronze e cobre são excluídos.
+- Espada é descrita como uma única lâmina reta na horizontal, com guarda transversal normal, empunhadura e pomo no mesmo eixo. Lâminas extras, espadas cruzadas e composição em X são excluídas.
+- Não foi aumentada a resolução nem adicionado modelo ou dependência.
 
 ## Consistência de espada e luvas (0.5.24)
 

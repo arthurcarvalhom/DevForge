@@ -1,3 +1,9 @@
+# 0.5.25 — 09/12/2026
+
+- Luvas: prioridade explícita para ferro/aço em cinza frio e gunmetal, removendo ouro, dourado, latão, bronze e cobre da geração desse subtipo, inclusive quando citados nos detalhes decorativos.
+- Espada: reforçada como uma única espada horizontal, com uma lâmina reta, guarda perpendicular curta, empunhadura alinhada e pomo; composições de duas espadas, lâminas cruzadas e formato em X são excluídas sem remover a guarda normal.
+- Mantidos os tamanhos de imagem locais da 0.5.24 e o recorte transparente existente.
+
 # 0.5.24 — 09/12/2026
 
 - Corrigido o conflito entre prompts de pares (principalmente luvas) e a exclusão global de múltiplos objetos/duplicatas. Categorias em pares agora excluem apenas uma terceira peça ou pares extras.
