@@ -1,4 +1,10 @@
-# Game Content Studio — versão 0.5.28
+# Game Content Studio — versão 0.5.29
+
+## Aço visível na espada e nas luvas (0.5.29)
+
+- Espada: a lâmina de aço longa, larga e pontiaguda é a parte principal (aprox. 75% do comprimento); o cabo escuro e a guarda são menores. A lista negativa exclui imagens de couro isolado.
+- Luvas: duas peças com a silhueta preservada, construídas com placas de aço sobrepostas, dedos articulados metálicos, polegar, dorso e punho em metal cinza-prateado. Couro, tecido, camurça e borracha são excluídos para evitar aparência de luva de tecido/couro.
+- Espinhos continuam como peças físicas fixadas nas placas. Sem novos modelos ou aumento de resolução.
 
 ## Prompts compactos para espada e luvas (0.5.28)
 

@@ -1,3 +1,9 @@
+# 0.5.29 — 09/12/2026
+
+- Espada: o prompt curto agora começa pela lâmina longa, larga e pontiaguda de aço prateado (aprox. 75% do comprimento), com guarda e cabo curto como elementos secundários. São excluídas saídas contendo apenas objetos de couro, tiras, bolsas ou o punho isolado.
+- Luvas: mantida a composição de duas manoplas e sua silhueta prática; reforçadas placas sobrepostas de metal, dedos segmentados de aço, polegar, placa dorsal e punho em aço cinza-prateado. Couro, camurça, tecido, borracha e superfícies totalmente pretas não metálicas são excluídos.
+- Mantidos os espinhos metálicos nas duas luvas; sem aumento de resolução, novos modelos ou dependências.
+
 # 0.5.28 — 09/12/2026
 
 - Reduzido drasticamente o texto enviado para espada e luva espinhosa: esses subtipos passam a usar prompts positivos e negativos compactos, priorizando a silhueta e as peças essenciais no início do texto.
