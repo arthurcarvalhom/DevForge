@@ -1,3 +1,12 @@
+# 0.5.7 — 08/12/2026
+
+- Integrada a reconstrução de imagem para 3D com TripoSR dentro do ComfyUI local.
+- O DevForge verifica a presença dos nós TripoSR/GLB exporter e dos pesos antes de habilitar a geração.
+- A referência aprovada é enviada somente ao ComfyUI local; o GLB resultante é validado e salvo como asset separado, com referência de origem e histórico de versões.
+- Adicionado o instalador `INSTALAR_3D_LOCAL.bat`, que instala o nó e baixa os pesos TripoSR sem configurar APIs.
+- O checkpoint TripoSR é mantido em subpasta e excluído da seleção automática do checkpoint de imagem.
+- O workflow inicial usa chunk 512 e resolução 128 para reduzir memória; a compatibilidade final com DirectML/RX 580 ainda depende do teste no PC.
+
 # 0.5.6 — 08/12/2026
 
 - Removidas da interface todas as opções de geração por serviços externos e os geradores 3D em nuvem.
