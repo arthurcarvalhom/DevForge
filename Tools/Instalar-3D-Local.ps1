@@ -87,7 +87,9 @@ modules = {
     "transformers": "transformers",
     "trimesh": "trimesh",
     "skimage": "scikit-image",
+    "imageio": "imageio",
     "huggingface_hub": "huggingface-hub",
+    "PIL": "pillow",
 }
 print(" ".join(package for module, package in modules.items() if importlib.util.find_spec(module) is None))
 '@
