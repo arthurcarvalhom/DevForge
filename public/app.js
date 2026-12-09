@@ -528,9 +528,7 @@ async function generateGameContentModel(itemId) {
   status.textContent = 'Enviando a referência aprovada ao TripoSR no ComfyUI local. Em 8 GB de RAM, o processamento pode demorar; não execute outra geração ao mesmo tempo.';
   try {
     await api('/api/game-content/' + encodeURIComponent(itemId) + '/generate-model', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({})
+      method: 'POST'
     });
     await Promise.all([loadAssets(), loadGameContent()]);
     $('#game-content-detail-modal').close();
