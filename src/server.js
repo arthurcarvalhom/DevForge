@@ -6,8 +6,12 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
+import os from 'node:os';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const execFileAsync = promisify(execFile);
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const DATA_DIR = path.join(ROOT, 'data');
 const STORAGE_DIR = path.join(ROOT, 'storage', 'uploads');
@@ -35,6 +39,7 @@ const COMFYUI_BASE_URL = (() => {
 let COMFYUI_CHECKPOINT_NAME = cleanText(process.env.COMFYUI_CHECKPOINT_NAME || '', 180);
 const COMFYUI_GENERATION_TIMEOUT_MS = Math.max(60000, Number(process.env.COMFYUI_GENERATION_TIMEOUT_MS || 420000));
 const TRIPOSR_GENERATION_TIMEOUT_MS = Math.max(180000, Number(process.env.TRIPOSR_GENERATION_TIMEOUT_MS || 1200000));
+const MODELADO_GENERATION_TIMEOUT_MS = Math.max(180000, Number(process.env.MODELADO_GENERATION_TIMEOUT_MS || 1200000));
 const activeImageGenerations = new Set();
 const activeModelGenerations = new Set();
 
@@ -417,6 +422,32 @@ async function getComfyUIStatus() {
     // Report a closed local server separately from missing API credentials.
   }
   return status;
+}
+
+function getModeladoCliPath() {
+  const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+  const configuredPath = String(process.env.MODELADO_CLI_PATH || '').trim();
+  const candidates = [
+    configuredPath ? path.resolve(configuredPath) : null,
+    path.join(localAppData, 'Programs', 'Modelado', 'modelado-cli.exe'),
+    path.join(localAppData, 'Microsoft', 'WindowsApps', 'modelado-cli.exe')
+  ].filter(Boolean);
+  return candidates.find(candidate => {
+    try { return fs.existsSync(candidate) && fs.statSync(candidate).isFile(); }
+    catch { return false; }
+  }) || null;
+}
+
+async function getModeladoStatus() {
+  const available = Boolean(getModeladoCliPath());
+  return {
+    installed: available,
+    available,
+    provider: 'Modelado local — TripoSR ONNX/DirectML',
+    message: available
+      ? 'Modelado local pronto. A primeira geração baixará aproximadamente 1 GB de modelos; depois, a reconstrução funciona localmente e usa DirectML quando disponível.'
+      : 'Modelado não encontrado. Execute INSTALAR_MODELADO_3D.bat para adicionar um gerador 3D separado do ComfyUI.'
+  };
 }
 
 async function getTripoSRStatus() {
@@ -852,10 +883,18 @@ async function handleApi(req, res, url) {
       return sendError(res, 409, 'Já existe uma geração em andamento para este item.');
     }
 
-    const localStatus = await getComfyUIStatus();
-    if (!localStatus.connected) return sendError(res, 503, 'ComfyUI local está fechado. Abra o servidor na porta 8188.');
-    const tripoStatus = await getTripoSRStatus();
-    if (!tripoStatus.available) return sendError(res, 409, tripoStatus.message);
+    const requestedProvider = new URL(req.url, 'http://127.0.0.1').searchParams.get('provider');
+    const modelProvider = requestedProvider === 'modelado' ? 'modelado' : 'comfyui';
+    let tripoStatus = null;
+    if (modelProvider === 'modelado') {
+      const modeladoStatus = await getModeladoStatus();
+      if (!modeladoStatus.available) return sendError(res, 409, modeladoStatus.message);
+    } else {
+      const localStatus = await getComfyUIStatus();
+      if (!localStatus.connected) return sendError(res, 503, 'ComfyUI local está fechado. Abra o servidor na porta 8188.');
+      tripoStatus = await getTripoSRStatus();
+      if (!tripoStatus.available) return sendError(res, 409, tripoStatus.message);
+    }
 
     activeModelGenerations.add(itemId);
     let createdStorageName = null;
@@ -895,6 +934,48 @@ async function handleApi(req, res, url) {
       const extension = extensionByMime[referenceMime];
       if (!extension) return sendError(res, 415, 'A referência precisa estar em PNG, JPG ou WEBP para a reconstrução 3D.');
 
+      let modelBuffer;
+      let providerName;
+      let providerSource;
+      if (modelProvider === 'modelado') {
+        const cliPath = getModeladoCliPath();
+        if (!cliPath) {
+          throw Object.assign(new Error('Modelado não está instalado. Execute INSTALAR_MODELADO_3D.bat e tente novamente.'), { statusCode: 409 });
+        }
+        const temporaryDirectory = await fsp.mkdtemp(path.join(os.tmpdir(), 'DevForge-Modelado-'));
+        try {
+          const inputPath = path.join(temporaryDirectory, 'referencia' + extension);
+          const outputPath = path.join(temporaryDirectory, 'modelo.glb');
+          await fsp.writeFile(inputPath, referenceBuffer);
+          try {
+            await execFileAsync(cliPath, [
+              'object', inputPath, '-o', outputPath, '--provider', 'auto', '--json'
+            ], {
+              cwd: path.dirname(cliPath),
+              windowsHide: true,
+              timeout: MODELADO_GENERATION_TIMEOUT_MS,
+              maxBuffer: 16 * 1024 * 1024
+            });
+          } catch (error) {
+            const detail = String(error.stderr || error.message || 'Erro desconhecido').trim().slice(0, 650);
+            const timedOut = Boolean(error.killed || error.signal);
+            throw Object.assign(
+              new Error(timedOut
+                ? 'A geração 3D do Modelado ultrapassou o limite de tempo. Feche programas pesados e tente novamente.'
+                : 'O Modelado local não conseguiu reconstruir a imagem: ' + detail),
+              { statusCode: timedOut ? 504 : 502 }
+            );
+          }
+          if (!fs.existsSync(outputPath)) {
+            throw Object.assign(new Error('O Modelado terminou sem criar o arquivo GLB esperado.'), { statusCode: 502 });
+          }
+          modelBuffer = await fsp.readFile(outputPath);
+        } finally {
+          await fsp.rm(temporaryDirectory, { recursive: true, force: true }).catch(() => {});
+        }
+        providerName = 'Modelado local — TripoSR ONNX/DirectML';
+        providerSource = 'Modelado local (ONNX Runtime / DirectML)';
+      } else {
       // Upload the already-approved local reference to the local ComfyUI input folder.
       const comfyInputName = 'devforge-triposr-' + randomUUID() + extension;
       const uploadForm = new FormData();
@@ -996,11 +1077,16 @@ async function handleApi(req, res, url) {
       }
       if (!modelResponse.ok) return sendError(res, 502, 'O GLB não pôde ser recuperado da pasta de saída do ComfyUI.');
 
-      const modelBuffer = Buffer.from(await modelResponse.arrayBuffer());
+      modelBuffer = Buffer.from(await modelResponse.arrayBuffer());
       const isGlb = modelBuffer.length >= 12 && modelBuffer.subarray(0, 4).toString('ascii') === 'glTF';
       if (!isGlb) return sendError(res, 502, 'O arquivo exportado pelo TripoSR não passou na validação GLB.');
       if (modelBuffer.length > Math.min(MAX_UPLOAD_BYTES, 150 * 1024 * 1024)) {
         return sendError(res, 413, 'O GLB ultrapassa o limite de 150 MB.');
+      }
+
+
+        providerName = 'ComfyUI local — TripoSR';
+        providerSource = COMFYUI_BASE_URL;
       }
 
       const now = new Date().toISOString();
@@ -1009,7 +1095,7 @@ async function handleApi(req, res, url) {
       const fileBase = safeFileName(item.name).replace(/\.[^.]+$/, '').slice(0, 90) || 'item';
       const originalName = fileBase + '-modelo.glb';
       const providerName = 'ComfyUI local — TripoSR';
-      const versionNote = 'Modelo 3D local reconstruído a partir da referência aprovada · TripoSR · ' + now;
+      const versionNote = 'Modelo 3D local reconstruído a partir da referência aprovada · ' + providerName + ' · ' + now;
       const currentModel = store.assets.find(asset =>
         asset.id === item.linkedAssetId &&
         asset.projectId === item.projectId &&
@@ -1037,8 +1123,8 @@ async function handleApi(req, res, url) {
         currentModel.category = 'Modelos 3D';
         currentModel.description = 'Modelo GLB reconstruído localmente a partir da referência de ' + item.name + '.';
         currentModel.creator = providerName;
-        currentModel.source = COMFYUI_BASE_URL;
-        currentModel.license = 'Verificar a licença do modelo e das ferramentas locais utilizadas';
+        currentModel.source = providerSource;
+        currentModel.license = modelProvider === 'modelado' ? 'TripoSR (MIT) · dependências locais conforme licenças do Modelado' : 'Verificar a licença do modelo e das ferramentas locais utilizadas';
         currentModel.folderPath = modelFolder;
         currentModel.sourceReferenceAssetId = referenceAsset.id;
         currentModel.sourceReferenceVersion = Number(referenceAsset.currentVersion) || referenceVersion.version || 1;
@@ -1058,10 +1144,10 @@ async function handleApi(req, res, url) {
           displayName: item.name + ' — Modelo 3D',
           category: 'Modelos 3D',
           description: 'Modelo GLB reconstruído localmente a partir da referência de ' + item.name + '.',
-          tags: ['game-content', 'modelo-3d', 'triposr-local', 'gerado-por-ia'],
+          tags: ['game-content', 'modelo-3d', 'triposr-local', 'gerado-por-ia', ...(modelProvider === 'modelado' ? ['modelado-local', 'directml'] : ['comfyui-triposr'])],
           creator: providerName,
-          source: COMFYUI_BASE_URL,
-          license: 'Verificar a licença do modelo e das ferramentas locais utilizadas',
+          source: providerSource,
+          license: modelProvider === 'modelado' ? 'TripoSR (MIT) · dependências locais conforme licenças do Modelado' : 'Verificar a licença do modelo e das ferramentas locais utilizadas',
           folderPath: modelFolder,
           sourceReferenceAssetId: referenceAsset.id,
           sourceReferenceVersion: Number(referenceAsset.currentVersion) || referenceVersion.version || 1,
@@ -1336,7 +1422,8 @@ async function handleApi(req, res, url) {
           provider: 'ComfyUI local — TripoSR',
           message: 'ComfyUI local está fechado. Abra o servidor na porta 8188 para verificar o gerador 3D.'
         };
-    return sendJson(res, 200, { local, modelGeneration });
+    const modeladoGeneration = await getModeladoStatus();
+    return sendJson(res, 200, { local, modelGeneration, modeladoGeneration });
   }
 
   if (pathname === '/api/ai/status' && req.method === 'GET') {
