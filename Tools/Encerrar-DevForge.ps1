@@ -3,6 +3,13 @@ $ProjectRoot = Split-Path -Parent $PSScriptRoot
 $ServerFile = Join-Path $ProjectRoot 'src\server.js'
 $PidFile = Join-Path $ProjectRoot 'data\devforge.pid'
 
+# Encerra somente o ComfyUI que foi iniciado pelo próprio DevForge.
+# Instâncias abertas manualmente no PowerShell permanecem intocadas.
+$ComfyStopper = Join-Path $PSScriptRoot 'Encerrar-ComfyUI.ps1'
+if (Test-Path -LiteralPath $ComfyStopper) {
+    try { & $ComfyStopper } catch { Write-Warning "Não consegui encerrar o ComfyUI gerenciado: $($_.Exception.Message)" }
+}
+
 if (-not (Test-Path $PidFile)) {
     Write-Host 'Não há um registro de inicialização do DevForge.'
     Write-Host 'Se ele foi iniciado manualmente pelo terminal, encerre essa janela do Node.js.'
