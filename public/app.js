@@ -276,6 +276,82 @@ function populateGameContentFolderFilter() {
   select.value = folders.includes(selected) ? selected : '';
 }
 
+async function saveGameContentGenerationBaseImage() {
+  const itemId = $('#game-content-detail-modal').dataset.itemId;
+  const item = state.gameContent.find(entry => entry.id === itemId);
+  if (!item) return toast('Abra os detalhes de uma espada primeiro.', 'error');
+  const assetId = $('#game-content-generation-base-image').value || null;
+  const status = $('#game-content-generation-base-status');
+  const button = $('#game-content-generation-base-save');
+  button.disabled = true;
+  try {
+    await api('/api/game-content/' + encodeURIComponent(itemId), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ generationBaseImageAssetId: assetId })
+    });
+    await loadGameContent();
+    openGameContentDetails(itemId);
+    toast(assetId ? 'Imagem-base da espada salva.' : 'Imagem-base removida.');
+  } catch (error) {
+    status.textContent = error.message;
+    toast(error.message, 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function uploadGameContentGenerationBaseImage() {
+  const itemId = $('#game-content-detail-modal').dataset.itemId;
+  const item = state.gameContent.find(entry => entry.id === itemId);
+  const file = $('#game-content-generation-base-file').files[0];
+  if (!item || item.subtype !== 'sword') return toast('Abra os detalhes da espada antes de enviar a imagem-base.', 'error');
+  if (!file) return toast('Escolha a imagem original da espada primeiro.', 'error');
+  if (!['png', 'jpg', 'jpeg', 'webp'].includes(fileExtension(file.name))) {
+    return toast('A imagem-base deve estar em PNG, JPG ou WEBP.', 'error');
+  }
+  if (file.size > 10 * 1024 * 1024) return toast('A imagem-base deve ter no máximo 10 MB.', 'error');
+
+  const button = $('#game-content-generation-base-upload');
+  const status = $('#game-content-generation-base-status');
+  const folderPath = gameContentFolderPath(item.type, item.subtype, item.name);
+  button.disabled = true;
+  button.textContent = 'Enviando imagem-base...';
+  status.textContent = 'Salvando a imagem original separadamente da imagem gerada...';
+  try {
+    const response = await fetch('/api/projects/' + encodeURIComponent(item.projectId) + '/assets', {
+      method: 'POST',
+      headers: {
+        'Content-Type': file.type || mimeForName(file.name, 'application/octet-stream'),
+        'X-File-Name': encodeURIComponent(file.name),
+        'X-Asset-Category': encodeURIComponent('Imagens'),
+        'X-Asset-Description': encodeURIComponent('Imagem-base original para geração img2img de ' + item.name),
+        'X-Asset-Tags': encodeURIComponent('game-content, generation-base, imagem-base'),
+        'X-Asset-Folder': encodeURIComponent(folderPath + '/Referências/Base')
+      },
+      body: file
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Não foi possível enviar a imagem-base.');
+
+    await api('/api/game-content/' + encodeURIComponent(itemId), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ generationBaseImageAssetId: result.asset.id })
+    });
+    await Promise.all([loadAssets(), loadGameContent()]);
+    $('#game-content-generation-base-file').value = '';
+    openGameContentDetails(itemId);
+    toast('Imagem original salva como base. A geração da espada agora usará img2img.');
+  } catch (error) {
+    status.textContent = error.message;
+    toast(error.message, 'error');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Enviar e usar como imagem-base';
+  }
+}
+
 async function uploadGameContentReferenceImage() {
   const file = $('#game-content-image-file').files[0];
   const projectId = $('#game-content-project').value;
@@ -365,6 +441,27 @@ function populateContentImageSelect(projectId, selectedAssetId = '') {
     `<option value="${escapeHtml(asset.id)}">${escapeHtml(asset.displayName || asset.name)}</option>`
   ).join('');
   select.value = available.some(asset => asset.id === selectedAssetId) ? selectedAssetId : '';
+}
+
+function populateGenerationBaseImageSelect(item) {
+  const select = $('#game-content-generation-base-image');
+  const available = state.assets
+    .filter(asset => {
+      if (asset.projectId !== item.projectId) return false;
+      const current = (asset.versions || []).find(version => Number(version.version) === Number(asset.currentVersion));
+      return ['png', 'jpg', 'jpeg', 'webp'].includes(fileExtension(current?.name || asset.name || ''));
+    })
+    .sort((a, b) => (a.displayName || a.name).localeCompare(b.displayName || b.name, 'pt-BR'));
+  select.innerHTML = '<option value="">Nenhuma imagem-base selecionada</option>' + available.map(asset =>
+    `<option value="${escapeHtml(asset.id)}">${escapeHtml(asset.displayName || asset.name)}</option>`
+  ).join('');
+  select.value = available.some(asset => asset.id === item.generationBaseImageAssetId)
+    ? item.generationBaseImageAssetId
+    : '';
+  const base = available.find(asset => asset.id === item.generationBaseImageAssetId);
+  $('#game-content-generation-base-status').textContent = base
+    ? 'Imagem-base atual: ' + (base.displayName || base.name) + '. Ela será preservada separadamente da imagem gerada.'
+    : 'Nenhuma imagem-base definida. Envie a imagem original da espada ou selecione uma imagem já existente neste projeto.';
 }
 
 
@@ -612,6 +709,9 @@ function openGameContentDetails(itemId) {
     }
   }
 
+  $('#game-content-detail-modal').dataset.itemId = item.id;
+  $('#game-content-generation-base-controls').classList.toggle('hidden', item.subtype !== 'sword');
+  if (item.subtype === 'sword') populateGenerationBaseImageSelect(item);
   $('#game-content-detail-title').textContent = item.name;
   $('#game-content-detail-subtitle').textContent = (CONTENT_LABELS[item.subtype] || item.subtype) + ' · ' + (CONTENT_LABELS[item.type] || item.type) + ' · ' + (CONTENT_LABELS[item.rarity] || item.rarity);
   $('#game-content-detail-reference').innerHTML = referencePreview;
@@ -1763,6 +1863,18 @@ function bindEvents() {
     if (file) $('#game-content-image-upload-status').textContent = `Pronto para enviar: ${file.name}`;
   });
   $('#game-content-upload-image').addEventListener('click', uploadGameContentReferenceImage);
+  $('#game-content-generation-base-image').addEventListener('change', () => {
+    const selected = state.assets.find(asset => asset.id === $('#game-content-generation-base-image').value);
+    $('#game-content-generation-base-status').textContent = selected
+      ? 'Selecionada: ' + (selected.displayName || selected.name) + '. Clique em "Usar imagem selecionada" para salvar.'
+      : 'Nenhuma imagem-base selecionada. Clique em "Usar imagem selecionada" para remover a base atual.';
+  });
+  $('#game-content-generation-base-save').addEventListener('click', saveGameContentGenerationBaseImage);
+  $('#game-content-generation-base-file').addEventListener('change', () => {
+    const file = $('#game-content-generation-base-file').files[0];
+    if (file) $('#game-content-generation-base-status').textContent = 'Pronto para usar como base: ' + file.name;
+  });
+  $('#game-content-generation-base-upload').addEventListener('click', uploadGameContentGenerationBaseImage);
   $('#game-content-folder-filter').addEventListener('change', renderGameContent);
   $('#assistant-project-context').addEventListener('change', updateAssistantContextStatus);
   $('#game-content-search').addEventListener('input', renderGameContent);

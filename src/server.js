@@ -22,7 +22,7 @@ loadEnv(path.join(ROOT, '.env'));
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
-const APP_VERSION = '0.5.32';
+const APP_VERSION = '0.5.33';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -334,6 +334,22 @@ function buildGameContentRecord(body, store, existing = null) {
     }
   }
 
+  const rawGenerationBaseImageAssetId = Object.hasOwn(body, 'generationBaseImageAssetId')
+    ? body.generationBaseImageAssetId
+    : existing?.generationBaseImageAssetId;
+  const generationBaseImageAssetId = cleanText(rawGenerationBaseImageAssetId, 64) || null;
+  if (generationBaseImageAssetId) {
+    const baseImageAsset = store.assets.find(asset => asset.id === generationBaseImageAssetId);
+    const baseVersion = baseImageAsset
+      ? (getAssetVersions(baseImageAsset).find(version => Number(version.version) === Number(baseImageAsset.currentVersion)) || getAssetVersions(baseImageAsset).at(-1))
+      : null;
+    const baseFilename = baseVersion?.name || baseImageAsset?.name || '';
+    const baseExtension = path.extname(baseFilename).slice(1).toLowerCase();
+    if (!baseImageAsset || baseImageAsset.projectId !== projectId || !['png', 'jpg', 'jpeg', 'webp'].includes(baseExtension)) {
+      throw Object.assign(new Error('Escolha uma imagem-base PNG, JPG ou WEBP do mesmo projeto.'), { statusCode: 400 });
+    }
+  }
+
   const statLimits = type === 'weapon'
     ? { damage: 100000, attackSpeed: 100, range: 100000, weight: 100000, criticalChance: 100 }
     : { defense: 100000, weight: 100000, physicalResistance: 100, magicResistance: 100 };
@@ -383,6 +399,7 @@ function buildGameContentRecord(body, store, existing = null) {
     requirements,
     linkedAssetId,
     linkedImageAssetId,
+    generationBaseImageAssetId,
     folderPath: gameContentFolderPath(type, subtype, name),
     createdAt: existing?.createdAt || now,
     updatedAt: now
@@ -392,18 +409,19 @@ function buildGameContentRecord(body, store, existing = null) {
 function syncGameContentAssetFolders(store, item, previous = null) {
   const nextLinks = {
     linkedAssetId: item?.linkedAssetId || null,
-    linkedImageAssetId: item?.linkedImageAssetId || null
+    linkedImageAssetId: item?.linkedImageAssetId || null,
+    generationBaseImageAssetId: item?.generationBaseImageAssetId || null
   };
 
   if (previous) {
     const previousFolder = previous.folderPath || gameContentFolderPath(previous.type, previous.subtype, previous.name);
-    for (const field of ['linkedAssetId', 'linkedImageAssetId']) {
+    for (const field of ['linkedAssetId', 'linkedImageAssetId', 'generationBaseImageAssetId']) {
       const oldId = previous[field];
       const nextId = nextLinks[field];
       const folderChanged = previousFolder !== item?.folderPath;
       if (!oldId || (oldId === nextId && !folderChanged)) continue;
       const usedElsewhere = store.gameContent.some(entry =>
-        entry.id !== previous.id && (entry.linkedAssetId === oldId || entry.linkedImageAssetId === oldId)
+        entry.id !== previous.id && (entry.linkedAssetId === oldId || entry.linkedImageAssetId === oldId || entry.generationBaseImageAssetId === oldId)
       );
       if (!usedElsewhere) {
         const oldAsset = store.assets.find(asset => asset.id === oldId);
@@ -417,6 +435,9 @@ function syncGameContentAssetFolders(store, item, previous = null) {
 
   const image = store.assets.find(asset => asset.id === nextLinks.linkedImageAssetId);
   if (image && item?.folderPath) image.folderPath = `${item.folderPath}/Referências`;
+
+  const baseImage = store.assets.find(asset => asset.id === nextLinks.generationBaseImageAssetId);
+  if (baseImage && item?.folderPath) baseImage.folderPath = `${item.folderPath}/Referências/Base`;
 }
 
 function safeFileName(name) {
@@ -758,8 +779,65 @@ function buildComfyUIWorkflow(prompt, negativePrompt, itemName, itemSubtype = ''
   };
 }
 
-async function generateImageWithComfyUI(prompt, negativePrompt, itemName, itemSubtype = '') {
-  const workflow = buildComfyUIWorkflow(prompt, negativePrompt, itemName, itemSubtype);
+async function uploadImageToComfyUI(imageBuffer, fileName, mimeType) {
+  const form = new FormData();
+  form.append('image', new Blob([imageBuffer], { type: mimeType || 'image/png' }), safeFileName(fileName));
+  form.append('type', 'input');
+  form.append('overwrite', 'true');
+
+  let response;
+  try {
+    response = await fetch(new URL('/upload/image', COMFYUI_BASE_URL), {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(30000)
+    });
+  } catch {
+    throw Object.assign(new Error('Não foi possível enviar a imagem-base ao ComfyUI local.'), { statusCode: 503 });
+  }
+
+  const responseText = await response.text().catch(() => '');
+  let payload = {};
+  try { payload = JSON.parse(responseText); } catch {}
+  if (!response.ok || !payload.name) {
+    const detail = cleanText(payload.error || payload.message || responseText, 320);
+    throw Object.assign(new Error('O ComfyUI não aceitou a imagem-base. ' + (detail || 'Confira o formato do arquivo.')), { statusCode: 502 });
+  }
+  return {
+    name: String(payload.name),
+    subfolder: String(payload.subfolder || ''),
+    type: String(payload.type || 'input')
+  };
+}
+
+function buildComfyUIImageToImageWorkflow(prompt, negativePrompt, itemName, sourceImage) {
+  const seed = Math.floor(Math.random() * 4294967295);
+  const filePrefix = 'DevForge/' + safeFileName(itemName).replace(/\\s+/g, '_');
+  const sourceName = [sourceImage.subfolder, sourceImage.name].filter(Boolean).join('/');
+  return {
+    '1': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: COMFYUI_CHECKPOINT_NAME } },
+    '2': { class_type: 'CLIPTextEncode', inputs: { text: prompt, clip: ['1', 1] } },
+    '3': { class_type: 'CLIPTextEncode', inputs: { text: negativePrompt, clip: ['1', 1] } },
+    '4': { class_type: 'LoadImage', inputs: { image: sourceName } },
+    '5': { class_type: 'ImageScale', inputs: { image: ['4', 0], upscale_method: 'lanczos', width: 640, height: 384, crop: 'disabled' } },
+    '6': { class_type: 'VAEEncode', inputs: { pixels: ['5', 0], vae: ['1', 2] } },
+    '7': {
+      class_type: 'KSampler',
+      inputs: {
+        seed, steps: 20, cfg: 4.5, sampler_name: 'dpmpp_2m', scheduler: 'karras', denoise: 0.22,
+        model: ['1', 0], positive: ['2', 1], negative: ['3', 1], latent_image: ['6', 0]
+      }
+    },
+    '8': { class_type: 'VAEDecode', inputs: { samples: ['7', 0], vae: ['1', 2] } },
+    '9': { class_type: 'DevForgeIsolateObject', inputs: { image: ['8', 0] } },
+    '10': { class_type: 'SaveImage', inputs: { filename_prefix: filePrefix, images: ['9', 1] } }
+  };
+}
+
+async function generateImageWithComfyUI(prompt, negativePrompt, itemName, itemSubtype = '', sourceImage = null) {
+  const workflow = sourceImage && itemSubtype === 'sword'
+    ? buildComfyUIImageToImageWorkflow(prompt, negativePrompt, itemName, sourceImage)
+    : buildComfyUIWorkflow(prompt, negativePrompt, itemName, itemSubtype);
   let queuedResponse;
   try {
     queuedResponse = await fetch(new URL('/prompt', COMFYUI_BASE_URL), {
@@ -992,6 +1070,35 @@ async function handleApi(req, res, url) {
       if (!item) return sendError(res, 404, 'Item de jogo não encontrado.');
 
       const project = store.projects.find(entry => entry.id === item.projectId);
+      let imageToImageSource = null;
+      if (item.subtype === 'sword') {
+        const baseImageAsset = store.assets.find(asset =>
+          asset.id === item.generationBaseImageAssetId && asset.projectId === item.projectId
+        );
+        if (!baseImageAsset) {
+          return sendError(res, 400, 'Antes de gerar a espada, envie a imagem original em "Imagem-base da espada". O modo por texto foi desativado para evitar outra imagem sem formato correto.');
+        }
+
+        const baseVersions = getAssetVersions(baseImageAsset);
+        const baseVersion = baseVersions.find(version => Number(version.version) === Number(baseImageAsset.currentVersion)) || baseVersions.at(-1);
+        const baseFilename = baseVersion?.name || baseImageAsset.name || '';
+        const baseExtension = path.extname(baseFilename).slice(1).toLowerCase();
+        const baseStorageName = baseVersion?.storageName || baseImageAsset.storageName;
+        if (!baseVersion || !baseStorageName || !['png', 'jpg', 'jpeg', 'webp'].includes(baseExtension)) {
+          return sendError(res, 400, 'A imagem-base da espada precisa ser PNG, JPG ou WEBP. Selecione ou envie outra imagem.');
+        }
+
+        const baseBuffer = await fsp.readFile(path.join(STORAGE_DIR, path.basename(baseStorageName)));
+        if (!baseBuffer.length || baseBuffer.length > 10 * 1024 * 1024) {
+          return sendError(res, 400, 'A imagem-base precisa ter até 10 MB.');
+        }
+        imageToImageSource = await uploadImageToComfyUI(
+          baseBuffer,
+          'devforge-sword-base-' + randomUUID() + '.' + baseExtension,
+          baseVersion.mimeType || contentTypeFor(baseFilename)
+        );
+      }
+
       const visual = item.visual || {};
       const typeLabel = item.type === 'weapon' ? 'weapon' : 'armor piece';
       const subtypeLabel = GAME_CONTENT_FOLDER_SUBTYPES[item.subtype] || item.subtype;
@@ -1053,13 +1160,14 @@ async function handleApi(req, res, url) {
       let negativePrompt = detailedNegativePrompt;
 
       if (item.subtype === 'sword') {
-        localPrompt = 'Complete medieval longsword, fully visible, horizontal flat side view. Long pointed silver-steel blade on the left; simple crossguard, short dark leather-wrapped handle and small metal pommel on the right. One connected sword; blade much longer than handle. Plain green background.';
-        negativePrompt = 'isolated handle, isolated grip, leather roll, leather pouch, belt, blade alone, detached parts, crossed swords, extra blade, dagger, knife, axe, spear, gun, pistol, scabbard, sheath, cropped, close-up, diagonal view, perspective, excessive ornament';
+        localPrompt = 'Use the input image as the exact structural reference. Preserve the same complete sword silhouette, horizontal orientation, proportions, blade, crossguard, leather grip and pommel in their original positions. Re-render it as a realistic medieval longsword with silver steel and a dark leather-wrapped grip. Keep every part connected and fully visible. Preserve the neutral background; do not introduce green.';
+        if (extraPrompt) localPrompt += ' ' + cleanText(extraPrompt, 180);
+        negativePrompt = 'green background, green blade, green rectangular plate, slab, missing blade, missing crossguard, missing grip, missing pommel, extra blade, second sword, crossed swords, X-shaped weapon, detached pieces, other weapons, scabbard, sheath, cropped, close-up, diagonal perspective';
       } else if (isSpikedGauntlet) {
         localPrompt = 'Exactly two matching complete medieval SPIKED STEEL GAUNTLETS, left and right, side by side, same size. Preserve a practical armored glove silhouette. Each glove is visibly made from overlapping forged METAL PLATES, not leather: silver-gray steel finger segments, a solid steel thumb, broad steel backhand plate, raised metal knuckle plates and layered metal wrist cuff. Three short pointed iron spikes are fixed to the knuckle and backhand plates of EACH glove. Cold silver metallic reflections across the plates, visible forged steel texture, dark gray only in the joints and gaps. Full gloves from cuff to fingertips, isolated centered catalog reference.';
         negativePrompt = 'leather glove, leather hand, leather armor, leather wrist wrap, fabric, cloth, textile, red cloth, orange cloth, brown leather, suede, stitched leather, soft padded glove, black rubber, black plastic, all-black nonmetal surface, smartwatch, wristwatch, watch face, screen, display, neon, LED, glowing strip, electronic device, gold, brass, bronze, copper, one glove, third glove, extra gloves, bare hands, human skin, human arms, detached pieces, floating parts, missing fingers, smooth gauntlets, missing spikes, cropped glove';
       }
-      const generated = await generateImageWithComfyUI(localPrompt, negativePrompt, item.name, item.subtype);
+      const generated = await generateImageWithComfyUI(localPrompt, negativePrompt, item.name, item.subtype, imageToImageSource);
       const imageBuffer = generated.imageBuffer;
       const contentType = generated.contentType;
       const providerName = 'ComfyUI local — DirectML';
@@ -1636,12 +1744,15 @@ async function handleApi(req, res, url) {
     const index = store.assets.findIndex(asset => asset.id === id);
     if (index < 0) return sendError(res, 404, 'Asset não encontrado.');
     const [asset] = store.assets.splice(index, 1);
-    const unlinkedContent = store.gameContent.filter(item => item.linkedAssetId === id || item.linkedImageAssetId === id);
+    const unlinkedContent = store.gameContent.filter(item =>
+      item.linkedAssetId === id || item.linkedImageAssetId === id || item.generationBaseImageAssetId === id
+    );
     if (unlinkedContent.length) {
       const now = new Date().toISOString();
       for (const item of unlinkedContent) {
         if (item.linkedAssetId === id) item.linkedAssetId = null;
         if (item.linkedImageAssetId === id) item.linkedImageAssetId = null;
+        if (item.generationBaseImageAssetId === id) item.generationBaseImageAssetId = null;
         item.updatedAt = now;
       }
     }

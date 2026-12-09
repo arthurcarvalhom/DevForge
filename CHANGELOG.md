@@ -1,3 +1,10 @@
+# 0.5.33 — 09/12/2026
+
+- Espadas: geração passa a usar uma imagem-base original enviada pelo usuário e ComfyUI img2img com denoise 0,22, baixa CFG e resolução controlada para priorizar a preservação da silhueta e das proporções.
+- A imagem-base é armazenada como asset separado em Referências/Base; a imagem gerada continua tendo seu próprio histórico e não sobrescreve a base.
+- Adicionados controles para selecionar uma imagem existente ou enviar PNG/JPG/WEBP de até 10 MB. A geração de espada por texto puro é bloqueada para evitar novos resultados sem a forma correta.
+- Luvas de ferro espinhoso e as demais categorias mantêm seu fluxo anterior.
+
 # 0.5.32 — 09/12/2026
 
 - Espada: substituído o prompt longo por uma descrição compacta da espada inteira, começando pela silhueta completa e pela lâmina longa; guarda, cabo curto de couro e pomo aparecem na ordem correta e no mesmo eixo.

@@ -1,4 +1,12 @@
-# Game Content Studio — versão 0.5.32
+# Game Content Studio — versão 0.5.33
+
+## Geração de espada por imagem-base (0.5.33)
+
+- Espadas usam ComfyUI img2img: a imagem original enviada ou selecionada no projeto é carregada como entrada, redimensionada para 640×384 e codificada pelo VAE antes do KSampler.
+- O fluxo usa denoise 0,22 e CFG 4,5 para priorizar a preservação da silhueta e das proporções, ajustando principalmente materiais e acabamento. O fundo neutro da imagem-base é mantido para o isolamento automático posterior.
+- A imagem-base fica em `Referências/Base`, separada da saída gerada em `Referências`. Ela não é sobrescrita por novas gerações.
+- A geração de espada por texto puro é bloqueada quando não há base válida. Use PNG, JPG ou WEBP de até 10 MB.
+- Luvas e outras categorias permanecem no fluxo anterior; o prompt das luvas de ferro espinhoso não foi alterado.
 
 ## Prompt compacto para espada completa (0.5.32)
 
