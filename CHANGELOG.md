@@ -1,3 +1,10 @@
+# 0.5.41 — 09/12/2026
+
+- Espada: corrigido o prompt img2img para aproveitar materiais, cores, detalhes visuais e descrição cadastrados no item, que antes eram ignorados.
+- A imagem-base passa a orientar o estilo e a aparência, mas as instruções exigem reconstruir a ponta, a lâmina, a guarda, a empunhadura de couro e o pomo quando qualquer parte estiver ausente ou incompleta.
+- Ajustado o img2img de denoise 0,22 / CFG 4,5 / 20 passos para denoise 0,38 / CFG 5,2 / 22 passos, mantendo a resolução para não aumentar a carga de memória.
+- Nenhuma alteração no prompt ou no fluxo de geração das luvas.
+
 # 0.5.40 — 09/12/2026
 
 - Corrigida a habilitação do botão de gerar imagem: o estado de conexão/checkpoint do ComfyUI não o deixa permanentemente cinza. Ele permanece acionável e, ao clicar, atualiza o status e explica se o ComfyUI está fechado ou se falta checkpoint.

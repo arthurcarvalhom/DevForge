@@ -22,7 +22,7 @@ loadEnv(path.join(ROOT, '.env'));
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
-const APP_VERSION = '0.5.40';
+const APP_VERSION = '0.5.41';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -824,7 +824,7 @@ function buildComfyUIImageToImageWorkflow(prompt, negativePrompt, itemName, sour
     '7': {
       class_type: 'KSampler',
       inputs: {
-        seed, steps: 20, cfg: 4.5, sampler_name: 'dpmpp_2m', scheduler: 'karras', denoise: 0.22,
+        seed, steps: 22, cfg: 5.2, sampler_name: 'dpmpp_2m', scheduler: 'karras', denoise: 0.38,
         model: ['1', 0], positive: ['2', 0], negative: ['3', 0], latent_image: ['6', 0]
       }
     },
@@ -1160,9 +1160,24 @@ async function handleApi(req, res, url) {
       let negativePrompt = detailedNegativePrompt;
 
       if (item.subtype === 'sword') {
-        localPrompt = 'Use the input image as the exact structural reference. Preserve the same complete sword silhouette, horizontal orientation, proportions, blade, crossguard, leather grip and pommel in their original positions. Re-render it as a realistic medieval longsword with silver steel and a dark leather-wrapped grip. Keep every part connected and fully visible. Preserve the neutral background; do not introduce green.';
-        if (extraPrompt) localPrompt += ' ' + cleanText(extraPrompt, 180);
-        negativePrompt = 'green background, green blade, green rectangular plate, slab, missing blade, missing crossguard, missing grip, missing pommel, extra blade, second sword, crossed swords, X-shaped weapon, detached pieces, other weapons, scabbard, sheath, cropped, close-up, diagonal perspective';
+        const swordDesignNotes = [
+          cleanText(visual.materials, 90),
+          cleanText(visual.colors, 70),
+          cleanText(visual.details, 130),
+          cleanText(item.description, 140),
+          cleanText(extraPrompt, 120)
+        ].filter(Boolean).join('; ');
+
+        localPrompt = [
+          'One complete medieval longsword, full horizontal side view.',
+          'Entire weapon visible from tip to pommel: sharp pointed steel tip at far left, one long tapered silver-steel blade about 75 percent of total length, simple perpendicular crossguard, short separate dark-brown leather-wrapped cylindrical grip, and a small distinct pommel at far right.',
+          'All five parts must appear connected in this exact order on one straight axis.',
+          'Use the base image for design style, materials and ornament, not as a limit on geometry: reconstruct any missing, blunt, hidden or incomplete tip, blade, guard, grip or pommel.',
+          'Keep the full blade tip and full pommel inside the frame. Realistic forged steel, clearly textured leather grip, neutral studio background.'
+        ].join(' ');
+        if (swordDesignNotes) localPrompt += ' Additional item design: ' + swordDesignNotes + '.';
+
+        negativePrompt = 'green background, green blade, green rectangular plate, slab, missing tip, blunt tip, flat blade end, broken blade, missing blade, missing crossguard, missing grip, bare metal grip, missing pommel, extra blade, second sword, crossed swords, X-shaped weapon, detached pieces, other weapons, scabbard, sheath, cropped tip, cropped pommel, close-up, diagonal perspective';
       } else if (isSpikedGauntlet) {
         localPrompt = 'Exactly two matching complete medieval SPIKED STEEL GAUNTLETS, left and right, side by side, same size. Preserve a practical armored glove silhouette. Each glove is visibly made from overlapping forged METAL PLATES, not leather: silver-gray steel finger segments, a solid steel thumb, broad steel backhand plate, raised metal knuckle plates and layered metal wrist cuff. Three short pointed iron spikes are fixed to the knuckle and backhand plates of EACH glove. Cold silver metallic reflections across the plates, visible forged steel texture, dark gray only in the joints and gaps. Full gloves from cuff to fingertips, isolated centered catalog reference.';
         negativePrompt = 'leather glove, leather hand, leather armor, leather wrist wrap, fabric, cloth, textile, red cloth, orange cloth, brown leather, suede, stitched leather, soft padded glove, black rubber, black plastic, all-black nonmetal surface, smartwatch, wristwatch, watch face, screen, display, neon, LED, glowing strip, electronic device, gold, brass, bronze, copper, one glove, third glove, extra gloves, bare hands, human skin, human arms, detached pieces, floating parts, missing fingers, smooth gauntlets, missing spikes, cropped glove';

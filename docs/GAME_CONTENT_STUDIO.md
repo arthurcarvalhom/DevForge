@@ -1,3 +1,12 @@
+## Reconstrução de espada a partir da imagem-base (0.5.41)
+
+- A imagem-base é usada como referência de estilo, materiais e composição; ela não deve limitar a geometria quando estiver incompleta.
+- O prompt prioriza a construção completa em uma ordem fixa: ponta afiada à esquerda, lâmina longa e afilada, guarda transversal, empunhadura cilíndrica separada revestida de couro e pomo à direita.
+- Caso a base omita ou corte qualquer componente, o modelo recebe instrução explícita para reconstruí-lo, sem copiar a omissão.
+- Corrigido um descarte de informações: materiais, cores, detalhes visuais, descrição do item e instruções adicionais agora são incluídos depois das regras essenciais de geometria.
+- Img2img: denoise 0,38, CFG 5,2 e 22 passos. A resolução permanece 640×384 para controlar o uso de memória.
+- O fluxo, o prompt e os parâmetros das luvas permanecem inalterados.
+
 ## Habilitação e diagnóstico do botão de geração (0.5.40)
 
 - A existência de uma imagem-base confirmada não desabilita o botão "Gerar imagem de referência". O botão de detalhes fica bloqueado apenas durante processamento; o botão no workspace também exige item selecionado.
@@ -40,7 +49,7 @@
 
 - Ajustados os índices de saída dos nós CLIPTextEncode usados pelo KSampler. O restante do fluxo, a imagem-base, a intensidade de alteração e os prompts de outras categorias permanecem inalterados.
 
-# Game Content Studio — versão 0.5.40
+# Game Content Studio — versão 0.5.41
 
 ## Geração de espada por imagem-base (0.5.33)
 
