@@ -363,3 +363,8 @@ O servidor escuta somente em `127.0.0.1`. Esta versão é um protótipo local de
 ## Geração local de referência e 3D (0.5.7)
 
 A referência 2D é gerada pelo ComfyUI local. Antes de ser salva, o DevForge tenta isolar automaticamente o equipamento e grava a imagem como PNG transparente. A reconstrução 3D usa TripoSR com a máscara do objeto; referências antigas sem transparência também passam por uma tentativa local de separação do fundo. Execute `INSTALAR_3D_LOCAL.bat` com o ComfyUI fechado, depois reinicie o ComfyUI e o DevForge. O fluxo inicial usa resolução 128 e chunk 512 para reduzir memória; a compatibilidade efetiva com RX 580/DirectML e 8 GB de RAM ainda precisa ser confirmada no primeiro teste. Nenhuma API paga é usada.
+
+
+## Equipe de agentes Codex
+
+Este repositório inclui agentes especializados para investigar máscaras de imagem, auditar o workflow ComfyUI, criar testes OpenCV e revisar regressões. Consulte docs/CODEX_AGENTS.md para instalação e uso.
