@@ -1,3 +1,10 @@
+## Continuidade opaca da lâmina na máscara alfa (0.5.45)
+
+- O separador estima os limites superior e inferior da lâmina nas colunas ainda reconhecidas como objeto e interpola pequenas falhas até a guarda. Isso evita que reflexos de aço semelhantes ao fundo virem janelas transparentes.
+- O perfil é suavizado antes de restaurar somente a faixa da lâmina; não altera prompt, denoise nem geometria produzida pelo modelo.
+- Buracos internos fechados na silhueta são preenchidos por flood fill a partir do canto externo da imagem, preservando o fundo exterior transparente.
+- O prompt e o fluxo das luvas permanecem inalterados. Parâmetros de geração preservados da 0.5.44.
+
 ## Preservação do cabo escuro e continuidade da lâmina (0.5.44)
 
 - O separador da espada identifica a guarda transversal na faixa direita da arma e preserva um corredor estreito para o cabo até próximo da extremidade do pomo. Isso evita que o couro escuro seja confundido com um fundo igualmente escuro.
@@ -73,7 +80,7 @@
 
 - Ajustados os índices de saída dos nós CLIPTextEncode usados pelo KSampler. O restante do fluxo, a imagem-base, a intensidade de alteração e os prompts de outras categorias permanecem inalterados.
 
-# Game Content Studio — versão 0.5.44
+# Game Content Studio — versão 0.5.45
 
 ## Geração de espada por imagem-base (0.5.33)
 

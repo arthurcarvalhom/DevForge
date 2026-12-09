@@ -1,3 +1,10 @@
+# 0.5.45 — 09/12/2026
+
+- Corrigidas áreas transparentes dentro da lâmina: o separador reconstrói a faixa contínua entre a ponta e a guarda usando o perfil superior/inferior estimado das colunas ainda visíveis.
+- Pequenos trechos em que a reflexão do aço foi confundida com o fundo são preenchidos por interpolação do perfil da lâmina, sem expandir a máscara para o cenário.
+- Buracos completamente internos à silhueta da espada são preenchidos por flood fill a partir do exterior; o fundo externo continua transparente.
+- Prompt, resolução, CFG, passos e denoise permanecem iguais ao resultado de boa geometria da versão 0.5.44. O fluxo das luvas permanece inalterado.
+
 # 0.5.44 — 09/12/2026
 
 - Corrigida a máscara que confundia o cabo de couro escuro com o fundo: o separador detecta a guarda transversal e preserva um corredor estreito e contínuo da guarda até a extremidade do pomo.

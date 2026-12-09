@@ -289,12 +289,77 @@ class DevForgeIsolateSword(DevForgeIsolateObject):
                         lineType=cv2.LINE_AA,
                     )
 
+        # Rebuild the blade's thin, continuous silhouette from its surviving
+        # columns. Metallic reflections can resemble the gray backdrop and leave
+        # transparent notches; interpolate the upper/lower blade edges across
+        # short missing runs, stopping before the crossguard.
+        if guard_peak >= max(20, int(height * 0.10)):
+            blade_y_top = max(0, center_y - int(height * 0.10))
+            blade_y_bottom = min(height, center_y + int(height * 0.10))
+            blade_object_y, blade_object_x = np.where(
+                foreground[blade_y_top:blade_y_bottom, :] > 0
+            )
+            if blade_object_x.size:
+                blade_left = int(blade_object_x.min())
+                blade_end = guard_x - max(4, int(width * 0.012))
+                if blade_end - blade_left >= int(width * 0.30):
+                    blade_roi = foreground[
+                        blade_y_top:blade_y_bottom, blade_left:blade_end
+                    ]
+                    sample_x = []
+                    sample_top = []
+                    sample_bottom = []
+                    for column in range(blade_roi.shape[1]):
+                        rows = np.flatnonzero(blade_roi[:, column])
+                        if rows.size >= 3:
+                            sample_x.append(column)
+                            sample_top.append(float(np.percentile(rows, 10)))
+                            sample_bottom.append(float(np.percentile(rows, 90)))
+
+                    min_samples = max(12, int(blade_roi.shape[1] * 0.18))
+                    if len(sample_x) >= min_samples:
+                        all_x = np.arange(blade_roi.shape[1], dtype=np.float32)
+                        top_profile = np.interp(all_x, sample_x, sample_top)
+                        bottom_profile = np.interp(all_x, sample_x, sample_bottom)
+
+                        # Smooth only the estimated edge profile. This bridges
+                        # clear holes without making the blade silhouette jagged.
+                        smooth_kernel = np.ones(9, dtype=np.float32) / 9.0
+                        top_profile = np.convolve(
+                            np.pad(top_profile, (4, 4), mode="edge"),
+                            smooth_kernel,
+                            mode="valid",
+                        )
+                        bottom_profile = np.convolve(
+                            np.pad(bottom_profile, (4, 4), mode="edge"),
+                            smooth_kernel,
+                            mode="valid",
+                        )
+
+                        for column in range(blade_roi.shape[1]):
+                            top = int(np.clip(np.floor(top_profile[column]), 0, blade_roi.shape[0] - 1))
+                            bottom = int(np.clip(np.ceil(bottom_profile[column]), 0, blade_roi.shape[0] - 1))
+                            if bottom < top:
+                                top, bottom = bottom, top
+                            foreground[
+                                blade_y_top + top:blade_y_top + bottom + 1,
+                                blade_left + column,
+                            ] = 1
+
         # Close small horizontal interruptions in the blade and grip while
         # retaining their thin profile; the wider horizontal kernel bridges
         # tiny segmentation gaps without filling the large backdrop.
         foreground = cv2.morphologyEx(
             foreground, cv2.MORPH_CLOSE, np.ones((3, 9), dtype=np.uint8), iterations=1
         )
+
+        # Fill enclosed transparent holes inside the weapon silhouette. The
+        # outside background is flood-filled from a corner, so only interior
+        # gaps in the blade/guard/grip are restored to opaque foreground.
+        flood_filled = foreground.copy()
+        flood_mask = np.zeros((height + 2, width + 2), dtype=np.uint8)
+        cv2.floodFill(flood_filled, flood_mask, (0, 0), 2)
+        foreground[flood_filled == 0] = 1
 
         # A sword is one connected object. Keep its main component and discard
         # any detached patches of backdrop that resemble foreground.
