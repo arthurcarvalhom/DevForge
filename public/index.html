@@ -106,7 +106,7 @@
               <h2 id="game-content-image-title">Gerar imagem com IA</h2>
               <p>Selecione um item já salvo para criar sua imagem de referência. Ela será adicionada automaticamente ao projeto.</p>
             </div>
-            <span class="content-reference-provider" id="game-content-image-provider">Verificando serviço...</span>
+            <span class="content-reference-provider" id="game-content-image-provider">Verificando ComfyUI local...</span>
           </div>
           <div class="image-generation-workbench-controls">
             <label class="field-label">Item do catálogo
@@ -123,7 +123,7 @@
             </label>
             <button class="button button-primary" id="game-content-image-generate" type="button" disabled>Gerar imagem</button>
           </div>
-          <small id="game-content-image-status" aria-live="polite">Verificando se a chave da Stability AI está configurada...</small>
+          <small id="game-content-image-status" aria-live="polite">Verificando conexão com o gerador local...</small>
         </section>
 
         <div class="toolbar content-toolbar">
@@ -330,7 +330,7 @@
           <textarea id="game-content-reference-prompt" rows="2" maxlength="900" placeholder="Ex.: vista frontal e três quartos, fundo cinza neutro, couro escuro nas articulações..."></textarea>
         </label>
         <div class="content-reference-generator-footer">
-          <small id="game-content-reference-status" aria-live="polite">A imagem será salva como asset do projeto. Gerar uma nova imagem pode consumir créditos.</small>
+          <small id="game-content-reference-status" aria-live="polite">A imagem será salva como asset do projeto. A geração local não consome créditos da Stability AI.</small>
           <button class="button button-primary" id="game-content-reference-generate" type="button" disabled>Gerar imagem de referência</button>
         </div>
       </section>
