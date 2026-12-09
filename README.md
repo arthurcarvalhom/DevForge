@@ -1,4 +1,4 @@
-# DevForge — Preview 0.5.8
+# DevForge — Preview 0.5.9
 
 Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio** e a integração local com o ATLAS. O Game Content Studio pode gerar rascunhos de armas e armaduras por descrição ou ideia aleatória, mantendo conversas de geração separadas da conversa geral do assistente. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração de referências e a reconstrução 3D usam o ComfyUI local. O 3D usa TripoSR e não depende de APIs pagas.
 
@@ -12,6 +12,12 @@ Protótipo local de um workspace para desenvolvedores de jogos. A página inicia
 
 O encerrador valida os processos e para somente o servidor DevForge e a instância do ComfyUI iniciada pelo próprio DevForge; instâncias do ComfyUI abertas manualmente, o ATLAS e outros processos Node.js não são encerrados. Os registros e logs ficam na pasta local `data/`. Não é necessário executar `npm install`.
 
+## Novidades 0.5.9
+
+- Corrigida a compatibilidade do TripoSR com ComfyUI 0.3.x, que não possui `comfy_api.latest`.
+- O nó TripoSR passa objetos `trimesh` pelo tipo legado `MESH`; o exportador GLB aceita tanto essa saída quanto o objeto de geometria das versões recentes.
+- O script mantém o ComfyUI existente e não altera a versão do PyTorch/DirectML.
+
 ## Novidades 0.5.8
 
 - O inicializador do DevForge verifica e inicia automaticamente o ComfyUI local com DirectML quando necessário.
@@ -23,7 +29,7 @@ O encerrador valida os processos e para somente o servidor DevForge e a instânc
 - Adicionada integração local de imagem para 3D com TripoSR no ComfyUI.
 - O DevForge envia somente a imagem de referência aprovada ao ComfyUI local e salva o GLB como asset separado.
 - Adicionado o instalador `INSTALAR_3D_LOCAL.bat`, que prepara o nó, as dependências e os pesos públicos do TripoSR.
-- O status verifica os nós e os pesos antes de habilitar o botão 3D; nenhuma API ou chave paga é utilizada.
+- O status verifica os nós e os pesos antes de habilitar o botão 3D; a instalação inclui compatibilidade com ComfyUI 0.3.x e versões recentes, sem alterar a versão do PyTorch/DirectML. Nenhuma API ou chave paga é utilizada.
 - O checkpoint TripoSR fica em subpasta própria e não pode ser escolhido automaticamente como checkpoint de imagem.
 
 ## Novidades 0.5.3
