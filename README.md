@@ -6,7 +6,7 @@ Protótipo local de um workspace para desenvolvedores de jogos. A página inicia
 
 1. Instale Node.js 20 ou superior: https://nodejs.org/
 2. Clone ou atualize o repositório.
-3. Para instalar o motor 3D adicional, clique duas vezes em `INSTALAR_MODELADO_3D.bat` (opcional; a instalação atual do ComfyUI permanece como alternativa). Na primeira geração pelo Modelado, cerca de 1 GB de modelos será baixado para uso local.
+3. Para instalar o motor 3D adicional, clique duas vezes em `INSTALAR_MODELADO_3D.bat` (opcional; a instalação atual do ComfyUI permanece como alternativa). Na primeira geração, o Modelado baixa cerca de 1,0 GB de modelos no modo GPU ou 1,85 GB no modo CPU.
 4. Clique duas vezes em `INICIAR_DEVFORGE.bat`. O inicializador verifica se o ComfyUI local já está ativo e, se necessário, inicia-o em segundo plano com DirectML; depois inicia o servidor e abre a Home no navegador. O DevForge continua abrindo mesmo se o ComfyUI não estiver instalado ou iniciar com erro.
 5. A Home fica em http://127.0.0.1:4173; o workspace demonstrativo fica em http://127.0.0.1:4173/app.
 6. Para encerrar, clique duas vezes em `ENCERRAR_DEVFORGE.bat`.
@@ -18,6 +18,7 @@ O encerrador valida os processos e para somente o servidor DevForge e a instânc
 - Adicionado o Modelado como segundo motor 3D local, com chamada ao executável de linha de comando e runtime ONNX/DirectML.
 - Mantido o ComfyUI/TripoSR como alternativa para comparação; a geração da imagem de referência continua no ComfyUI.
 - A referência aprovada é processada em uma pasta temporária e preservada; o GLB gerado é salvo separadamente no Asset Manager.
+- No teste publicado pelo Modelado em outro PC, a reconstrução padrão via DirectML usou cerca de 1,8 GB de RAM e 2,5 GB de VRAM; no modo CPU, o pico de RAM medido foi cerca de 4,2 GB. São medições de referência, não garantias para a RX 580/i7-870.
 - Adicionado instalador oficial do Modelado com verificação SHA-256 antes de executar o instalador upstream.
 - A integração do DevForge chama somente o comando local de reconstrução; não usa as opções de nuvem do Modelado.
 - Antes de rodar o Modelado, o DevForge confere se a fila do ComfyUI está vazia e solicita a liberação dos modelos carregados; gerações 2D ativas são protegidas para evitar disputa de memória.
