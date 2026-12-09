@@ -1,3 +1,9 @@
+# 0.5.12 — 09/12/2026
+
+- Corrigida a filtragem da saída do verificador Python para impedir que linhas de separação sejam confundidas com nomes de pacotes pelo pip.
+- Mantida a instalação condicional de OpenCV, sem atualização ou substituição do PyTorch/DirectML.
+- Atualizados a versão da aplicação e os identificadores de cache da interface.
+
 # 0.5.11 — 09/12/2026
 
 - As imagens de referência passam pelo nó local `DevForgeIsolateObject`, que tenta separar o equipamento do fundo e salva PNG com transparência.
