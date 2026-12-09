@@ -11,7 +11,8 @@ const state = {
   referenceImageLocalCheckpointAvailable: null,
   referenceImageGenerationBusy: false,
   modelGenerationConfigured: false,
-  modelGenerationProviderChoice: 'stable-fast-3d',
+  modelGenerationAvailable: false,
+  modelGenerationMessage: '',
   modelGenerationBusy: false,
   referenceImageGenerationRequestId: 0,
   contentAiSessionKey: '',
@@ -395,13 +396,20 @@ function syncModelGenerationControls() {
   const itemId = $('#game-content-detail-edit')?.dataset.contentEdit;
   const item = state.gameContent.find(entry => entry.id === itemId);
   const hasReference = Boolean(item?.linkedImageAssetId);
-  state.modelGenerationConfigured = false;
-  button.disabled = true;
+  state.modelGenerationConfigured = state.modelGenerationAvailable === true;
+  button.disabled = !state.modelGenerationConfigured || !hasReference || state.modelGenerationBusy || state.referenceImageGenerationBusy;
+  const provider = $('#game-content-model-provider');
+  if (provider) {
+    provider.textContent = state.modelGenerationConfigured ? 'COMFYUI LOCAL · TRIPOSR PRONTO' : 'COMFYUI LOCAL · 3D NÃO INSTALADO';
+    provider.classList.toggle('is-ready', state.modelGenerationConfigured);
+  }
   if (state.modelGenerationBusy) return;
   if (!hasReference) {
-    status.textContent = 'Gere ou associe primeiro uma imagem de referência. Depois ela poderá ser usada no gerador 3D local.';
+    status.textContent = 'Gere ou associe primeiro uma imagem de referência. Ela será a entrada do TripoSR local.';
+  } else if (!state.modelGenerationConfigured) {
+    status.textContent = state.modelGenerationMessage || 'Execute INSTALAR_3D_LOCAL.bat, reinicie o ComfyUI e o DevForge para habilitar o TripoSR local.';
   } else {
-    status.textContent = 'A imagem de referência já está salva. O gerador 3D local para ComfyUI ainda está sendo preparado e validado para este computador. Nenhuma API ou serviço pago será usado.';
+    status.textContent = 'Pronto. O TripoSR vai reconstruir um modelo 3D a partir da imagem de referência aprovada, usando o ComfyUI local.';
   }
 }
 
@@ -412,6 +420,8 @@ async function refreshReferenceImageProviderStatus() {
     const result = await api('/api/image-generation/status');
     state.referenceImageLocalConnected = result.local?.connected === true;
     state.referenceImageLocalCheckpointAvailable = result.local?.checkpointAvailable ?? null;
+    state.modelGenerationAvailable = result.modelGeneration?.available === true;
+    state.modelGenerationMessage = result.modelGeneration?.message || 'O TripoSR local ainda não está disponível.';
     syncReferenceImageProviderControls();
 
     let message;
@@ -432,6 +442,8 @@ async function refreshReferenceImageProviderStatus() {
   } catch {
     state.referenceImageLocalConnected = false;
     state.referenceImageLocalCheckpointAvailable = null;
+    state.modelGenerationAvailable = false;
+    state.modelGenerationMessage = 'Não foi possível verificar o gerador 3D local.';
     syncReferenceImageProviderControls();
     const message = 'Não foi possível consultar o ComfyUI local. Confira se o DevForge está aberto e tente novamente.';
     if (detailStatus) detailStatus.textContent = message;
@@ -499,9 +511,39 @@ async function generateGameContentModel(itemId) {
     toast('Associe uma imagem de referência antes de gerar o modelo 3D.', 'error');
     return;
   }
+  if (state.modelGenerationBusy || state.referenceImageGenerationBusy) return;
+  if (!state.modelGenerationAvailable) {
+    await refreshReferenceImageProviderStatus();
+    if (!state.modelGenerationAvailable) {
+      toast(state.modelGenerationMessage || 'O TripoSR local ainda não está pronto.', 'error');
+      return;
+    }
+  }
+
+  const button = $('#game-content-model-generate');
   const status = $('#game-content-model-status');
-  status.textContent = 'O gerador 3D local ainda está sendo preparado. Nenhuma imagem será enviada para a nuvem.';
-  toast('A integração 3D local ainda não está pronta para este computador.', 'info');
+  state.modelGenerationBusy = true;
+  button.disabled = true;
+  button.textContent = 'Gerando modelo 3D...';
+  status.textContent = 'Enviando a referência aprovada ao TripoSR no ComfyUI local. Em 8 GB de RAM, o processamento pode demorar; não execute outra geração ao mesmo tempo.';
+  try {
+    await api('/api/game-content/' + encodeURIComponent(itemId) + '/generate-model', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    await Promise.all([loadAssets(), loadGameContent()]);
+    $('#game-content-detail-modal').close();
+    openGameContentDetails(itemId);
+    toast('Modelo 3D local gerado e salvo no Asset Manager. A imagem de referência original foi preservada.');
+  } catch (error) {
+    status.textContent = error.message;
+    toast(error.message, 'error');
+  } finally {
+    state.modelGenerationBusy = false;
+    syncModelGenerationControls();
+    button.textContent = 'Gerar modelo 3D a partir da referência';
+  }
 }
 
 function openGameContentDetails(itemId) {
