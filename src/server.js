@@ -424,6 +424,60 @@ async function getComfyUIStatus() {
   return status;
 }
 
+async function releaseComfyUIResourcesForModelado() {
+  const comfyStatus = await getComfyUIStatus();
+  if (!comfyStatus.connected) return;
+
+  if (activeImageGenerations.size > 0) {
+    throw Object.assign(
+      new Error('Há uma geração de imagem do ComfyUI em andamento. Aguarde terminar antes de iniciar o Modelado.'),
+      { statusCode: 409 }
+    );
+  }
+
+  let queueInfo;
+  try {
+    const queueResponse = await fetch(new URL('/queue', COMFYUI_BASE_URL), { signal: AbortSignal.timeout(5000) });
+    if (!queueResponse.ok) throw new Error('HTTP ' + queueResponse.status);
+    queueInfo = await queueResponse.json();
+  } catch {
+    throw Object.assign(
+      new Error('Não consegui confirmar se o ComfyUI está livre. Verifique a fila antes de iniciar a reconstrução 3D.'),
+      { statusCode: 503 }
+    );
+  }
+
+  const running = Array.isArray(queueInfo.queue_running) ? queueInfo.queue_running.length : null;
+  const pending = Array.isArray(queueInfo.queue_pending) ? queueInfo.queue_pending.length : null;
+  if (running === null || pending === null) {
+    throw Object.assign(new Error('O ComfyUI não retornou o estado da fila. Não iniciei o Modelado para evitar disputa de memória.'), { statusCode: 503 });
+  }
+  if (running > 0 || pending > 0) {
+    throw Object.assign(
+      new Error('O ComfyUI ainda tem uma tarefa ativa ou na fila. Aguarde a geração terminar e tente o Modelado novamente.'),
+      { statusCode: 409 }
+    );
+  }
+
+  try {
+    const freeResponse = await fetch(new URL('/free', COMFYUI_BASE_URL), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ unload_models: true, free_memory: true }),
+      signal: AbortSignal.timeout(5000)
+    });
+    if (!freeResponse.ok) throw new Error('HTTP ' + freeResponse.status);
+  } catch {
+    throw Object.assign(
+      new Error('Não consegui liberar a memória dos modelos do ComfyUI. Reinicie o ComfyUI e tente novamente.'),
+      { statusCode: 503 }
+    );
+  }
+
+  // ComfyUI releases cached models asynchronously on its next idle queue tick.
+  await new Promise(resolve => setTimeout(resolve, 1500));
+}
+
 function getModeladoCliPath() {
   const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
   const configuredPath = String(process.env.MODELADO_CLI_PATH || '').trim();
@@ -938,6 +992,7 @@ async function handleApi(req, res, url) {
       let providerName;
       let providerSource;
       if (modelProvider === 'modelado') {
+        await releaseComfyUIResourcesForModelado();
         const cliPath = getModeladoCliPath();
         if (!cliPath) {
           throw Object.assign(new Error('Modelado não está instalado. Execute INSTALAR_MODELADO_3D.bat e tente novamente.'), { statusCode: 409 });
