@@ -1,3 +1,9 @@
+# 0.5.16 — 09/12/2026
+
+- Corrigida a liberação efetiva de memória do ComfyUI 0.3.26 antes de executar o Modelado. O DevForge agora acorda o worker ocioso com uma tarefa de prévia 8×8 temporária, aguarda o processamento das flags `unload_models` e `free_memory` e só então inicia a reconstrução.
+- A tarefa de manutenção não usa checkpoint nem modifica imagens do Game Content.
+- Mantida a proteção contra gerações simultâneas.
+
 # 0.5.15 — 09/12/2026
 
 - Adicionado o Modelado como motor 3D local independente, integrado pelo CLI oficial com ONNX Runtime/DirectML.
