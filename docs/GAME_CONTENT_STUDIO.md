@@ -1,4 +1,4 @@
-# Game Content Studio — versão 0.5.20
+# Game Content Studio — versão 0.5.21
 
 ## Estrutura completa de armas e armaduras (0.5.20)
 

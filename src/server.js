@@ -22,7 +22,7 @@ loadEnv(path.join(ROOT, '.env'));
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
-const APP_VERSION = '0.5.20';
+const APP_VERSION = '0.5.21';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -996,12 +996,15 @@ async function handleApi(req, res, url) {
       const extraPrompt = cleanText(body.extraPrompt, 600);
       const negativePrompt = [
         'paper, sheet of paper, parchment, blueprint, sketch, drawing, illustration, poster, frame, border, card, packaging, product box, background scenery, environment, landscape, battlefield, desert, sand, dirt, grass, rocks, floor, ground plane, table, pedestal, horizon, sky, room, architecture, props, extra objects, cast shadow, long shadow, reflection on background, textured backdrop, gradient background, cluttered background, multiple objects, duplicate item, cropped object, cut off, human, person, character holding weapon, mannequin, collage, grid, multiple panels, text, logo, watermark, blurry, low detail, plastic look, toy look, dynamic action pose, dutch angle, extreme perspective, foreshortening, diagonal tilt, rotated object',
-        shape.exclusions
+        shape.exclusions,
+        item.subtype === 'gloves' ? 'bare human hands, exposed skin, human fingers, human arms, human forearms' : 'separate human hands, fingers, arms'
       ].filter(Boolean).join(', ');
       const localPrompt = [
         'Registered equipment type: ' + typeLabel + '. Registered subtype: ' + subtypeLabel + '.',
         shape.identity,
         referenceView,
+        item.subtype === 'sword' ? 'SWORD PART VISIBILITY CHECK: show a long broad metal blade taking roughly 70 percent of the full length; a distinct crossguard; a separate dark leather-wrapped grip long enough for a hand to hold; and a clearly visible pommel at the far end. The grip must be a separate non-blade section between guard and pommel, fully inside the frame.' : '',
+        item.subtype === 'gloves' ? 'GAUNTLET DETAIL VISIBILITY CHECK: do not simplify into smooth mittens. On EACH glove show five individually articulated finger segments, a separate thumb, visible knuckle plates, layered dorsal hand armor, small joint gaps, side plates, seams, rivets and a distinct layered wrist cuff. Both gloves must show all fingers completely.' : '',
         'Create a clean isolated game-asset reference, not an action scene or concept-art composition.',
         cleanText(visual.materials, 160),
         cleanText(visual.colors, 160),

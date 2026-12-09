@@ -1,3 +1,9 @@
+# 0.5.21 — 09/12/2026
+
+- Reforçadas instruções finais específicas para garantir que a espada mostre a empunhadura de couro separada da lâmina, além da guarda e do pomo.
+- Adicionada verificação visual explícita para luvas: cinco dedos articulados por peça, polegar, nós dos dedos, placas do dorso, juntas, rebites e punho em camadas.
+- Mantida a correção de 0.5.20 que removeu a proibição global de mãos/dedos e passou a aplicar exclusões humanas específicas por categoria.
+
 # 0.5.20 — 09/12/2026
 
 - Reforçada a construção física das espadas: lâmina metálica longa (cerca de 70% do comprimento), guarda, empunhadura texturizada separada e pomo devem aparecer completos e em sequência.
