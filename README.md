@@ -1,4 +1,4 @@
-# DevForge — Preview 0.5.41
+# DevForge — Preview 0.5.42
 
 Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio** e a integração local com o ATLAS. O Game Content Studio pode gerar rascunhos de armas e armaduras por descrição ou ideia aleatória, mantendo conversas de geração separadas da conversa geral do assistente. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração das imagens de referência usa o ComfyUI local. A reconstrução 3D oferece dois motores locais: Modelado (ONNX/DirectML) e o TripoSR integrado ao ComfyUI. O Modelado usa a mesma família TripoSR com um runtime separado e não chama serviços em nuvem pelo DevForge.
 
@@ -12,6 +12,12 @@ Protótipo local de um workspace para desenvolvedores de jogos. A página inicia
 6. Para encerrar, clique duas vezes em `ENCERRAR_DEVFORGE.bat`.
 
 O encerrador valida os processos e para somente o servidor DevForge e a instância do ComfyUI iniciada pelo próprio DevForge; instâncias do ComfyUI abertas manualmente, o ATLAS e outros processos Node.js não são encerrados. Os registros e logs ficam na pasta local `data/`. Não é necessário executar `npm install`.
+
+## Novidades 0.5.42
+- Espada: a imagem-base é isolada do fundo antes do img2img com o separador OpenCV já incluído no DevForge. O objeto é colocado em um fundo cinza uniforme; cenário, papel, sombras e itens ao redor deixam de entrar diretamente na entrada do modelo.
+- O prompt passa a pedir uma nova renderização inspirada apenas na espada isolada, sem copiar a fotografia, o fundo, o enquadramento ou defeitos da base.
+- Denoise aumentado de 0,38 para 0,55 para permitir mais reconstrução visual, mantendo 640×384 e 22 passos.
+- O prompt e o fluxo das luvas permanecem inalterados.
 
 ## Novidades 0.5.41
 - Espada: a imagem-base agora orienta estilo e aparência, mas não impede o modelo de reconstruir peças ausentes. O prompt exige ponta afiada, lâmina longa, guarda, empunhadura de couro e pomo, nessa ordem.

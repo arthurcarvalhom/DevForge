@@ -1,3 +1,11 @@
+# 0.5.42 — 09/12/2026
+
+- Espada: a imagem-base agora passa pelo nó DevForgeIsolateObject antes da codificação VAE. A máscara separa o objeto e o workflow o compõe em uma tela cinza uniforme 640×384 usando os nós nativos EmptyImage e ImageCompositeMasked.
+- O modelo deixa de receber diretamente o fundo, a mesa, o papel, sombras e demais elementos presentes na imagem original.
+- O prompt orienta uma nova renderização inspirada somente na espada isolada, proibindo copiar a fotografia original, o fundo e os defeitos ou omissões da base.
+- Denoise aumentado de 0,38 para 0,55 para reduzir a cópia literal e permitir reconstrução, mantendo 22 passos e a resolução 640×384.
+- Nenhuma alteração no prompt ou no fluxo de geração das luvas.
+
 # 0.5.41 — 09/12/2026
 
 - Espada: corrigido o prompt img2img para aproveitar materiais, cores, detalhes visuais e descrição cadastrados no item, que antes eram ignorados.

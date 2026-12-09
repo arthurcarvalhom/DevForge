@@ -1,3 +1,11 @@
+## Separação do fundo e nova interpretação da espada (0.5.42)
+
+- Antes do img2img, o DevForge usa o nó de isolamento OpenCV/GrabCut que já integra a instalação local para separar a espada da imagem-base.
+- A espada isolada é composta sobre um fundo cinza uniforme de 640×384 com nós nativos do ComfyUI. O modelo não recebe diretamente cenário, papel, mesa, sombras ou objetos que estavam ao redor da base.
+- O prompt trata a espada isolada como referência aproximada de categoria, proporções e linguagem visual; pede uma nova renderização e proíbe copiar a fotografia, o fundo, o enquadramento e defeitos da base.
+- Denoise 0,55, CFG 5,2 e 22 passos; resolução mantida para controlar o uso de memória.
+- O prompt e o fluxo das luvas permanecem inalterados.
+
 ## Reconstrução de espada a partir da imagem-base (0.5.41)
 
 - A imagem-base é usada como referência de estilo, materiais e composição; ela não deve limitar a geometria quando estiver incompleta.
@@ -49,7 +57,7 @@
 
 - Ajustados os índices de saída dos nós CLIPTextEncode usados pelo KSampler. O restante do fluxo, a imagem-base, a intensidade de alteração e os prompts de outras categorias permanecem inalterados.
 
-# Game Content Studio — versão 0.5.41
+# Game Content Studio — versão 0.5.42
 
 ## Geração de espada por imagem-base (0.5.33)
 

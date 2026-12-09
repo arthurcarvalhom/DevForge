@@ -22,7 +22,7 @@ loadEnv(path.join(ROOT, '.env'));
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
-const APP_VERSION = '0.5.41';
+const APP_VERSION = '0.5.42';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -819,18 +819,27 @@ function buildComfyUIImageToImageWorkflow(prompt, negativePrompt, itemName, sour
     '2': { class_type: 'CLIPTextEncode', inputs: { text: prompt, clip: ['1', 1] } },
     '3': { class_type: 'CLIPTextEncode', inputs: { text: negativePrompt, clip: ['1', 1] } },
     '4': { class_type: 'LoadImage', inputs: { image: sourceName } },
-    '5': { class_type: 'ImageScale', inputs: { image: ['4', 0], upscale_method: 'lanczos', width: 640, height: 384, crop: 'disabled' } },
-    '6': { class_type: 'VAEEncode', inputs: { pixels: ['5', 0], vae: ['1', 2] } },
+    // Remove the original photo/background before img2img. This reuses the
+    // existing DevForge GrabCut node and does not require another model.
+    '5': { class_type: 'DevForgeIsolateObject', inputs: { image: ['4', 0], mask: ['4', 1] } },
+    // Put only the isolated sword on a flat neutral canvas so the model cannot
+    // copy unrelated scenery, paper, shadows or objects from the source photo.
+    '6': { class_type: 'EmptyImage', inputs: { width: 640, height: 384, batch_size: 1, color: 8421504 } },
     '7': {
+      class_type: 'ImageCompositeMasked',
+      inputs: { destination: ['6', 0], source: ['5', 0], x: 0, y: 0, resize_source: true, mask: ['5', 2] }
+    },
+    '8': { class_type: 'VAEEncode', inputs: { pixels: ['7', 0], vae: ['1', 2] } },
+    '9': {
       class_type: 'KSampler',
       inputs: {
-        seed, steps: 22, cfg: 5.2, sampler_name: 'dpmpp_2m', scheduler: 'karras', denoise: 0.38,
-        model: ['1', 0], positive: ['2', 0], negative: ['3', 0], latent_image: ['6', 0]
+        seed, steps: 22, cfg: 5.2, sampler_name: 'dpmpp_2m', scheduler: 'karras', denoise: 0.55,
+        model: ['1', 0], positive: ['2', 0], negative: ['3', 0], latent_image: ['8', 0]
       }
     },
-    '8': { class_type: 'VAEDecode', inputs: { samples: ['7', 0], vae: ['1', 2] } },
-    '9': { class_type: 'DevForgeIsolateObject', inputs: { image: ['8', 0] } },
-    '10': { class_type: 'SaveImage', inputs: { filename_prefix: filePrefix, images: ['9', 1] } }
+    '10': { class_type: 'VAEDecode', inputs: { samples: ['9', 0], vae: ['1', 2] } },
+    '11': { class_type: 'DevForgeIsolateObject', inputs: { image: ['10', 0] } },
+    '12': { class_type: 'SaveImage', inputs: { filename_prefix: filePrefix, images: ['11', 1] } }
   };
 }
 
@@ -1169,15 +1178,17 @@ async function handleApi(req, res, url) {
         ].filter(Boolean).join('; ');
 
         localPrompt = [
-          'One complete medieval longsword, full horizontal side view.',
-          'Entire weapon visible from tip to pommel: sharp pointed steel tip at far left, one long tapered silver-steel blade about 75 percent of total length, simple perpendicular crossguard, short separate dark-brown leather-wrapped cylindrical grip, and a small distinct pommel at far right.',
-          'All five parts must appear connected in this exact order on one straight axis.',
-          'Use the base image for design style, materials and ornament, not as a limit on geometry: reconstruct any missing, blunt, hidden or incomplete tip, blade, guard, grip or pommel.',
-          'Keep the full blade tip and full pommel inside the frame. Realistic forged steel, clearly textured leather grip, neutral studio background.'
+          'Create a NEW, independent, realistic medieval longsword asset in a wide horizontal side view.',
+          'Use only the isolated sword from the input as a loose guide for its category, approximate overall proportions and design language. Reinterpret it; do not trace, copy or reproduce the source image.',
+          'Show one complete sword from end to end: a clearly sharp tapered point at far left, one long straight silver-steel blade occupying about 72 to 75 percent of the total length, one simple crossguard perpendicular to the blade, a short separate cylindrical handgrip wrapped in dark brown leather, and one small distinct pommel at far right.',
+          'The blade, crossguard, leather grip and pommel must all be newly rendered, connected, correctly ordered on one straight axis, and fully visible with margin around both ends.',
+          'Do not preserve defects or omissions from the source. Rebuild any missing or incomplete point, blade, guard, grip or pommel. The hilt is a real handgrip covered in textured leather, not a metal rod.',
+          'Render only the sword on a perfectly uniform plain neutral-gray background. No other objects, no scene, no paper, no tabletop, no display stand, no border, no labels, no background texture or shadows from the source photo.',
+          'High-quality crafted game asset, realistic forged steel, restrained details, clear material separation between steel and leather.'
         ].join(' ');
-        if (swordDesignNotes) localPrompt += ' Additional item design: ' + swordDesignNotes + '.';
+        if (swordDesignNotes) localPrompt += ' Additional sword design details: ' + swordDesignNotes + '.';
 
-        negativePrompt = 'green background, green blade, green rectangular plate, slab, missing tip, blunt tip, flat blade end, broken blade, missing blade, missing crossguard, missing grip, bare metal grip, missing pommel, extra blade, second sword, crossed swords, X-shaped weapon, detached pieces, other weapons, scabbard, sheath, cropped tip, cropped pommel, close-up, diagonal perspective';
+        negativePrompt = 'source photo, copied photo, original background, background objects, scenery, landscape, room, battlefield, paper, parchment, blueprint, sheet, frame, border, card, display stand, pedestal, table, tabletop, floor, ground, rocks, grass, fabric, clutter, background texture, gradient backdrop, strong cast shadow, reflection outside sword, text, label, logo, watermark, green background, green blade, green slab, missing tip, blunt tip, flat blade end, broken blade, missing blade, missing crossguard, missing grip, metal-only handle, missing pommel, extra blade, second sword, crossed swords, X-shaped weapon, detached pieces, other weapons, scabbard, sheath, cropped tip, cropped pommel, close-up, diagonal perspective';
       } else if (isSpikedGauntlet) {
         localPrompt = 'Exactly two matching complete medieval SPIKED STEEL GAUNTLETS, left and right, side by side, same size. Preserve a practical armored glove silhouette. Each glove is visibly made from overlapping forged METAL PLATES, not leather: silver-gray steel finger segments, a solid steel thumb, broad steel backhand plate, raised metal knuckle plates and layered metal wrist cuff. Three short pointed iron spikes are fixed to the knuckle and backhand plates of EACH glove. Cold silver metallic reflections across the plates, visible forged steel texture, dark gray only in the joints and gaps. Full gloves from cuff to fingertips, isolated centered catalog reference.';
         negativePrompt = 'leather glove, leather hand, leather armor, leather wrist wrap, fabric, cloth, textile, red cloth, orange cloth, brown leather, suede, stitched leather, soft padded glove, black rubber, black plastic, all-black nonmetal surface, smartwatch, wristwatch, watch face, screen, display, neon, LED, glowing strip, electronic device, gold, brass, bronze, copper, one glove, third glove, extra gloves, bare hands, human skin, human arms, detached pieces, floating parts, missing fingers, smooth gauntlets, missing spikes, cropped glove';
