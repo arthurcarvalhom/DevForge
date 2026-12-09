@@ -112,18 +112,13 @@
             <label class="field-label">Item do catálogo
               <select id="game-content-image-item"><option value="">Escolha um item salvo</option></select>
             </label>
-            <label class="field-label">Gerador
-              <select id="game-content-image-provider-choice" class="image-provider-choice">
-                <option value="comfyui">Local — ComfyUI / RX 580</option>
-                <option value="stable-cloud">Nuvem — Stable Image Core (API)</option>
-              </select>
-            </label>
+            <div class="field-label">Gerador <span class="content-reference-provider" id="game-content-image-provider">ComfyUI local — RX 580</span></div>
             <label class="field-label">Orientação visual adicional <span class="optional">(opcional)</span>
               <textarea id="game-content-image-prompt" rows="2" maxlength="900" placeholder="Ex.: vista de três quartos, fundo neutro, aço escurecido e detalhes em couro..."></textarea>
             </label>
             <button class="button button-primary" id="game-content-image-generate" type="button" disabled>Gerar imagem</button>
           </div>
-          <small id="game-content-image-status" aria-live="polite">Verificando geradores de imagem e 3D...</small>
+          <small id="game-content-image-status" aria-live="polite">Verificando o ComfyUI local...</small>
         </section>
 
         <div class="toolbar content-toolbar">
@@ -320,33 +315,22 @@
           <div><strong>Criar imagem de referência</strong><small>Gera uma imagem conceitual do equipamento e a associa a esta ficha.</small></div>
           <span class="content-reference-provider" id="game-content-reference-provider">Verificando serviço...</span>
         </div>
-        <label class="field-label">Gerador
-          <select id="game-content-reference-provider-choice" class="image-provider-choice">
-            <option value="comfyui">Local — ComfyUI / RX 580</option>
-            <option value="stable-cloud">Nuvem — Stable Image Core (API)</option>
-          </select>
-        </label>
+        <div class="field-label">Gerador <span class="content-reference-provider" id="game-content-reference-provider">ComfyUI local — RX 580</span></div>
         <label class="field-label">Orientação visual adicional <span class="optional">(opcional)</span>
           <textarea id="game-content-reference-prompt" rows="2" maxlength="900" placeholder="Ex.: vista frontal e três quartos, fundo cinza neutro, couro escuro nas articulações..."></textarea>
         </label>
         <div class="content-reference-generator-footer">
-          <small id="game-content-reference-status" aria-live="polite">A imagem será salva como asset do projeto. A geração local não consome créditos da Stability AI.</small>
+          <small id="game-content-reference-status" aria-live="polite">A imagem será salva como asset do projeto. A geração é local e não usa API paga.</small>
           <button class="button button-primary" id="game-content-reference-generate" type="button" disabled>Gerar imagem de referência</button>
         </div>
       </section>
       <section class="content-model-generator">
         <div class="content-model-generator-heading">
           <div><strong>Gerar modelo 3D a partir da referência</strong><small>Usa exatamente a imagem salva acima. Não recria nem substitui a imagem de referência.</small></div>
-          <span class="content-reference-provider" id="game-content-model-provider">STABLE FAST 3D</span>
+          <span class="content-reference-provider" id="game-content-model-provider">COMFYUI LOCAL · 3D EM PREPARAÇÃO</span>
         </div>
-        <label class="field-label">Gerador 3D
-          <select id="game-content-model-provider-choice" class="image-provider-choice">
-            <option value="stable-fast-3d">Stable Fast 3D — GLB</option>
-            <option value="spar3d">SPAR3D — GLB</option>
-          </select>
-        </label>
         <div class="content-reference-generator-footer">
-          <small id="game-content-model-status" aria-live="polite">Associe uma imagem de referência para habilitar a geração do modelo 3D.</small>
+          <small id="game-content-model-status" aria-live="polite">A imagem de referência será usada como entrada. O gerador 3D local ainda está em preparação; nenhuma API paga será utilizada.</small>
           <button class="button button-primary" id="game-content-model-generate" type="button" disabled>Gerar modelo 3D a partir da referência</button>
         </div>
       </section>
@@ -360,6 +344,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.5-ui" defer></script>
+  <script src="/app.js?v=0.5.6-ui" defer></script>
 </body>
 </html>
