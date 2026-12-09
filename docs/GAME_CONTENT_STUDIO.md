@@ -1,4 +1,4 @@
-# Game Content Studio — versão 0.5.6
+# Game Content Studio — versão 0.5.7
 
 O módulo cadastra dados de gameplay sem misturá-los aos arquivos do Asset Manager.
 
@@ -56,31 +56,33 @@ O Asset Manager também oferece navegação pelas pastas virtuais dos arquivos. 
 - A prévia 3D web funciona para GLB/glTF. Outros formatos continuam associados e podem ser abertos pelo Asset Manager.
 - A geração de imagens de referência 2D já está integrada ao ComfyUI local; a geração de malhas/modelos 3D ainda depende de uma integração específica.
 
-## Imagem de referência e modelo 3D (0.5.6)
+## Imagem de referência e modelo 3D local (0.5.7)
 
-- A imagem de referência 2D e o modelo 3D são tarefas separadas. O usuário escolhe quando executar cada etapa.
-- A geração de imagem usa exclusivamente o ComfyUI local em `http://127.0.0.1:8188`, pela GPU DirectML disponível no computador. Nenhuma API de imagem é chamada.
-- O checkpoint local é detectado automaticamente quando `COMFYUI_CHECKPOINT_NAME` está vazio ou não corresponde a um checkpoint instalado.
-- A imagem aprovada fica salva no Asset Manager e ligada ao item. A etapa 3D deve receber exatamente essa imagem como entrada e salvar o modelo em um asset separado, sem substituir a referência.
-- A integração 3D local no ComfyUI ainda está em preparação e precisa ser validada neste computador antes de habilitar o botão. Até lá, o DevForge não envia imagens para serviços externos e não solicita chaves de API.
-- O fluxo atual não possui serviços de geração em nuvem, chaves de API ou cobrança por geração.
+- A geração da referência 2D e a reconstrução 3D são operações independentes. O usuário aprova a imagem antes de iniciar o 3D.
+- As referências 2D continuam sendo geradas exclusivamente pelo ComfyUI local em `http://127.0.0.1:8188`.
+- A reconstrução 3D usa TripoSR dentro do ComfyUI, sem chamadas de API, contas ou créditos. O DevForge envia ao ComfyUI local os bytes da versão aprovada da referência.
+- O workflow inicial usa resolução geométrica 128 e blocos menores para reduzir a pressão de memória. A qualidade e a velocidade dependem do DirectML e da memória disponível.
+- O GLB é salvo como asset separado em `Modelo 3D`, associado a `linkedAssetId`, com histórico de versões e referência de origem. A imagem original permanece intacta.
+- O nó comunitário TripoSR e os pesos do modelo são instalados localmente. O modelo TripoSR é publicado sob licença MIT; o nó ComfyUI utilizado possui licença GPL-3.0.
+- A primeira reconstrução pode baixar pesos auxiliares públicos do DINO ViT-B/16 pelo Hugging Face. Isso é download de modelos, não uma chamada de API de geração.
 
-### Fluxo planejado
+### Instalação do gerador 3D
 
-1. Escolha **Gerar imagem de referência** para criar a referência no ComfyUI local.
-2. Revise e aprove a imagem salva na ficha do item.
-3. Escolha **Gerar modelo 3D a partir da referência**.
-4. O DevForge enviará a referência aprovada ao modelo 3D local integrado ao ComfyUI.
-5. O resultado GLB/mesh será salvo como asset separado, vinculado ao item e versionado sem modificar a referência.
+1. Feche o ComfyUI.
+2. Na pasta do DevForge atualizada, execute `INSTALAR_3D_LOCAL.bat`.
+3. O instalador detecta o Python usado pelo ComfyUI, instala apenas as dependências ausentes e baixa os pesos TripoSR (aproximadamente 1,68 GB).
+4. Abra novamente o ComfyUI e depois o DevForge.
+5. Abra a ficha de um item que já tenha imagem de referência. Quando os nós e os pesos forem detectados, o botão de geração 3D ficará habilitado.
 
-### Configuração local
+O instalador guarda os pesos em `ComfyUI/models/checkpoints/TripoSR/model.ckpt`. O DevForge exclui essa pasta da seleção automática do checkpoint de imagem para não confundir o modelo 3D com o Stable Diffusion.
 
-1. Inicie o ComfyUI DirectML no computador e mantenha o processo aberto.
-2. Confirme que `http://127.0.0.1:8188` abre no navegador.
-3. Confira se o checkpoint de imagem está em `ComfyUI/models/checkpoints/` e aparece em `Load Checkpoint`.
-4. No DevForge, a geração de referência fica disponível quando o servidor e o checkpoint local estiverem prontos.
+### Limites do primeiro teste
 
-O endereço, o nome do checkpoint e o tempo máximo podem ser alterados no `.env` usando `COMFYUI_BASE_URL`, `COMFYUI_CHECKPOINT_NAME` e `COMFYUI_GENERATION_TIMEOUT_MS`. Não são necessárias chaves de API.
+- O computador em uso tem RX 580 8 GB e 8 GB de RAM. O TripoSR indica cerca de 6 GB de VRAM para uma imagem em sua documentação; o uso com DirectML nessa máquina ainda precisa ser validado.
+- Feche navegador, ATLAS e outros programas pesados antes da primeira reconstrução. Não gere uma imagem 2D ao mesmo tempo.
+- O primeiro fluxo usa malha com cores por vértice; não promete ainda texturas PBR de qualidade final.
+- Uma única imagem não mostra o verso nem toda a geometria do objeto. O modelo precisa inferir partes ocultas; por isso, use uma referência com silhueta clara, objeto inteiro e fundo simples.
+- Se o DirectML não suportar alguma operação ou faltar memória, o DevForge exibirá o erro e preservará a imagem de referência. Nenhum fallback para a nuvem será acionado.
 
 ## Próximas etapas planejadas
 
