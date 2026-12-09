@@ -22,7 +22,8 @@ loadEnv(path.join(ROOT, '.env'));
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
-const APP_VERSION = '0.5.48';
+const MAX_PROJECT_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
+const APP_VERSION = '0.5.49';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -455,6 +456,48 @@ function decodeHeader(value, fallback = '') {
 
 function projectWithCounts(project, assets) {
   return { ...project, assetCount: assets.filter(asset => asset.projectId === project.id).length };
+}
+
+
+function safeExportFileName(value) {
+  let safe = path.basename(String(value || 'arquivo'));
+  safe = safe.replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').replace(/[. ]+$/g, '').trim();
+  return safe.slice(0, 140) || 'arquivo';
+}
+
+function csvExportCell(value) {
+  let text = value === null || value === undefined ? '' : String(value);
+  if (/^\s*[=+\-@]/.test(text)) text = "'" + text;
+  return '"' + text.replaceAll('"', '""') + '"';
+}
+
+function buildGameContentExportCsv(items) {
+  const headers = [
+    'id', 'nome', 'tipo', 'categoria', 'raridade', 'descricao',
+    'dano', 'velocidade_ataque', 'alcance', 'defesa', 'peso',
+    'resistencia_fisica', 'resistencia_magica', 'chance_critica',
+    'nivel_requerido', 'forca_requerida', 'destreza_requerida', 'inteligencia_requerida',
+    'materiais', 'cores', 'detalhes_visuais',
+    'asset_modelo_id', 'asset_imagem_id', 'imagem_base_id',
+    'pasta', 'criado_em', 'atualizado_em'
+  ];
+  const rows = items.map(item => {
+    const stats = item.stats || {};
+    const requirements = item.requirements || {};
+    const visual = item.visual || {};
+    return [
+      item.id, item.name, item.type, item.subtype, item.rarity, item.description,
+      stats.damage, stats.attackSpeed, stats.range, stats.defense, stats.weight,
+      stats.physicalResistance, stats.magicResistance, stats.criticalChance,
+      requirements.level, requirements.strength, requirements.dexterity, requirements.intelligence,
+      visual.materials, visual.colors, visual.details,
+      item.linkedAssetId, item.linkedImageAssetId, item.generationBaseImageAssetId,
+      item.folderPath, item.createdAt, item.updatedAt
+    ];
+  });
+  return '\\uFEFF' + [headers, ...rows]
+    .map(row => row.map(csvExportCell).join(';'))
+    .join('\\r\\n');
 }
 
 function contentTypeFor(fileName, fallback = 'application/octet-stream') {
@@ -996,6 +1039,205 @@ async function handleApi(req, res, url) {
     store.projects.push(project);
     await writeStore(store);
     return sendJson(res, 201, { project: projectWithCounts(project, store.assets) });
+  }
+
+
+  const projectExportMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/export$/i);
+  if (projectExportMatch && req.method === 'GET') {
+    if (process.platform !== 'win32') {
+      return sendError(res, 501, 'A geração do pacote ZIP está preparada para o Windows nesta versão.');
+    }
+
+    const projectId = projectExportMatch[1];
+    const includeHistory = url.searchParams.get('history') === 'true';
+    const store = await readStore();
+    const project = store.projects.find(entry => entry.id === projectId);
+    if (!project) return sendError(res, 404, 'Projeto não encontrado.');
+
+    const projectAssets = store.assets.filter(asset => asset.projectId === projectId);
+    const projectItems = store.gameContent.filter(item => item.projectId === projectId);
+    const temporaryDirectory = await fsp.mkdtemp(path.join(os.tmpdir(), 'DevForge-Export-'));
+
+    try {
+      const packageDirectory = path.join(temporaryDirectory, 'package');
+      const assetsDirectory = path.join(packageDirectory, 'assets');
+      await fsp.mkdir(assetsDirectory, { recursive: true });
+
+      let totalSourceBytes = 0;
+      let exportedVersionCount = 0;
+      const exportedAssets = [];
+
+      for (const asset of projectAssets) {
+        const versions = getAssetVersions(asset);
+        const currentVersion = Number(asset.currentVersion) || Number(versions.at(-1)?.version) || 1;
+        const selectedVersions = includeHistory
+          ? versions
+          : [versions.find(version => Number(version.version) === currentVersion) || versions.at(-1)].filter(Boolean);
+        const exportedVersions = [];
+
+        for (const version of selectedVersions) {
+          const storedName = path.basename(String(version.storageName || asset.storageName || ''));
+          if (!storedName || storedName === '.' || storedName === path.sep) {
+            throw Object.assign(new Error('Um asset do projeto não possui arquivo de armazenamento válido: ' + (asset.displayName || asset.name)), { statusCode: 409 });
+          }
+
+          const sourcePath = path.join(STORAGE_DIR, storedName);
+          let sourceStat;
+          try {
+            sourceStat = await fsp.stat(sourcePath);
+          } catch {
+            throw Object.assign(new Error('O arquivo de um asset não foi encontrado: ' + (version.name || asset.name)), { statusCode: 409 });
+          }
+          if (!sourceStat.isFile()) {
+            throw Object.assign(new Error('Um asset selecionado não é um arquivo válido: ' + (version.name || asset.name)), { statusCode: 409 });
+          }
+
+          totalSourceBytes += sourceStat.size;
+          if (totalSourceBytes > MAX_PROJECT_EXPORT_BYTES) {
+            throw Object.assign(new Error('O pacote ultrapassaria o limite de 2 GB. Desmarque o histórico de versões ou divida o projeto em partes.'), { statusCode: 413 });
+          }
+
+          const safeAssetId = safeExportFileName(asset.id);
+          const versionFolder = 'v' + Math.max(1, Number(version.version) || 1);
+          const exportedName = safeExportFileName(version.name || version.originalName || asset.name);
+          const relativePath = path.posix.join('assets', safeAssetId, versionFolder, exportedName);
+          const destinationPath = path.join(packageDirectory, ...relativePath.split('/'));
+          await fsp.mkdir(path.dirname(destinationPath), { recursive: true });
+          await fsp.copyFile(sourcePath, destinationPath);
+
+          exportedVersions.push({
+            version: Number(version.version) || 1,
+            name: version.name || version.originalName || asset.name,
+            originalName: version.originalName || version.name || asset.name,
+            mimeType: version.mimeType || contentTypeFor(version.name || asset.name),
+            size: sourceStat.size,
+            uploadedAt: version.uploadedAt || asset.createdAt || null,
+            note: version.note || '',
+            current: Number(version.version) === currentVersion,
+            file: relativePath
+          });
+          exportedVersionCount += 1;
+        }
+
+        exportedAssets.push({
+          id: asset.id,
+          projectId: asset.projectId,
+          name: asset.name,
+          displayName: asset.displayName || asset.name,
+          category: asset.category || 'Outros',
+          description: asset.description || '',
+          tags: Array.isArray(asset.tags) ? asset.tags : [],
+          creator: asset.creator || '',
+          source: asset.source || '',
+          license: asset.license || '',
+          folderPath: asset.folderPath || '',
+          currentVersion,
+          versions: exportedVersions
+        });
+      }
+
+      const exportManifest = {
+        format: 'devforge-project-package',
+        schemaVersion: 1,
+        exportedAt: new Date().toISOString(),
+        project: {
+          id: project.id,
+          name: project.name,
+          description: project.description || '',
+          createdAt: project.createdAt || null,
+          updatedAt: project.updatedAt || null
+        },
+        gameContent: projectItems,
+        assets: exportedAssets,
+        summary: {
+          gameContentCount: projectItems.length,
+          assetCount: projectAssets.length,
+          assetVersionCount: exportedVersionCount,
+          includesVersionHistory: includeHistory,
+          sourceBytes: totalSourceBytes,
+          binaryFilesIncluded: true
+        }
+      };
+
+      await fsp.writeFile(
+        path.join(packageDirectory, 'manifest.json'),
+        JSON.stringify(exportManifest, null, 2),
+        'utf8'
+      );
+      await fsp.writeFile(
+        path.join(packageDirectory, 'game-content.csv'),
+        buildGameContentExportCsv(projectItems),
+        'utf8'
+      );
+      await fsp.writeFile(
+        path.join(packageDirectory, 'README.txt'),
+        [
+          'DEVFORGE — PACOTE DE PROJETO',
+          '',
+          'Este pacote contém os dados e os arquivos binários exportados do projeto.',
+          '',
+          'manifest.json: dados estruturados, assets, versões e caminhos relativos dos arquivos.',
+          'game-content.csv: tabela dos itens cadastrados no Game Content Studio.',
+          'assets/: arquivos exportados, organizados por identificador de asset e versão.',
+          '',
+          'Os campos linkedAssetId, linkedImageAssetId e generationBaseImageAssetId',
+          'no manifest.json apontam para os assets correspondentes na lista "assets".',
+          'Use os caminhos relativos informados nas versões para localizar os arquivos.',
+          '',
+          'O pacote não inclui configurações privadas, .env, histórico do ATLAS ou o banco local completo.'
+        ].join('\r\n'),
+        'utf8'
+      );
+
+      const safeProjectName = safeExportFileName(project.name).replace(/\s+/g, '-');
+      const archiveName = 'DevForge-' + safeProjectName + '-' +
+        new Date().toISOString().slice(0, 10) + '.zip';
+      const archivePath = path.join(temporaryDirectory, archiveName);
+      const scriptPath = path.join(temporaryDirectory, 'create-archive.ps1');
+      const script = [
+        'param(',
+        '  [Parameter(Mandatory=$true)][string]$SourcePath,',
+        '  [Parameter(Mandatory=$true)][string]$DestinationPath',
+        ')',
+        '$ErrorActionPreference = "Stop"',
+        '$source = Join-Path -Path $SourcePath -ChildPath "*"',
+        'Compress-Archive -Path $source -DestinationPath $DestinationPath -CompressionLevel NoCompression -Force',
+        'if (-not (Test-Path -LiteralPath $DestinationPath)) { throw "Arquivo ZIP não foi criado." }'
+      ].join('\r\n');
+      await fsp.writeFile(scriptPath, script, 'utf8');
+
+      try {
+        await execFileAsync('powershell.exe', [
+          '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+          '-File', scriptPath,
+          '-SourcePath', packageDirectory,
+          '-DestinationPath', archivePath
+        ], {
+          cwd: temporaryDirectory,
+          windowsHide: true,
+          timeout: 300000,
+          maxBuffer: 2 * 1024 * 1024
+        });
+      } catch (error) {
+        console.error('Falha ao compactar pacote DevForge:', error.message);
+        throw Object.assign(new Error('Não foi possível criar o pacote ZIP. Verifique o espaço disponível em disco e tente novamente.'), { statusCode: 500 });
+      }
+
+      const archiveStat = await fsp.stat(archivePath);
+      res.writeHead(200, {
+        'Content-Type': 'application/zip',
+        'Content-Length': archiveStat.size,
+        'Content-Disposition': "attachment; filename=\"" + archiveName + "\"; filename*=UTF-8''" + encodeURIComponent(archiveName),
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff'
+      });
+      await pipeline(fs.createReadStream(archivePath), res);
+      return;
+    } finally {
+      await fsp.rm(temporaryDirectory, { recursive: true, force: true }).catch(error => {
+        console.warn('Não foi possível remover os arquivos temporários da exportação:', error.message);
+      });
+    }
   }
 
   const projectDeleteMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)$/i);

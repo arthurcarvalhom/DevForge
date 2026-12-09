@@ -25,7 +25,8 @@ const state = {
   aiConnected: false,
   aiModelAvailable: false,
   chatHistory: [],
-  busy: false
+  busy: false,
+  exportBusy: false
 };
 
 const CLIENT_APP_VERSION = document.querySelector('meta[name="devforge-version"]')?.content || '';
@@ -133,12 +134,13 @@ function setView(view) {
   state.selectedView = view;
   $$('.view').forEach(section => section.classList.toggle('active', section.id === `view-${view}`));
   $$('.nav-item').forEach(button => button.classList.toggle('active', button.dataset.view === view));
-  const labels = { overview: 'Visão geral', projects: 'Projetos', assets: 'Biblioteca de assets', content: 'Game Content Studio', assistant: 'Assistente IA' };
+  const labels = { overview: 'Visão geral', projects: 'Projetos', assets: 'Biblioteca de assets', content: 'Game Content Studio', export: 'Export Center', assistant: 'Assistente IA' };
   $('#breadcrumb-current').textContent = labels[view] || 'Workspace';
   $('#sidebar').classList.remove('open');
   if (view === 'assets') renderAssets();
   if (view === 'projects') renderProjects();
   if (view === 'content') { renderGameContent(); refreshReferenceImageProviderStatus(); }
+  if (view === 'export') renderExportCenter();
   if (view === 'assistant') refreshAiStatus();
 }
 
@@ -1893,6 +1895,54 @@ async function sendChat(event) {
   }
 }
 
+
+function renderExportCenter() {
+  const select = $('#export-project-select');
+  const previous = select.value;
+  select.innerHTML = '<option value="">Selecione um projeto</option>' + state.projects.map(project =>
+    '<option value="' + escapeHtml(project.id) + '">' + escapeHtml(project.name) + '</option>'
+  ).join('');
+  select.value = state.projects.some(project => project.id === previous)
+    ? previous
+    : (state.projects[0]?.id || '');
+  updateExportCenterSummary();
+}
+
+function updateExportCenterSummary() {
+  const projectId = $('#export-project-select').value;
+  const project = state.projects.find(entry => entry.id === projectId);
+  const assets = state.assets.filter(asset => asset.projectId === projectId);
+  const items = state.gameContent.filter(item => item.projectId === projectId);
+  const currentBytes = assets.reduce((total, asset) => {
+    const versions = Array.isArray(asset.versions) ? asset.versions : [];
+    const current = versions.find(version => Number(version.version) === Number(asset.currentVersion)) || versions.at(-1);
+    return total + Number(current?.size || asset.size || 0);
+  }, 0);
+  const history = $('#export-include-history').checked;
+  const allVersions = assets.reduce((total, asset) => {
+    const versions = Array.isArray(asset.versions) && asset.versions.length ? asset.versions : [asset];
+    return total + versions.reduce((sum, version) => sum + Number(version.size || 0), 0);
+  }, 0);
+  const expectedBytes = history ? allVersions : currentBytes;
+
+  $('#export-project-summary').textContent = project
+    ? project.description || 'Projeto selecionado para exportação.'
+    : 'Crie ou selecione um projeto para preparar o pacote.';
+  $('#export-stat-items').textContent = project ? String(items.length) : '—';
+  $('#export-stat-assets').textContent = project ? String(assets.length) : '—';
+  $('#export-stat-size').textContent = project ? formatBytes(expectedBytes) : '—';
+  $('#export-include-history-note').textContent = history
+    ? 'O pacote vai incluir todas as versões registradas de cada asset.'
+    : 'O pacote vai incluir somente a versão atual de cada asset.';
+  const download = $('#export-project-download');
+  download.href = project
+    ? '/api/projects/' + encodeURIComponent(project.id) + '/export?history=' + (history ? 'true' : 'false')
+    : '#';
+  download.setAttribute('aria-disabled', project ? 'false' : 'true');
+  download.classList.toggle('is-disabled', !project);
+  download.tabIndex = project ? 0 : -1;
+}
+
 function bindEvents() {
   $$('.nav-item').forEach(button => button.addEventListener('click', () => setView(button.dataset.view)));
   $$('[data-go]').forEach(button => button.addEventListener('click', () => setView(button.dataset.go)));
@@ -1918,6 +1968,8 @@ function bindEvents() {
   $('#asset-sort').addEventListener('change', renderAssets);
   $('#asset-view-grid').addEventListener('click', () => setAssetLayout('grid'));
   $('#asset-view-list').addEventListener('click', () => setAssetLayout('list'));
+  $('#export-project-select').addEventListener('change', updateExportCenterSummary);
+  $('#export-include-history').addEventListener('change', updateExportCenterSummary);
   $('#game-content-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-empty-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-form').addEventListener('submit', saveGameContent);
@@ -2025,6 +2077,14 @@ function bindEvents() {
       'Arquivo escolhido, ainda não salvo: ' + file.name + '. Clique em "Enviar e usar como imagem-base".';
   });
   $('#game-content-generation-base-upload').addEventListener('click', uploadGameContentGenerationBaseImage);
+  $('#export-project-download').addEventListener('click', event => {
+    if ($('#export-project-download').getAttribute('aria-disabled') === 'true') {
+      event.preventDefault();
+      toast('Selecione um projeto antes de exportar.', 'error');
+      return;
+    }
+    toast('Preparando o pacote do projeto. O download começará quando a exportação terminar.');
+  });
   $('#game-content-folder-filter').addEventListener('change', renderGameContent);
   $('#assistant-project-context').addEventListener('change', updateAssistantContextStatus);
   $('#game-content-search').addEventListener('input', renderGameContent);

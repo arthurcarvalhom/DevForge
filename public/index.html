@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101218" />
-  <meta name="devforge-version" content="0.5.48" />
+  <meta name="devforge-version" content="0.5.49" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.48" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.48-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.49" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.49-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -24,6 +24,7 @@
         <button class="nav-item" data-view="projects"><span class="nav-icon">▦</span> Projetos</button>
         <button class="nav-item" data-view="assets"><span class="nav-icon">▧</span> Biblioteca de assets</button>
         <button class="nav-item" data-view="content"><span class="nav-icon">⚔</span> Game Content Studio <span class="nav-tag">NOVO</span></button>
+        <button class="nav-item" data-view="export"><span class="nav-icon">⇩</span> Export Center</button>
         <button class="nav-item" data-view="assistant"><span class="nav-icon">✧</span> Assistente IA <span class="nav-tag">LOCAL</span></button>
       </nav>
       <div class="sidebar-bottom">
@@ -31,7 +32,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.48</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.49</span></div>
       </div>
     </aside>
 
@@ -133,6 +134,47 @@
         <div class="empty-state hidden" id="game-content-empty"><div class="empty-art">⚔</div><h3 id="game-content-empty-title">Seu catálogo ainda está vazio</h3><p id="game-content-empty-text">Cadastre sua primeira arma ou armadura para começar a estruturar o conteúdo do jogo.</p><button class="button button-primary" type="button" id="game-content-empty-new">Cadastrar primeiro item</button></div>
       </section>
 
+
+      <section class="view" id="view-export">
+        <div class="page-heading compact-heading">
+          <div><div class="eyebrow">SAÍDA DO PROJETO</div><h1>Export Center</h1><p>Prepare um pacote portátil com os dados do jogo e os arquivos organizados do projeto.</p></div>
+        </div>
+        <div class="export-layout">
+          <section class="export-panel">
+            <div class="export-panel-heading">
+              <div><div class="eyebrow">PACOTE DO PROJETO</div><h2>O que deseja exportar?</h2><p>O DevForge reúne o manifesto, a planilha de conteúdo e os arquivos vinculados em um único ZIP.</p></div>
+              <span class="export-file-icon">ZIP</span>
+            </div>
+            <label class="field-label">Projeto
+              <select id="export-project-select"><option value="">Selecione um projeto</option></select>
+            </label>
+            <div class="export-summary-grid">
+              <div><span>ITENS DE JOGO</span><strong id="export-stat-items">—</strong></div>
+              <div><span>ASSETS</span><strong id="export-stat-assets">—</strong></div>
+              <div><span>TAMANHO ESTIMADO</span><strong id="export-stat-size">—</strong></div>
+            </div>
+            <label class="export-history-option">
+              <input type="checkbox" id="export-include-history" />
+              <span><strong>Incluir histórico de versões</strong><small id="export-include-history-note">O pacote vai incluir somente a versão atual de cada asset.</small></span>
+            </label>
+            <a class="button button-primary export-download-button is-disabled" id="export-project-download" href="#" aria-disabled="true" tabindex="-1">⇩ Gerar pacote ZIP</a>
+            <p class="export-project-summary" id="export-project-summary">Crie ou selecione um projeto para preparar o pacote.</p>
+          </section>
+          <aside class="export-info-panel">
+            <div class="side-card-icon">⇩</div>
+            <h3>O que vem no pacote?</h3>
+            <ul>
+              <li><strong>manifest.json</strong> — projeto, itens, atributos e vínculos entre assets.</li>
+              <li><strong>game-content.csv</strong> — planilha para consultar ou tratar os dados.</li>
+              <li><strong>assets/</strong> — imagens, modelos 3D e demais arquivos do projeto.</li>
+              <li><strong>README.txt</strong> — guia da estrutura exportada.</li>
+            </ul>
+            <div class="export-info-note">Por padrão, exportamos somente a versão atual de cada asset. O histórico completo é opcional. Configurações privadas, arquivos .env, banco local e conversas do ATLAS nunca entram no pacote.</div>
+          </aside>
+        </div>
+        <div class="tip-banner export-tip"><div class="tip-symbol">◇</div><div><strong>Seus arquivos continuam no DevForge</strong><p>A exportação cria uma cópia portátil. Ela não move, apaga ou altera os assets originais do projeto.</p></div></div>
+      </section>
+
       <section class="view" id="view-assistant">
         <div class="page-heading compact-heading"><div><div class="eyebrow">INTELIGÊNCIA ARTIFICIAL</div><h1>Assistente de criação</h1><p>Converse com o ATLAS usando, opcionalmente, os dados do projeto selecionado como contexto.</p></div><div class="local-model-badge"><span class="status-dot"></span><span id="assistant-model-label">Qwen local</span></div></div>
         <div class="assistant-layout">
@@ -155,7 +197,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.5.48</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.5.49</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -368,6 +410,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.48-ui" defer></script>
+  <script src="/app.js?v=0.5.49-ui" defer></script>
 </body>
 </html>

@@ -1,3 +1,10 @@
+# 0.5.49 — 09/12/2026
+
+- Adicionado o Export Center com pacote ZIP contendo `manifest.json`, `game-content.csv`, `README.txt` e os arquivos binários do projeto.
+- A exportação preserva IDs e vínculos entre itens, imagens de referência e modelos 3D; por padrão inclui somente a versão atual, com opção para incluir o histórico.
+- O pacote é criado em pasta temporária, sem modificar os dados originais, e não inclui configurações privadas, `.env`, banco local ou histórico do ATLAS.
+- Adicionada validação automática de sintaxe para o servidor Node.js e a interface do workspace.
+
 # 0.5.48 — 09/12/2026
 
 - Corrigida a regressão do fechamento 3×3 global da 0.5.47: o reparo 3×3 agora é aplicado somente à faixa geométrica estimada da lâmina, sem modificar guarda, cabo, pomo ou fundo externo.

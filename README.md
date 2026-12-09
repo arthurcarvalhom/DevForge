@@ -1,4 +1,4 @@
-# DevForge — Preview 0.5.48
+# DevForge — Preview 0.5.49
 
 Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio** e a integração local com o ATLAS. O Game Content Studio pode gerar rascunhos de armas e armaduras por descrição ou ideia aleatória, mantendo conversas de geração separadas da conversa geral do assistente. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração das imagens de referência usa o ComfyUI local. A reconstrução 3D oferece dois motores locais: Modelado (ONNX/DirectML) e o TripoSR integrado ao ComfyUI. O Modelado usa a mesma família TripoSR com um runtime separado e não chama serviços em nuvem pelo DevForge.
 
@@ -12,6 +12,11 @@ Protótipo local de um workspace para desenvolvedores de jogos. A página inicia
 6. Para encerrar, clique duas vezes em `ENCERRAR_DEVFORGE.bat`.
 
 O encerrador valida os processos e para somente o servidor DevForge e a instância do ComfyUI iniciada pelo próprio DevForge; instâncias do ComfyUI abertas manualmente, o ATLAS e outros processos Node.js não são encerrados. Os registros e logs ficam na pasta local `data/`. Não é necessário executar `npm install`.
+
+## Novidades 0.5.49
+- Adicionado o Export Center: gera um pacote ZIP portátil com manifesto JSON, planilha CSV, arquivos do projeto e vínculos entre Game Content e assets.
+- Por padrão, exporta apenas a versão atual de cada asset; o histórico completo pode ser incluído opcionalmente.
+- A exportação usa compactação sem recomprimir os arquivos e limita o tamanho bruto do pacote a 2 GB. Arquivos originais e dados locais não são alterados.
 
 ## Novidades 0.5.48
 - Espada: removido o fechamento 3×3 aplicado ao objeto inteiro na 0.5.47, que podia alterar guarda e cabo. O mesmo reparo agora atua somente dentro da faixa medida da lâmina.

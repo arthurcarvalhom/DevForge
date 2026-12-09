@@ -385,3 +385,33 @@
 .generation-base-feedback.is-confirmed{border-color:#36785e;background:#172a24;color:#8ee0b9}
 .generation-base-feedback.is-error,.generation-base-feedback.is-warning{border-color:#80444e;background:#2b1d23;color:#ffb0b8}
 #game-content-generation-base-save:disabled{opacity:.8;cursor:default}
+
+
+/* Export Center */
+.export-layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(260px,.85fr);gap:15px;align-items:start}
+.export-panel,.export-info-panel{border:1px solid var(--line);border-radius:14px;background:#191c25;padding:20px}
+.export-panel-heading{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;margin-bottom:18px}
+.export-panel-heading h2{font:600 18px var(--display);margin:5px 0 5px}
+.export-panel-heading p,.export-project-summary{color:#9299ac;font-size:10px;line-height:1.65;margin:0}
+.export-file-icon{width:46px;height:46px;flex:0 0 46px;display:grid;place-items:center;border-radius:12px;background:#2b2642;color:#c2b4ff;font-size:12px;font-weight:800;letter-spacing:.08em}
+.export-summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:15px 0}
+.export-summary-grid>div{min-width:0;padding:12px;border:1px solid #303647;border-radius:9px;background:#151922}
+.export-summary-grid span{display:block;color:#7d879c;font-size:8px;letter-spacing:.08em}
+.export-summary-grid strong{display:block;margin-top:7px;color:#e4e7f0;font-size:17px;overflow-wrap:anywhere}
+.export-history-option{display:flex;align-items:flex-start;gap:10px;padding:12px 13px;margin:10px 0 15px;border:1px solid #303647;border-radius:9px;background:#151922;cursor:pointer}
+.export-history-option input{margin:2px 0 0;accent-color:#9279f2}
+.export-history-option span{display:grid;gap:4px}
+.export-history-option strong{font-size:10px;color:#e1e4ed}
+.export-history-option small{font-size:9px;color:#8d96aa;line-height:1.5}
+.export-download-button{display:flex;justify-content:center;align-items:center;width:100%;text-decoration:none;text-align:center}
+.export-download-button.is-disabled{opacity:.45;pointer-events:none;cursor:not-allowed}
+.export-project-summary{margin-top:12px;overflow-wrap:anywhere}
+.export-info-panel .side-card-icon{margin-bottom:13px}
+.export-info-panel h3{font:600 15px var(--display);margin:0 0 8px}
+.export-info-panel ul{padding-left:17px;margin:10px 0 14px;color:#a9afbf;font-size:10px;line-height:1.8}
+.export-info-panel li{margin:5px 0}
+.export-info-panel li strong{color:#e0dafa}
+.export-info-note{border-top:1px solid #2d3342;padding-top:12px;color:#858ea2;font-size:9px;line-height:1.7}
+.export-tip{margin-top:16px}
+@media(max-width:900px){.export-layout{grid-template-columns:1fr}}
+@media(max-width:600px){.export-panel,.export-info-panel{padding:15px}.export-summary-grid strong{font-size:14px}.export-panel-heading{align-items:center}}

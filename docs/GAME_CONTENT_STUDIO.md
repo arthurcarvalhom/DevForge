@@ -325,3 +325,15 @@ O instalador guarda os pesos em `ComfyUI/models/checkpoints/TripoSR/model.ckpt`.
 4. Criar adaptadores para Unreal Engine e Unity.
 
 A exportação ainda não está implementada.
+
+
+## Export Center (0.5.49)
+
+O workspace inclui uma tela de exportação por projeto. O pacote ZIP contém:
+
+- `manifest.json` com os metadados do projeto, registros de Game Content, assets, versões e caminhos relativos dos arquivos incluídos.
+- `game-content.csv` com uma linha por item e colunas de atributos, requisitos, aparência e vínculos.
+- `assets/` com os arquivos binários, separados por ID do asset e número da versão.
+- `README.txt` com a explicação da estrutura.
+
+Por padrão, somente a versão atual de cada asset é exportada. O histórico completo é opcional. O pacote não contém `.env`, banco local, conversas do ATLAS ou dados de outros projetos. A exportação cria cópias temporárias e não altera os arquivos originais. O limite bruto da exportação é de 2 GB por pacote.
