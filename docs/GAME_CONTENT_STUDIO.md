@@ -1,4 +1,11 @@
-# Game Content Studio — versão 0.5.26
+# Game Content Studio — versão 0.5.27
+
+## Lâmina completa e luvas sem elementos tecnológicos (0.5.27)
+
+- A espada dá prioridade visual à lâmina longa de aço (70–75% do comprimento); o cabo com guarda, empunhadura de couro e pomo permanece obrigatório. O prompt também exclui imagens que mostrem somente o cabo.
+- As luvas usam metal cinza-prateado com reflexos metálicos visíveis; são excluídos preto não metálico, neon, LEDs, telas, relógios e dispositivos eletrônicos no punho.
+- Luvas espinhosas exigem três a cinco espinhos de aço presos aos nós dos dedos e ao dorso de cada peça. O punho é uma braçadeira medieval de placas metálicas.
+- Sem aumento de resolução nem novos modelos.
 
 ## Empunhadura, pares e espinhos de ferro (0.5.26)
 

@@ -1,3 +1,10 @@
+# 0.5.27 — 09/12/2026
+
+- Espada: reforçada a lâmina longa de aço como 70–75% do comprimento total, com o cabo completo ocupando os 25–28% restantes. Incluídas exclusões para saídas contendo somente o cabo/guarnição e uma verificação final para exigir lâmina e cabo juntos.
+- Luvas: aumentado o destaque de metal cinza-prateado; preto liso, borracha, plástico, neon, LEDs, relógios, telas e dispositivos eletrônicos no punho são excluídos.
+- Luva de Ferro Espinhoso: três a cinco espinhos cônicos de aço em cada fileira de nós dos dedos e placa do dorso, presos por bases metálicas; punho permanece uma braçadeira histórica de placas de ferro, sem aparência de relógio.
+- Sem aumento de resolução, modelos ou dependências.
+
 # 0.5.26 — 09/12/2026
 
 - Corrigida a instrução final genérica de “um único equipamento”, que podia contradizer a composição de pares. Luvas, adagas, pernas e botas agora são descritas como conjuntos com duas peças visíveis.
