@@ -81,26 +81,16 @@ if ($freeGb -lt 3) {
 }
 
 Write-Host "Instalando dependências Python ausentes..." -ForegroundColor Cyan
-$probe = @'
-import importlib.util
-modules = {
-    "omegaconf": "omegaconf",
-    "einops": "einops",
-    "transformers": "transformers",
-    "trimesh": "trimesh",
-    "skimage": "scikit-image",
-    "imageio": "imageio",
-    "huggingface_hub": "huggingface-hub",
-    "PIL": "pillow",
-}
-print(" ".join(package for module, package in modules.items() if importlib.util.find_spec(module) is None))
-'@
+$probe = 'import importlib.util; modules = {"omegaconf":"omegaconf", "einops":"einops", "transformers":"transformers", "trimesh":"trimesh", "skimage":"scikit-image", "imageio":"imageio", "huggingface_hub":"huggingface-hub", "PIL":"pillow"}; print(" ".join(package for module, package in modules.items() if importlib.util.find_spec(module) is None))'
 Push-Location $ComfyRoot
 try {
-    $missing = (& $python -c $probe).Trim()
-    if ($LASTEXITCODE -ne 0) {
-        throw "Não consegui verificar as dependências do Python do ComfyUI."
+    $probeOutput = & $python -c $probe
+    $probeExitCode = $LASTEXITCODE
+    if ($probeExitCode -ne 0) {
+        $probeError = ($probeOutput -join "`n")
+        throw "Não consegui verificar as dependências do Python do ComfyUI. Código: $probeExitCode. $probeError"
     }
+    $missing = ($probeOutput -join " ").Trim()
     if (-not [string]::IsNullOrWhiteSpace($missing)) {
         $packages = $missing -split '\s+' | Where-Object { $_ }
         Write-Host "Instalando somente: $($packages -join ', ')"
