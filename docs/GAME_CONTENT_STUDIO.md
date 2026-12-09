@@ -1,4 +1,4 @@
-# Game Content Studio — versão 0.5.7
+# Game Content Studio — versão 0.5.11
 
 O módulo cadastra dados de gameplay sem misturá-los aos arquivos do Asset Manager.
 
@@ -54,7 +54,15 @@ O Asset Manager também oferece navegação pelas pastas virtuais dos arquivos. 
 - Clicar em um card abre a ficha detalhada em uma janela separada.
 - A ficha diferencia a imagem de referência (intenção visual) da prévia do modelo 3D associado (resultado atual).
 - A prévia 3D web funciona para GLB/glTF. Outros formatos continuam associados e podem ser abertos pelo Asset Manager.
-- A geração de imagens de referência 2D já está integrada ao ComfyUI local; a geração de malhas/modelos 3D ainda depende de uma integração específica.
+- A geração de referências e a reconstrução 3D usam o ComfyUI local. As referências novas passam pelo isolamento automático do equipamento e são salvas em PNG com transparência.
+
+## Isolamento da referência visual (0.5.11)
+
+- O objetivo da referência é mostrar apenas um equipamento por imagem, inteiro, centralizado e com margem ao redor.
+- O workflow 2D passa a usar o nó local `DevForgeIsolateObject`, baseado em OpenCV/GrabCut, para separar o objeto do fundo e salvar PNG RGBA com transparência.
+- A reconstrução TripoSR recebe a máscara alfa separadamente em `reference_mask`; ela substitui a hipótese de tratar cenário, chão ou areia como geometria.
+- Referências antigas sem canal alfa também passam pelo nó de isolamento antes do TripoSR. A segmentação automática depende de silhueta, contraste e margem livre; o resultado deve ser conferido na primeira utilização.
+- O instalador verifica e instala OpenCV somente quando o módulo `cv2` está ausente; não substitui nem atualiza PyTorch/DirectML.
 
 ## Imagem de referência e modelo 3D local (0.5.7)
 
