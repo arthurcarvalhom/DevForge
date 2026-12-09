@@ -6,7 +6,8 @@ Protótipo local de um workspace para desenvolvedores de jogos. A página inicia
 
 1. Instale Node.js 20 ou superior: https://nodejs.org/
 2. Clone ou atualize o repositório.
-3. Para instalar o motor 3D adicional, clique duas vezes em `INSTALAR_MODELADO_3D.bat` (opcional; a instalação atual do ComfyUI permanece como alternativa). Na primeira geração pelo Modelado, cerca de 1 GB de modelos será baixado para uso local.\n4. Clique duas vezes em `INICIAR_DEVFORGE.bat`. O inicializador verifica se o ComfyUI local já está ativo e, se necessário, inicia-o em segundo plano com DirectML; depois inicia o servidor e abre a Home no navegador. O DevForge continua abrindo mesmo se o ComfyUI não estiver instalado ou iniciar com erro.
+3. Para instalar o motor 3D adicional, clique duas vezes em `INSTALAR_MODELADO_3D.bat` (opcional; a instalação atual do ComfyUI permanece como alternativa). Na primeira geração pelo Modelado, cerca de 1 GB de modelos será baixado para uso local.
+4. Clique duas vezes em `INICIAR_DEVFORGE.bat`. O inicializador verifica se o ComfyUI local já está ativo e, se necessário, inicia-o em segundo plano com DirectML; depois inicia o servidor e abre a Home no navegador. O DevForge continua abrindo mesmo se o ComfyUI não estiver instalado ou iniciar com erro.
 5. A Home fica em http://127.0.0.1:4173; o workspace demonstrativo fica em http://127.0.0.1:4173/app.
 6. Para encerrar, clique duas vezes em `ENCERRAR_DEVFORGE.bat`.
 
