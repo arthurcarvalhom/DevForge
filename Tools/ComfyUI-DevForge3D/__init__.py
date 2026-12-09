@@ -3,9 +3,126 @@ from __future__ import annotations
 import os
 from typing import Any
 
+import cv2
 import numpy as np
+import torch
 import trimesh
 from folder_paths import get_output_directory, get_save_image_path
+
+
+class DevForgeIsolateObject:
+    """Create an alpha cutout for a single centered game asset."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {"image": ("IMAGE",)},
+            "optional": {"mask": ("MASK",)},
+        }
+
+    RETURN_TYPES = ("IMAGE", "IMAGE", "MASK")
+    RETURN_NAMES = ("rgb", "rgba", "alpha_mask")
+    FUNCTION = "isolate"
+    CATEGORY = "DevForge/Image"
+
+    @staticmethod
+    def _segment(rgb: np.ndarray) -> np.ndarray:
+        height, width = rgb.shape[:2]
+        if width < 48 or height < 48:
+            raise RuntimeError("A imagem é pequena demais para separar o objeto do fundo.")
+
+        rgb8 = np.clip(rgb * 255.0, 0, 255).astype(np.uint8)
+        bgr = cv2.cvtColor(rgb8, cv2.COLOR_RGB2BGR)
+        labels = np.zeros((height, width), dtype=np.uint8)
+        background_model = np.zeros((1, 65), dtype=np.float64)
+        foreground_model = np.zeros((1, 65), dtype=np.float64)
+
+        margin_x = max(2, int(width * 0.09))
+        margin_y = max(2, int(height * 0.09))
+        rect = (
+            margin_x,
+            margin_y,
+            max(1, width - margin_x * 2),
+            max(1, height - margin_y * 2),
+        )
+        try:
+            cv2.grabCut(
+                bgr,
+                labels,
+                rect,
+                background_model,
+                foreground_model,
+                4,
+                cv2.GC_INIT_WITH_RECT,
+            )
+        except cv2.error as error:
+            raise RuntimeError("Não consegui separar automaticamente o item. Gere uma referência com o objeto centralizado e margem livre.") from error
+
+        foreground = np.where(
+            (labels == cv2.GC_FGD) | (labels == cv2.GC_PR_FGD),
+            1,
+            0,
+        ).astype(np.uint8)
+
+        count, components, stats, _ = cv2.connectedComponentsWithStats(foreground, 8)
+        if count > 1:
+            areas = stats[1:, cv2.CC_STAT_AREA]
+            largest = int(areas.max()) if areas.size else 0
+            if largest:
+                keep = np.zeros(count, dtype=np.uint8)
+                for component_id in range(1, count):
+                    if stats[component_id, cv2.CC_STAT_AREA] >= max(24, int(largest * 0.003)):
+                        keep[component_id] = 1
+                foreground = keep[components]
+
+        coverage = float(foreground.mean())
+        if coverage < 0.004 or coverage > 0.90:
+            raise RuntimeError("A separação do fundo não ficou confiável. Gere novamente com um único objeto centralizado e fundo liso.")
+
+        kernel = np.ones((3, 3), dtype=np.uint8)
+        foreground = cv2.morphologyEx(foreground, cv2.MORPH_CLOSE, kernel, iterations=1)
+        alpha = cv2.GaussianBlur(foreground.astype(np.float32), (3, 3), 0.6)
+        return np.clip(alpha, 0.0, 1.0)
+
+    def isolate(self, image, mask=None):
+        if image.ndim == 3:
+            image = image.unsqueeze(0)
+
+        rgb_outputs = []
+        rgba_outputs = []
+        mask_outputs = []
+
+        for batch_index in range(int(image.shape[0])):
+            rgb = image[batch_index, ..., :3].clamp(0.0, 1.0)
+            alpha = None
+
+            # ComfyUI LoadImage returns an inverted alpha channel as MASK:
+            # 1 means transparent, so invert it back to foreground alpha.
+            if mask is not None:
+                current_mask = mask[batch_index] if mask.ndim == 3 else mask
+                current_alpha = (1.0 - current_mask).clamp(0.0, 1.0)
+                if float(current_alpha.max() - current_alpha.min()) > 0.005:
+                    alpha = current_alpha.to(device=image.device, dtype=image.dtype)
+
+            if alpha is None and image.shape[-1] >= 4:
+                current_alpha = image[batch_index, ..., 3].clamp(0.0, 1.0)
+                if float(current_alpha.max() - current_alpha.min()) > 0.005:
+                    alpha = current_alpha
+
+            if alpha is None:
+                alpha_array = self._segment(rgb.detach().cpu().numpy())
+                alpha = torch.from_numpy(alpha_array).to(device=image.device, dtype=image.dtype)
+
+            rgba = torch.cat((rgb, alpha.unsqueeze(-1)), dim=-1)
+            rgb_outputs.append(rgb)
+            rgba_outputs.append(rgba)
+            mask_outputs.append(alpha)
+
+        return (
+            torch.stack(rgb_outputs, dim=0),
+            torch.stack(rgba_outputs, dim=0),
+            torch.stack(mask_outputs, dim=0),
+        )
 
 
 class DevForgeSaveMeshGLB:
@@ -130,9 +247,11 @@ class DevForgeSaveMeshGLB:
 
 
 NODE_CLASS_MAPPINGS = {
+    "DevForgeIsolateObject": DevForgeIsolateObject,
     "DevForgeSaveMeshGLB": DevForgeSaveMeshGLB,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "DevForgeIsolateObject": "DevForge · Isolar objeto (fundo transparente)",
     "DevForgeSaveMeshGLB": "DevForge · Salvar modelo GLB",
 }
