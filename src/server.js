@@ -451,7 +451,7 @@ async function getTripoSRStatus() {
 
     const choices = loader?.input?.required?.model?.[0];
     const modelName = Array.isArray(choices)
-      ? choices.find(value => typeof value === 'string' && /(?:^|[\\/])TripoSR[\\/]model\\.ckpt$/i.test(value))
+      ? choices.find(value => typeof value === 'string' && /(?:^|[\\/])TripoSR[\\/]model\.ckpt$/i.test(value))
       : null;
     status.modelName = modelName || null;
     status.modelAvailable = Boolean(modelName);
@@ -467,7 +467,7 @@ async function getTripoSRStatus() {
 }
 
 function buildTripoSRWorkflow(imageName, itemName, modelName) {
-  const filePrefix = 'DevForge/' + safeFileName(itemName).replace(/\\s+/g, '_') + '-3D';
+  const filePrefix = 'DevForge/' + safeFileName(itemName).replace(/\s+/g, '_') + '-3D';
   return {
     '1': { class_type: 'LoadImage', inputs: { image: imageName } },
     '2': { class_type: 'TripoSRModelLoader', inputs: { model: modelName, chunk_size: 512 } },
