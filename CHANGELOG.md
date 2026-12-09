@@ -1,3 +1,9 @@
+# 0.5.13 — 09/12/2026
+
+- Corrigido o instalador para aceitar somente os nomes de pacotes explicitamente permitidos e ignorar saídas inesperadas, como `-`, antes de chamar o pip.
+- Mantida a detecção condicional de OpenCV sem substituir PyTorch/DirectML.
+- Atualizada a numeração da aplicação, documentação e identificadores de cache.
+
 # 0.5.12 — 09/12/2026
 
 - Corrigida a filtragem da saída do verificador Python para impedir que linhas de separação sejam confundidas com nomes de pacotes pelo pip.
