@@ -18,7 +18,7 @@ loadEnv(path.join(ROOT, '.env'));
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
-const APP_VERSION = '0.5.6';
+const APP_VERSION = '0.5.7';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -34,7 +34,9 @@ const COMFYUI_BASE_URL = (() => {
 })();
 let COMFYUI_CHECKPOINT_NAME = cleanText(process.env.COMFYUI_CHECKPOINT_NAME || '', 180);
 const COMFYUI_GENERATION_TIMEOUT_MS = Math.max(60000, Number(process.env.COMFYUI_GENERATION_TIMEOUT_MS || 420000));
+const TRIPOSR_GENERATION_TIMEOUT_MS = Math.max(180000, Number(process.env.TRIPOSR_GENERATION_TIMEOUT_MS || 1200000));
 const activeImageGenerations = new Set();
+const activeModelGenerations = new Set();
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -395,7 +397,11 @@ async function getComfyUIStatus() {
         const nodeInfo = await nodeResponse.json();
         const choices = nodeInfo?.CheckpointLoaderSimple?.input?.required?.ckpt_name?.[0];
         if (Array.isArray(choices)) {
-          status.checkpointNames = choices.filter(value => typeof value === 'string');
+          // The TripoSR weights are stored in a nested checkpoints folder for the local
+          // 3D node. They must never be auto-selected as the Stable Diffusion image checkpoint.
+          status.checkpointNames = choices.filter(value =>
+            typeof value === 'string' && !/(?:^|[\\/])TripoSR[\\/]|tripo.?sr.*\\.ckpt$/i.test(value)
+          );
           if (status.checkpointNames.length && (!COMFYUI_CHECKPOINT_NAME || !status.checkpointNames.includes(COMFYUI_CHECKPOINT_NAME))) {
             COMFYUI_CHECKPOINT_NAME = status.checkpointNames[0];
             status.checkpointAutoSelected = true;
@@ -411,6 +417,71 @@ async function getComfyUIStatus() {
     // Report a closed local server separately from missing API credentials.
   }
   return status;
+}
+
+async function getTripoSRStatus() {
+  const status = {
+    installed: false,
+    modelAvailable: false,
+    available: false,
+    provider: 'ComfyUI local — TripoSR',
+    modelName: null,
+    message: 'Execute INSTALAR_3D_LOCAL.bat e reinicie o ComfyUI para instalar o gerador 3D local.'
+  };
+
+  try {
+    const nodeNames = ['TripoSRModelLoader', 'TripoSRSampler', 'DevForgeSaveMeshGLB'];
+    const responses = await Promise.all(nodeNames.map(name =>
+      fetch(new URL('/object_info/' + name, COMFYUI_BASE_URL), { signal: AbortSignal.timeout(4000) })
+    ));
+    if (responses.some(response => !response.ok)) {
+      status.message = 'Os nós locais TripoSR/DevForge não foram encontrados. Execute INSTALAR_3D_LOCAL.bat e reinicie o ComfyUI.';
+      return status;
+    }
+
+    const infos = await Promise.all(responses.map(response => response.json()));
+    const loader = infos[0]?.TripoSRModelLoader;
+    const sampler = infos[1]?.TripoSRSampler;
+    const exporter = infos[2]?.DevForgeSaveMeshGLB;
+    status.installed = Boolean(loader && sampler && exporter);
+    if (!status.installed) {
+      status.message = 'A instalação do gerador 3D local está incompleta. Feche o ComfyUI e execute INSTALAR_3D_LOCAL.bat novamente.';
+      return status;
+    }
+
+    const choices = loader?.input?.required?.model?.[0];
+    const modelName = Array.isArray(choices)
+      ? choices.find(value => typeof value === 'string' && /(?:^|[\\/])TripoSR[\\/]model\\.ckpt$/i.test(value))
+      : null;
+    status.modelName = modelName || null;
+    status.modelAvailable = Boolean(modelName);
+    status.available = status.installed && status.modelAvailable;
+    status.message = status.available
+      ? 'TripoSR local pronto. A imagem de referência será processada pelo ComfyUI, sem API ou créditos.'
+      : 'Os nós 3D foram carregados, mas os pesos TripoSR não foram encontrados em models/checkpoints/TripoSR/model.ckpt. Execute INSTALAR_3D_LOCAL.bat.';
+    return status;
+  } catch {
+    status.message = 'Não foi possível verificar os nós 3D do ComfyUI. Reinicie o ComfyUI e tente atualizar o status.';
+    return status;
+  }
+}
+
+function buildTripoSRWorkflow(imageName, itemName, modelName) {
+  const filePrefix = 'DevForge/' + safeFileName(itemName).replace(/\\s+/g, '_') + '-3D';
+  return {
+    '1': { class_type: 'LoadImage', inputs: { image: imageName } },
+    '2': { class_type: 'TripoSRModelLoader', inputs: { model: modelName, chunk_size: 512 } },
+    '3': {
+      class_type: 'TripoSRSampler',
+      inputs: {
+        model: ['2', 0],
+        reference_image: ['1', 0],
+        geometry_resolution: 128,
+        threshold: 25.0
+      }
+    },
+    '4': { class_type: 'DevForgeSaveMeshGLB', inputs: { mesh: ['3', 0], filename_prefix: filePrefix } }
+  };
 }
 
 function buildComfyUIWorkflow(prompt, negativePrompt, itemName) {
@@ -594,7 +665,7 @@ async function handleApi(req, res, url) {
     if (projectIndex < 0) return sendError(res, 404, 'Projeto não encontrado.');
 
     const projectItems = store.gameContent.filter(item => item.projectId === projectId);
-    if (projectItems.some(item => activeImageGenerations.has(item.id))) {
+    if (projectItems.some(item => activeImageGenerations.has(item.id) || activeModelGenerations.has(item.id))) {
       return sendError(res, 409, 'Há uma geração de imagem em andamento para este projeto. Aguarde terminar antes de excluí-lo.');
     }
 
@@ -647,7 +718,7 @@ async function handleApi(req, res, url) {
   const referenceGenerationMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)\/generate-reference$/i);
   if (referenceGenerationMatch && req.method === 'POST') {
     const itemId = referenceGenerationMatch[1];
-    if (activeImageGenerations.has(itemId)) return sendError(res, 409, 'Já existe uma geração de imagem em andamento para este item.');
+    if (activeImageGenerations.has(itemId) || activeModelGenerations.has(itemId)) return sendError(res, 409, 'Já existe uma geração de imagem ou modelo 3D em andamento para este item.');
 
     let body;
     try { body = await readJson(req, 12 * 1024); }
@@ -773,17 +844,252 @@ async function handleApi(req, res, url) {
   const modelGenerationMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)\/generate-model$/i);
   if (modelGenerationMatch && req.method === 'POST') {
     const itemId = modelGenerationMatch[1];
-    const store = await readStore();
-    const item = store.gameContent.find(entry => entry.id === itemId);
-    if (!item) return sendError(res, 404, 'Item de jogo não encontrado.');
-    if (!item.linkedImageAssetId) {
-      return sendError(res, 409, 'Associe primeiro uma imagem de referência. Ela será a entrada do gerador 3D local.');
+    if (activeImageGenerations.has(itemId) || activeModelGenerations.has(itemId)) {
+      return sendError(res, 409, 'Já existe uma geração em andamento para este item.');
     }
-    return sendError(
-      res,
-      501,
-      'A geração 3D local ainda está em preparação. Nenhuma imagem será enviada para serviços externos e nenhuma API paga será chamada.'
-    );
+
+    const localStatus = await getComfyUIStatus();
+    if (!localStatus.connected) return sendError(res, 503, 'ComfyUI local está fechado. Abra o servidor na porta 8188.');
+    const tripoStatus = await getTripoSRStatus();
+    if (!tripoStatus.available) return sendError(res, 409, tripoStatus.message);
+
+    activeModelGenerations.add(itemId);
+    let createdStorageName = null;
+    try {
+      const store = await readStore();
+      const item = store.gameContent.find(entry => entry.id === itemId);
+      if (!item) return sendError(res, 404, 'Item de jogo não encontrado.');
+      if (!item.linkedImageAssetId) {
+        return sendError(res, 409, 'Associe primeiro uma imagem de referência. Ela será a única imagem de entrada do gerador 3D.');
+      }
+
+      const referenceAsset = store.assets.find(asset =>
+        asset.id === item.linkedImageAssetId && asset.projectId === item.projectId
+      );
+      if (!referenceAsset) return sendError(res, 404, 'A imagem de referência associada não foi encontrada no Asset Manager.');
+
+      const referenceVersions = getAssetVersions(referenceAsset);
+      const referenceVersion = referenceVersions.find(version =>
+        Number(version.version) === Number(referenceAsset.currentVersion)
+      ) || referenceVersions.at(-1);
+      const referenceStorageName = referenceVersion?.storageName || referenceAsset.storageName;
+      if (!referenceStorageName) return sendError(res, 404, 'O arquivo da imagem de referência não está disponível.');
+
+      let referenceBuffer;
+      try {
+        referenceBuffer = await fsp.readFile(path.join(STORAGE_DIR, path.basename(referenceStorageName)));
+      } catch {
+        return sendError(res, 404, 'O arquivo da imagem de referência não está disponível no armazenamento.');
+      }
+      if (!referenceBuffer.length || referenceBuffer.length > 25 * 1024 * 1024) {
+        return sendError(res, 413, 'A imagem de referência está vazia ou ultrapassa o limite de 25 MB.');
+      }
+
+      const referenceName = referenceVersion.name || referenceVersion.originalName || referenceAsset.name || 'referencia.png';
+      const referenceMime = (referenceVersion.mimeType || referenceAsset.mimeType || contentTypeFor(referenceName)).toLowerCase();
+      const extensionByMime = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp' };
+      const extension = extensionByMime[referenceMime];
+      if (!extension) return sendError(res, 415, 'A referência precisa estar em PNG, JPG ou WEBP para a reconstrução 3D.');
+
+      // Upload the already-approved local reference to the local ComfyUI input folder.
+      const comfyInputName = 'devforge-triposr-' + randomUUID() + extension;
+      const uploadForm = new FormData();
+      uploadForm.append('image', new Blob([referenceBuffer], { type: referenceMime }), comfyInputName);
+      uploadForm.append('type', 'input');
+      uploadForm.append('overwrite', 'true');
+
+      let uploadResponse;
+      try {
+        uploadResponse = await fetch(new URL('/upload/image', COMFYUI_BASE_URL), {
+          method: 'POST',
+          body: uploadForm,
+          signal: AbortSignal.timeout(30000)
+        });
+      } catch {
+        return sendError(res, 502, 'Não foi possível enviar a referência ao ComfyUI local.');
+      }
+      if (!uploadResponse.ok) {
+        return sendError(res, 502, 'O ComfyUI recusou o upload da imagem de referência.');
+      }
+      const uploadResult = await uploadResponse.json();
+      const uploadedImageName = uploadResult.name || uploadResult.filename;
+      if (!uploadedImageName) return sendError(res, 502, 'O ComfyUI não confirmou o nome do arquivo enviado.');
+
+      const workflow = buildTripoSRWorkflow(uploadedImageName, item.name, tripoStatus.modelName);
+      let queueResponse;
+      try {
+        queueResponse = await fetch(new URL('/prompt', COMFYUI_BASE_URL), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: workflow, client_id: 'devforge-local-3d' }),
+          signal: AbortSignal.timeout(30000)
+        });
+      } catch {
+        return sendError(res, 502, 'Não foi possível iniciar o workflow TripoSR no ComfyUI local.');
+      }
+      if (!queueResponse.ok) {
+        const detail = await queueResponse.json().catch(() => ({}));
+        return sendError(res, 502, detail.error?.message || 'O ComfyUI não aceitou o workflow de reconstrução 3D.');
+      }
+      const queued = await queueResponse.json();
+      const promptId = queued.prompt_id;
+      if (!promptId) return sendError(res, 502, 'O ComfyUI não retornou um identificador para a geração 3D.');
+
+      const deadline = Date.now() + TRIPOSR_GENERATION_TIMEOUT_MS;
+      let outputFile = null;
+      while (Date.now() < deadline) {
+        let historyResponse;
+        try {
+          historyResponse = await fetch(new URL('/history/' + encodeURIComponent(promptId), COMFYUI_BASE_URL), {
+            signal: AbortSignal.timeout(10000)
+          });
+        } catch {
+          await new Promise(resolve => setTimeout(resolve, 1500));
+          continue;
+        }
+
+        if (historyResponse.ok) {
+          const history = await historyResponse.json();
+          const job = history?.[promptId];
+          const outputs = job?.outputs?.['4']?.mesh;
+          if (Array.isArray(outputs) && outputs.length && outputs[0]?.filename) {
+            outputFile = outputs[0];
+            break;
+          }
+
+          const messages = job?.status?.messages || [];
+          const executionError = messages.find(entry =>
+            Array.isArray(entry) && entry[0] === 'execution_error'
+          );
+          if (executionError) {
+            const detail = executionError[1]?.exception_message || executionError[1]?.exception_type || 'Erro desconhecido';
+            throw Object.assign(new Error('O TripoSR/DirectML não conseguiu executar a reconstrução: ' + String(detail).slice(0, 500)), { statusCode: 502 });
+          }
+          if (job?.status?.completed === true) {
+            throw Object.assign(new Error('O TripoSR terminou, mas não retornou um arquivo GLB.'), { statusCode: 502 });
+          }
+        }
+        await new Promise(resolve => setTimeout(resolve, 1500));
+      }
+
+      if (!outputFile) {
+        throw Object.assign(
+          new Error('O TripoSR não terminou dentro do limite de tempo. Com 8 GB de RAM e DirectML, feche outros programas e tente novamente.'),
+          { statusCode: 504 }
+        );
+      }
+
+      const viewUrl = new URL('/view', COMFYUI_BASE_URL);
+      viewUrl.searchParams.set('filename', outputFile.filename);
+      viewUrl.searchParams.set('subfolder', outputFile.subfolder || '');
+      viewUrl.searchParams.set('type', outputFile.type || 'output');
+
+      let modelResponse;
+      try {
+        modelResponse = await fetch(viewUrl, { signal: AbortSignal.timeout(60000) });
+      } catch {
+        return sendError(res, 502, 'O ComfyUI criou o arquivo, mas o DevForge não conseguiu baixá-lo.');
+      }
+      if (!modelResponse.ok) return sendError(res, 502, 'O GLB não pôde ser recuperado da pasta de saída do ComfyUI.');
+
+      const modelBuffer = Buffer.from(await modelResponse.arrayBuffer());
+      const isGlb = modelBuffer.length >= 12 && modelBuffer.subarray(0, 4).toString('ascii') === 'glTF';
+      if (!isGlb) return sendError(res, 502, 'O arquivo exportado pelo TripoSR não passou na validação GLB.');
+      if (modelBuffer.length > Math.min(MAX_UPLOAD_BYTES, 150 * 1024 * 1024)) {
+        return sendError(res, 413, 'O GLB ultrapassa o limite de 150 MB.');
+      }
+
+      const now = new Date().toISOString();
+      const folderPath = gameContentFolderPath(item.type, item.subtype, item.name);
+      const modelFolder = cleanFolderPath(folderPath + '/Modelo 3D', 300);
+      const fileBase = safeFileName(item.name).replace(/\.[^.]+$/, '').slice(0, 90) || 'item';
+      const originalName = fileBase + '-modelo.glb';
+      const providerName = 'ComfyUI local — TripoSR';
+      const versionNote = 'Modelo 3D local reconstruído a partir da referência aprovada · TripoSR · ' + now;
+      const currentModel = store.assets.find(asset =>
+        asset.id === item.linkedAssetId &&
+        asset.projectId === item.projectId &&
+        (asset.mimeType === 'model/gltf-binary' || /\.glb$/i.test(asset.name || ''))
+      );
+
+      let modelAsset;
+      if (currentModel) {
+        const versions = getAssetVersions(currentModel);
+        const versionNumber = versions.reduce((max, version) => Math.max(max, Number(version.version) || 0), 0) + 1;
+        const storageName = randomUUID() + '.glb';
+        createdStorageName = storageName;
+        await fsp.writeFile(path.join(STORAGE_DIR, storageName), modelBuffer, { flag: 'wx' });
+        const version = {
+          version: versionNumber, name: originalName, originalName, storageName,
+          mimeType: 'model/gltf-binary', size: modelBuffer.length, uploadedAt: now, note: versionNote
+        };
+        currentModel.versions = [...versions, version];
+        currentModel.currentVersion = versionNumber;
+        currentModel.name = originalName;
+        currentModel.originalName = originalName;
+        currentModel.storageName = storageName;
+        currentModel.mimeType = 'model/gltf-binary';
+        currentModel.size = modelBuffer.length;
+        currentModel.category = 'Modelos 3D';
+        currentModel.description = 'Modelo GLB reconstruído localmente a partir da referência de ' + item.name + '.';
+        currentModel.creator = providerName;
+        currentModel.source = COMFYUI_BASE_URL;
+        currentModel.license = 'Verificar a licença do modelo e das ferramentas locais utilizadas';
+        currentModel.folderPath = modelFolder;
+        currentModel.sourceReferenceAssetId = referenceAsset.id;
+        currentModel.sourceReferenceVersion = Number(referenceAsset.currentVersion) || referenceVersion.version || 1;
+        currentModel.updatedAt = now;
+        modelAsset = currentModel;
+      } else {
+        const id = randomUUID();
+        const storageName = id + '.glb';
+        createdStorageName = storageName;
+        await fsp.writeFile(path.join(STORAGE_DIR, storageName), modelBuffer, { flag: 'wx' });
+        const version = {
+          version: 1, name: originalName, originalName, storageName,
+          mimeType: 'model/gltf-binary', size: modelBuffer.length, uploadedAt: now, note: versionNote
+        };
+        modelAsset = {
+          id, projectId: item.projectId, name: originalName,
+          displayName: item.name + ' — Modelo 3D',
+          category: 'Modelos 3D',
+          description: 'Modelo GLB reconstruído localmente a partir da referência de ' + item.name + '.',
+          tags: ['game-content', 'modelo-3d', 'triposr-local', 'gerado-por-ia'],
+          creator: providerName,
+          source: COMFYUI_BASE_URL,
+          license: 'Verificar a licença do modelo e das ferramentas locais utilizadas',
+          folderPath: modelFolder,
+          sourceReferenceAssetId: referenceAsset.id,
+          sourceReferenceVersion: Number(referenceAsset.currentVersion) || referenceVersion.version || 1,
+          favorite: false,
+          originalName, storageName, mimeType: 'model/gltf-binary', size: modelBuffer.length,
+          createdAt: now, updatedAt: now, currentVersion: 1, versions: [version]
+        };
+        store.assets.push(modelAsset);
+      }
+
+      const previousItem = { ...item };
+      item.linkedAssetId = modelAsset.id;
+      item.folderPath = folderPath;
+      item.updatedAt = now;
+      syncGameContentAssetFolders(store, item, previousItem);
+      const project = store.projects.find(entry => entry.id === item.projectId);
+      if (project) project.updatedAt = now;
+      await writeStore(store);
+      createdStorageName = null;
+      return sendJson(res, 201, {
+        item, asset: normalizeAssetRecord(modelAsset),
+        provider: providerName,
+        sourceImageAssetId: referenceAsset.id,
+        sourceImageVersion: Number(referenceAsset.currentVersion) || referenceVersion.version || 1
+      });
+    } catch (error) {
+      if (createdStorageName) await fsp.rm(path.join(STORAGE_DIR, path.basename(createdStorageName)), { force: true }).catch(() => {});
+      console.error('Erro ao gerar modelo 3D local:', error.message);
+      return sendError(res, error.statusCode || 500, error.message || 'Não foi possível salvar o GLB. A imagem de referência original foi preservada.');
+    } finally {
+      activeModelGenerations.delete(itemId);
+    }
   }
 
   const gameContentMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)$/i);
@@ -804,8 +1110,8 @@ async function handleApi(req, res, url) {
   }
 
   if (gameContentMatch && req.method === 'DELETE') {
-    if (activeImageGenerations.has(gameContentMatch[1])) {
-      return sendError(res, 409, 'Este item está com geração de imagem em andamento. Aguarde terminar antes de excluí-lo.');
+    if (activeImageGenerations.has(gameContentMatch[1]) || activeModelGenerations.has(gameContentMatch[1])) {
+      return sendError(res, 409, 'Este item está sendo processado. Aguarde a geração terminar antes de excluí-lo.');
     }
     const store = await readStore();
     const index = store.gameContent.findIndex(item => item.id === gameContentMatch[1]);
@@ -1017,15 +1323,16 @@ async function handleApi(req, res, url) {
 
   if (pathname === '/api/image-generation/status' && req.method === 'GET') {
     const local = await getComfyUIStatus();
-    return sendJson(res, 200, {
-      local,
-      modelGeneration: {
-        configured: false,
-        provider: 'ComfyUI local',
-        available: false,
-        message: 'A integração local de imagem para 3D ainda está em preparação e será validada separadamente.'
-      }
-    });
+    const modelGeneration = local.connected
+      ? await getTripoSRStatus()
+      : {
+          installed: false,
+          modelAvailable: false,
+          available: false,
+          provider: 'ComfyUI local — TripoSR',
+          message: 'ComfyUI local está fechado. Abra o servidor na porta 8188 para verificar o gerador 3D.'
+        };
+    return sendJson(res, 200, { local, modelGeneration });
   }
 
   if (pathname === '/api/ai/status' && req.method === 'GET') {
