@@ -1,3 +1,9 @@
+# 0.5.10 — 09/12/2026
+
+- Corrigidos os números de versão antigos que ainda apareciam na barra lateral e no rodapé da interface.
+- Atualizados os identificadores de cache do favicon, CSS e JavaScript para a versão 0.5.10.
+- Documentado que o estado de conexão do ComfyUI (geração 2D) e a prontidão do TripoSR (geração 3D) aparecem em indicadores separados.
+
 # 0.5.9 — 09/12/2026
 
 - Corrigida a compatibilidade do nó TripoSR com ComfyUI 0.3.x, removendo a dependência de `comfy_api.latest`.
