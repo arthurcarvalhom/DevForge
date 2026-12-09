@@ -1,3 +1,10 @@
+# 0.5.24 — 09/12/2026
+
+- Corrigido o conflito entre prompts de pares (principalmente luvas) e a exclusão global de múltiplos objetos/duplicatas. Categorias em pares agora excluem apenas uma terceira peça ou pares extras.
+- Reforçada a composição das luvas para manter as duas peças completas, equivalentes em escala e na mesma distância da câmera.
+- A espada agora usa um canvas horizontal 640×384 com menos pixels que 512×512, para favorecer a orientação deitada sem elevar o consumo de memória; o prompt também reforça lâmina, guarda, empunhadura e pomo como uma espada completa.
+- O algoritmo de recorte transparente e os modelos locais não foram alterados.
+
 # 0.5.23 — 09/12/2026
 
 - Corrigido um apóstrofo não escapado no texto do prompt da geração de referências, que causava `SyntaxError` e impedia a inicialização do servidor Node.js.

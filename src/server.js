@@ -22,7 +22,7 @@ loadEnv(path.join(ROOT, '.env'));
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
-const APP_VERSION = '0.5.23';
+const APP_VERSION = '0.5.24';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -186,8 +186,8 @@ const GAME_CONTENT_FOLDER_SUBTYPES = {
 
 const GAME_CONTENT_REFERENCE_SHAPES = {
   sword: {
-    identity: 'ONE recognizable traditional medieval longsword, complete from its pointed blade tip to its pommel. A long straight steel blade with a clear cutting edge; a simple crossguard at the base of the blade; a separate dark leather-wrapped handle/grip; and a distinct pommel at the end of the grip. The grip is visibly shorter and narrower than the blade and sits between the crossguard and pommel. All parts belong to one connected, conventional sword with a clean, familiar silhouette.',
-    exclusions: 'pistol, handgun, revolver, gun, firearm, rifle, shotgun, submachine gun, bow, staff, spear, axe, mace, dagger, knife, futuristic hybrid weapon, mechanical weapon'
+    identity: 'ONE complete conventional medieval SWORD. Its recognizable silhouette must be a long exposed steel blade connected to a short crossguard, a separate dark wrapped handgrip and a distinct pommel. The blade is the longest part; the grip is a real hand-sized handle, not more blade. All four parts must form one connected sword.',
+    exclusions: 'pistol, handgun, revolver, gun, firearm, rifle, shotgun, submachine gun, bow, staff, spear, axe, mace, dagger, knife, scabbard, sheath, sword case, shield, banner, decorative panel, ornamental column, futuristic hybrid weapon, mechanical weapon'
   },
   greatsword: {
     identity: 'ONE oversized TWO-HANDED GREATSWORD. It must have a very long broad metal blade, a large crossguard, a long two-handed grip and a pommel. Its unmistakable silhouette is a huge sword blade, not a gun.',
@@ -226,7 +226,7 @@ const GAME_CONTENT_REFERENCE_SHAPES = {
     exclusions: 'pistol, gun, firearm, rifle, shotgun, sword, blade, bow, spear, axe, shield, full character, mannequin, human body'
   },
   gloves: {
-    identity: 'ONE matching pair of complete fantasy ARMORED GAUNTLETS. Show two full wearable gloves, each as one connected object from wrist cuff to fingertips. Each glove has a complete palm and backhand, one thumb and four separate armored fingers attached to the hand, visible segmented finger plates, knuckle protection, a broad dorsal hand plate and a layered wrist cuff. Keep the five digits distinct and fully formed on BOTH gloves. Add clear seams, rivets and overlapping armor plates without hiding the hand shape. Do not show a weapon or a full character.',
+    identity: 'EXACTLY TWO matching fantasy ARMORED GAUNTLETS: one left glove and one right glove. Both are complete wearable gloves, the same size, with each full shape connected from wrist cuff to fingertips. On EACH glove show a palm/backhand shape, one thumb, four separate armored fingers, articulated metal finger plates, knuckle protection, a broad hand plate and a layered wrist cuff. The five digits must remain attached to the palm. Keep the glove silhouette clear and recognizable; no person or weapon.',
     exclusions: 'pistol, gun, firearm, rifle, shotgun, sword, blade, bow, spear, axe, shield, full character, mannequin, bare human skin, exposed flesh, human arms, human forearms, clenched fists, extra hands, extra arms, floating hands, disconnected armor pieces'
   },
   legs: {
@@ -250,7 +250,7 @@ const GAME_CONTENT_REFERENCE_SHAPES = {
 
 
 const GAME_CONTENT_REFERENCE_VIEWS = {
-  sword: 'VIEW: one complete traditional longsword in a clean side profile, laid horizontally. The pointed steel blade extends to the LEFT; at the RIGHT end show the crossguard, a clearly separate leather-wrapped grip and the pommel. Keep the entire connected sword inside the image, camera perpendicular to the blade, with no dramatic perspective.',
+  sword: 'LANDSCAPE VIEW: show the entire sword lying horizontally from LEFT to RIGHT in a strict side profile. At the far LEFT is the sharp blade tip; a long exposed steel blade runs toward the RIGHT; then show the crossguard, a short separate hand-sized wrapped grip, and the pommel at the far RIGHT. The blade must be visibly longer than the grip. Keep every part connected and fully inside the wide frame; no upright or diagonal sword, no sheath.',
   greatsword: 'LOCKED VIEW: strict flat side profile of the entire greatsword, horizontal left-to-right, blade tip LEFT and long handle/pommel RIGHT, camera perpendicular to the broad blade face, straight level axis, almost orthographic. No diagonal tilt, no dramatic rotation, no foreshortening.',
   daggers: 'LOCKED VIEW: show exactly two separate daggers side by side, parallel and horizontal, both tips pointing LEFT and both handles on the RIGHT, equal scale and fully visible, flat side profiles, camera perpendicular to the blades. No crossed blades, no diagonal placement, no perspective distortion.',
   bow: 'LOCKED VIEW: one bow standing perfectly upright, top limb up and lower limb down, bowstring clearly visible connecting both tips, front view with a nearly orthographic camera. No diagonal tilt, no extreme perspective.',
@@ -260,7 +260,7 @@ const GAME_CONTENT_REFERENCE_VIEWS = {
   mace: 'LOCKED VIEW: one complete mace upright, striking head at the TOP and handle extending straight down, front/side profile, nearly orthographic, full length visible. No diagonal tilt.',
   helmet: 'LOCKED VIEW: one helmet facing directly toward the camera, front view, level and symmetrical, eye/visor opening facing forward, nearly orthographic. No tilted camera and no dramatic rotation.',
   chest: 'LOCKED VIEW: one breastplate facing directly toward the camera, straight-on frontal view, upright and symmetrical, neck opening at the TOP and waist edge at the BOTTOM, nearly orthographic. No three-quarter twist or dramatic angle.',
-  gloves: 'VIEW: exactly two complete armored gloves, side by side with a small clear gap. Show each full glove from wrist cuff to all fingertips; all five digits on each glove must be present and attached to its palm. Keep wrists toward the TOP and fingers toward the BOTTOM, with only a slight natural opposing tilt so each glove is distinguishable. Show the armored back of each hand and enough side depth to read the plates. Equal scale, neither glove overlapping or cropped.',
+  gloves: 'PAIR VIEW: exactly two matching armored gloves, one left and one right, laid side by side in the same plane. Both gloves must be the SAME size and at the SAME camera distance; neither may be enlarged in the foreground or reduced in the background. Keep a small gap between them and allow only a slight opposing tilt. Show each complete glove from wrist cuff to every fingertip, with all five digits attached to its palm. Both must be fully inside the frame and equally detailed; no overlap, no third glove, no extra object.',
   legs: 'LOCKED VIEW: one matching pair of leg armor pieces standing upright side by side, knee sections at the TOP and shin guards down, front view, parallel alignment and equal scale. No crossed legs, no diagonal tilt.',
   boots: 'LOCKED VIEW: exactly one matching pair of armored boots side by side, both toes pointing toward the camera, upright on the same level baseline, mild front view, equal scale and spacing. No walking pose, no tilted camera.',
   shield: 'LOCKED VIEW: one shield upright and facing directly toward the camera, centered symmetrical frontal view, top edge level, almost orthographic, full outline visible. No dramatic rotation or perspective.',
@@ -733,14 +733,18 @@ function buildTripoSRWorkflow(imageName, itemName, modelName) {
   };
 }
 
-function buildComfyUIWorkflow(prompt, negativePrompt, itemName) {
+function buildComfyUIWorkflow(prompt, negativePrompt, itemName, itemSubtype = '') {
   const seed = Math.floor(Math.random() * 4294967295);
   const filePrefix = 'DevForge/' + safeFileName(itemName).replace(/\s+/g, '_');
+  // A wide, slightly lower-pixel-count canvas helps the sword read horizontally
+  // without increasing memory pressure on the user's local DirectML setup.
+  const width = itemSubtype === 'sword' ? 640 : 512;
+  const height = itemSubtype === 'sword' ? 384 : 512;
   return {
     '1': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: COMFYUI_CHECKPOINT_NAME } },
     '2': { class_type: 'CLIPTextEncode', inputs: { text: prompt, clip: ['1', 1] } },
     '3': { class_type: 'CLIPTextEncode', inputs: { text: negativePrompt, clip: ['1', 1] } },
-    '4': { class_type: 'EmptyLatentImage', inputs: { width: 512, height: 512, batch_size: 1 } },
+    '4': { class_type: 'EmptyLatentImage', inputs: { width, height, batch_size: 1 } },
     '5': {
       class_type: 'KSampler',
       inputs: {
@@ -754,8 +758,8 @@ function buildComfyUIWorkflow(prompt, negativePrompt, itemName) {
   };
 }
 
-async function generateImageWithComfyUI(prompt, negativePrompt, itemName) {
-  const workflow = buildComfyUIWorkflow(prompt, negativePrompt, itemName);
+async function generateImageWithComfyUI(prompt, negativePrompt, itemName, itemSubtype = '') {
+  const workflow = buildComfyUIWorkflow(prompt, negativePrompt, itemName, itemSubtype);
   let queuedResponse;
   try {
     queuedResponse = await fetch(new URL('/prompt', COMFYUI_BASE_URL), {
@@ -994,8 +998,18 @@ async function handleApi(req, res, url) {
       const shape = GAME_CONTENT_REFERENCE_SHAPES[item.subtype] || GAME_CONTENT_REFERENCE_SHAPES.other;
       const referenceView = GAME_CONTENT_REFERENCE_VIEWS[item.subtype] || GAME_CONTENT_REFERENCE_VIEWS.other;
       const extraPrompt = cleanText(body.extraPrompt, 600);
+      const pairCountExclusions = {
+        daggers: 'third dagger, extra daggers beyond the required pair, additional pair, unrelated props',
+        gloves: 'third glove, extra gloves beyond the left and right pair, additional pairs of gloves, unrelated props',
+        legs: 'third leg guard, extra leg guards beyond the required pair, additional leg armor pieces, unrelated props',
+        boots: 'third boot, extra boots beyond the required pair, additional pairs of boots, unrelated props'
+      };
+      const countExclusions = pairCountExclusions[item.subtype] ||
+        'multiple objects, duplicate item, extra copies of the selected object, unrelated props';
       const negativePrompt = [
-        'paper, sheet of paper, parchment, blueprint, sketch, drawing, illustration, poster, frame, border, card, packaging, product box, background scenery, environment, landscape, battlefield, desert, sand, dirt, grass, rocks, floor, ground plane, table, pedestal, horizon, sky, room, architecture, props, extra objects, cast shadow, long shadow, reflection on background, textured backdrop, gradient background, cluttered background, multiple objects, duplicate item, cropped object, cut off, human, person, character holding weapon, mannequin, collage, grid, multiple panels, text, logo, watermark, blurry, low detail, plastic look, toy look, dynamic action pose, dutch angle, extreme perspective, foreshortening, diagonal tilt, rotated object',
+        'paper, sheet of paper, parchment, blueprint, sketch, drawing, illustration, poster, frame, border, card, packaging, product box, background scenery, environment, landscape, battlefield, desert, sand, dirt, grass, rocks, floor, ground plane, table, pedestal, horizon, sky, room, architecture, cast shadow, long shadow, reflection on background, textured backdrop, gradient background, cluttered background, cropped object, cut off, human, person, character holding weapon, mannequin, collage, grid, multiple panels, text, logo, watermark, blurry, low detail, plastic look, toy look, dynamic action pose, dutch angle, extreme perspective, foreshortening, diagonal tilt',
+        countExclusions,
+        item.subtype === 'sword' ? 'vertical sword, upright sword, sword scabbard, sword sheath, sword case, sword blade without hilt' : '',
         shape.exclusions,
         item.subtype === 'gloves' ? 'bare skin, exposed human skin, human arms, human forearms, extra hands, extra arms, floating hands' : 'separate human hands, fingers, arms'
       ].filter(Boolean).join(', ');
@@ -1003,6 +1017,8 @@ async function handleApi(req, res, url) {
         'Registered equipment type: ' + typeLabel + '. Registered subtype: ' + subtypeLabel + '.',
         shape.identity,
         referenceView,
+        item.subtype === 'gloves' ? 'PAIR SCALE LOCK: render both gloves at identical scale, equal detail and equal distance from the camera. Never make one glove a close-up and the other a miniature.' : '',
+        item.subtype === 'sword' ? 'SWORD SILHOUETTE LOCK: the image must read immediately as one complete horizontal sword, not a vertical ornament, sheath, banner or armor panel.' : '',
         'Create a clean isolated game-asset reference, not an action scene or concept-art composition.',
         cleanText(visual.materials, 160),
         cleanText(visual.colors, 160),
@@ -1012,7 +1028,7 @@ async function handleApi(req, res, url) {
         'FINAL CHECK: keep the selected equipment category and its view. Show the entire object with all main structural parts attached, distinct and fully inside the frame. Design notes may add surface decoration but must not replace or remove the basic construction of the object.',
         'one single premium fantasy game equipment asset only, no scene and no presentation board, complete object fully visible, centered with wide clear margins, object occupies about 70 percent of the frame, isolated catalog cutout, uniform solid chroma green background (#00FF00), perfectly flat evenly colored background with no texture, gradient, paper, floor or horizon, no cast shadow or reflection outside the object, high-end AAA video game asset render, physically based realistic materials, fine surface microdetail, crisp crafted edges, clean readable silhouette, intricate but coherent design, sharp focus, balanced studio lighting on the object'
       ].filter(Boolean).join(', ');
-      const generated = await generateImageWithComfyUI(localPrompt, negativePrompt, item.name);
+      const generated = await generateImageWithComfyUI(localPrompt, negativePrompt, item.name, item.subtype);
       const imageBuffer = generated.imageBuffer;
       const contentType = generated.contentType;
       const providerName = 'ComfyUI local — DirectML';

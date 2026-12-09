@@ -1,4 +1,11 @@
-# Game Content Studio — versão 0.5.23
+# Game Content Studio — versão 0.5.24
+
+## Consistência de espada e luvas (0.5.24)
+
+- A espada usa um quadro horizontal 640×384, com área total menor que 512×512, e uma instrução curta para manter a lâmina, guarda, empunhadura e pomo conectados.
+- Luvas deixam de sofrer o conflito em que o prompt pedia duas peças enquanto o negativo proibia múltiplos objetos. O par exige as duas luvas na mesma escala e distância da câmera.
+- Adagas, luvas, pernas e botas podem formar os pares cadastrados; o negativo bloqueia peças extras, não os pares necessários.
+- O recorte transparente não foi alterado, pois as imagens enviadas mostram os problemas principais já na forma gerada.
 
 ## Correção de inicialização (0.5.23)
 
