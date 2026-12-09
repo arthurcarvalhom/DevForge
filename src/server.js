@@ -499,7 +499,7 @@ async function getModeladoStatus() {
     available,
     provider: 'Modelado local — TripoSR ONNX/DirectML',
     message: available
-      ? 'Modelado local pronto. A primeira geração baixará aproximadamente 1 GB de modelos; depois, a reconstrução funciona localmente e usa DirectML quando disponível.'
+      ? 'Modelado local pronto. Na primeira geração, baixa cerca de 1,0 GB de modelos no modo GPU ou 1,85 GB no modo CPU; depois, a reconstrução funciona localmente.'
       : 'Modelado não encontrado. Execute INSTALAR_MODELADO_3D.bat para adicionar um gerador 3D separado do ComfyUI.'
   };
 }
