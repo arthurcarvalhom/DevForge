@@ -1,3 +1,10 @@
+# 0.5.46 — 09/12/2026
+
+- Refinada a máscara alfa da espada com dois fechamentos direcionais: 5×15 para falhas horizontais da lâmina e 9×3 para pequenas interrupções verticais. A operação ocorre depois da separação do fundo e antes da criação do alpha final.
+- Mantida toda a lógica de segmentação, reconstrução do cabo, perfil da lâmina e preenchimento de furos da versão 0.5.45.
+- Prompt, denoise 0,42, CFG 5,2, 22 passos e resolução 640×384 permanecem inalterados.
+- Nenhuma alteração no separador genérico ou no fluxo das luvas.
+
 # 0.5.45 — 09/12/2026
 
 - Corrigidas áreas transparentes dentro da lâmina: o separador reconstrói a faixa contínua entre a ponta e a guarda usando o perfil superior/inferior estimado das colunas ainda visíveis.

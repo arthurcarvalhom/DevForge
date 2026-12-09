@@ -1,3 +1,9 @@
+## Acabamento da máscara alfa da espada (0.5.46)
+
+- Depois de remover o fundo e reconstruir a faixa da lâmina, a máscara recebe fechamento morfológico horizontal 5×15 e vertical 9×3 para fechar pequenos cortes que ainda geravam transparência interna.
+- A sequência conserva a preservação do cabo, a seleção do componente principal e o limite de rejeição para fundos contaminados da versão 0.5.45.
+- Não altera prompt, geometria gerada, denoise ou resolução. O fluxo das luvas permanece inalterado.
+
 ## Continuidade opaca da lâmina na máscara alfa (0.5.45)
 
 - O separador estima os limites superior e inferior da lâmina nas colunas ainda reconhecidas como objeto e interpola pequenas falhas até a guarda. Isso evita que reflexos de aço semelhantes ao fundo virem janelas transparentes.
@@ -80,7 +86,7 @@
 
 - Ajustados os índices de saída dos nós CLIPTextEncode usados pelo KSampler. O restante do fluxo, a imagem-base, a intensidade de alteração e os prompts de outras categorias permanecem inalterados.
 
-# Game Content Studio — versão 0.5.45
+# Game Content Studio — versão 0.5.46
 
 ## Geração de espada por imagem-base (0.5.33)
 

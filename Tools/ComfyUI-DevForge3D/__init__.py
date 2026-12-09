@@ -346,11 +346,15 @@ class DevForgeIsolateSword(DevForgeIsolateObject):
                                 blade_left + column,
                             ] = 1
 
-        # Close small horizontal interruptions in the blade and grip while
-        # retaining their thin profile; the wider horizontal kernel bridges
-        # tiny segmentation gaps without filling the large backdrop.
+        # Close small gaps in both directions. The blade is a thin horizontal
+        # object, so a wider horizontal kernel repairs missing metal strips;
+        # a smaller vertical kernel repairs short transparent scratches.
+        # These operate only on the sword mask, after the backdrop was removed.
         foreground = cv2.morphologyEx(
-            foreground, cv2.MORPH_CLOSE, np.ones((3, 9), dtype=np.uint8), iterations=1
+            foreground, cv2.MORPH_CLOSE, np.ones((5, 15), dtype=np.uint8), iterations=1
+        )
+        foreground = cv2.morphologyEx(
+            foreground, cv2.MORPH_CLOSE, np.ones((9, 3), dtype=np.uint8), iterations=1
         )
 
         # Fill enclosed transparent holes inside the weapon silhouette. The
