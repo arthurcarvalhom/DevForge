@@ -4,6 +4,7 @@
 - Mantido o ComfyUI com TripoSR como alternativa; a geração das imagens de referência continua usando o ComfyUI.
 - A referência original é mantida e o resultado GLB é salvo separadamente no Asset Manager.
 - Incluído instalador do Modelado com conferência do SHA-256 antes da execução.
+- Antes de executar o Modelado, o DevForge verifica a fila do ComfyUI e descarrega os modelos da memória quando o ComfyUI está ocioso; tarefas 2D ativas impedem a execução simultânea.
 
 # 0.5.14 — 09/12/2026
 
