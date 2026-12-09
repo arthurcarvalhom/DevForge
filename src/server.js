@@ -400,7 +400,7 @@ async function getComfyUIStatus() {
           // The TripoSR weights are stored in a nested checkpoints folder for the local
           // 3D node. They must never be auto-selected as the Stable Diffusion image checkpoint.
           status.checkpointNames = choices.filter(value =>
-            typeof value === 'string' && !/(?:^|[\\/])TripoSR[\\/]|tripo.?sr.*\\.ckpt$/i.test(value)
+            typeof value === 'string' && !/(?:^|[\\/])TripoSR[\\/]|tripo.?sr.*\.ckpt$/i.test(value)
           );
           if (status.checkpointNames.length && (!COMFYUI_CHECKPOINT_NAME || !status.checkpointNames.includes(COMFYUI_CHECKPOINT_NAME))) {
             COMFYUI_CHECKPOINT_NAME = status.checkpointNames[0];
