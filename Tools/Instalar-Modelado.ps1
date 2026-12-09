@@ -13,7 +13,7 @@ Write-Host ""
 Write-Host "Instalador do motor 3D local Modelado" -ForegroundColor Cyan
 Write-Host "Versao: $version"
 Write-Host "O programa usa ONNX Runtime e DirectML quando a GPU e compativel."
-Write-Host "Nenhuma chave/API ou servico na nuvem sera configurado pelo DevForge."
+Write-Host "O DevForge usara somente o CLI local; nao configurara chaves/API nem chamara servicos na nuvem."
 Write-Host ""
 
 if (Test-Path -LiteralPath $cliPath) {
@@ -50,7 +50,7 @@ try {
     Write-Host ""
     Write-Host "Modelado instalado e verificado." -ForegroundColor Green
     Write-Host "Executavel: $cliPath"
-    Write-Host "Na primeira geracao, o Modelado baixara aproximadamente 1 GB de pesos/modelos."
+    Write-Host "Na primeira geracao, baixa cerca de 1,0 GB no modo GPU ou 1,85 GB no modo CPU."
     Write-Host "Esses arquivos ficam no computador e nao precisam ser baixados novamente a cada geracao."
 }
 finally {
