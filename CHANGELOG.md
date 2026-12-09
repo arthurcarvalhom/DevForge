@@ -1,3 +1,10 @@
+# 0.5.11 — 09/12/2026
+
+- As imagens de referência passam pelo nó local `DevForgeIsolateObject`, que tenta separar o equipamento do fundo e salva PNG com transparência.
+- O workflow TripoSR usa a máscara alfa ao reconstruir o modelo; referências antigas sem transparência tentam a separação local antes da geração 3D.
+- Incluído OpenCV como dependência detectada pelo instalador, sem atualizar PyTorch ou DirectML.
+- Atualizados os números de versão e os identificadores de cache da interface.
+
 # 0.5.10 — 09/12/2026
 
 - Corrigidos os números de versão antigos que ainda apareciam na barra lateral e no rodapé da interface.
