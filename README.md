@@ -1,6 +1,6 @@
-# DevForge — Preview 0.5.6
+# DevForge — Preview 0.5.7
 
-Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio** e a integração local com o ATLAS. O Game Content Studio pode gerar rascunhos de armas e armaduras por descrição ou ideia aleatória, mantendo conversas de geração separadas da conversa geral do assistente. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração de referências usa exclusivamente o ComfyUI local. A geração 3D local está em preparação; o DevForge não depende de APIs pagas.
+Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio** e a integração local com o ATLAS. O Game Content Studio pode gerar rascunhos de armas e armaduras por descrição ou ideia aleatória, mantendo conversas de geração separadas da conversa geral do assistente. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração de referências e a reconstrução 3D usam o ComfyUI local. O 3D usa TripoSR e não depende de APIs pagas.
 
 ## Executar no Windows
 
@@ -12,12 +12,13 @@ Protótipo local de um workspace para desenvolvedores de jogos. A página inicia
 
 O encerrador valida o caminho do processo e para somente o servidor iniciado pelo próprio DevForge; ele não encerra o ATLAS nem outros processos Node.js. Os registros e logs ficam na pasta local `data/`. Não é necessário executar `npm install`.
 
-## Novidades 0.5.6
+## Novidades 0.5.7
 
-- Removidas da interface e do backend todas as opções e chamadas de geração por APIs de terceiros.
-- A geração de imagens de referência usa somente o ComfyUI local, sem chave de API e sem créditos.
-- A integração 3D local continua em preparação e não chama serviços externos.
-- A referência aprovada será a entrada do futuro gerador 3D local; imagem e modelo continuam sendo assets separados.
+- Adicionada integração local de imagem para 3D com TripoSR no ComfyUI.
+- O DevForge envia somente a imagem de referência aprovada ao ComfyUI local e salva o GLB como asset separado.
+- Adicionado o instalador `INSTALAR_3D_LOCAL.bat`, que prepara o nó, as dependências e os pesos públicos do TripoSR.
+- O status verifica os nós e os pesos antes de habilitar o botão 3D; nenhuma API ou chave paga é utilizada.
+- O checkpoint TripoSR fica em subpasta própria e não pode ser escolhido automaticamente como checkpoint de imagem.
 
 ## Novidades 0.5.3
 
@@ -158,6 +159,6 @@ O servidor escuta somente em `127.0.0.1`. Esta versão é um protótipo local de
 - [Histórico de versões](CHANGELOG.md)
 
 
-## Geração local de referência e preparação do 3D (0.5.6)
+## Geração local de referência e 3D (0.5.7)
 
-A imagem de referência é gerada exclusivamente no ComfyUI local, usando a GPU DirectML disponível no computador. Não há seletor de provedor em nuvem nem chaves de API. A geração 3D é uma etapa separada: a referência salva será a entrada do gerador 3D local quando a integração compatível com este computador estiver pronta. Até lá, o botão informa que a função está em preparação e nenhuma chamada externa é feita.
+A referência 2D é gerada pelo ComfyUI local. A reconstrução 3D usa TripoSR instalado no próprio ComfyUI: o DevForge envia a imagem aprovada ao servidor local, acompanha o workflow e salva o GLB como asset separado. Execute `INSTALAR_3D_LOCAL.bat` com o ComfyUI fechado, depois reinicie o ComfyUI e o DevForge. O fluxo inicial usa resolução 128 e chunk 512 para reduzir memória; a compatibilidade efetiva com RX 580/DirectML e 8 GB de RAM ainda precisa ser confirmada no primeiro teste. Nenhuma API paga é usada.
