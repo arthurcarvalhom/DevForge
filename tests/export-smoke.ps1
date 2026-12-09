@@ -1,0 +1,160 @@
+$ErrorActionPreference = 'Stop'
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$testRoot = Join-Path $env:TEMP ('DevForge-Export-' + [guid]::NewGuid().ToString('N'))
+$dataRoot = Join-Path $testRoot 'data'
+$storageRoot = Join-Path $testRoot 'uploads'
+$listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+$server = $null
+$oldHost = $env:HOST
+$oldPort = $env:PORT
+$oldData = $env:DEVFORGE_DATA_DIR
+$oldStorage = $env:DEVFORGE_STORAGE_DIR
+
+function Assert-True([bool]$condition, [string]$message) {
+  if (-not $condition) { throw $message }
+}
+
+function Upload-Asset([string]$baseUrl, [string]$projectId, [string]$path, [string]$name, [string]$category, [string]$mime) {
+  $headers = @{ 'x-file-name' = $name; 'x-asset-category' = $category; 'x-asset-description' = 'Asset criado pelo teste automatizado.' }
+  $result = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/projects/' + $projectId + '/assets') -Headers $headers -ContentType $mime -InFile $path
+  return $result.asset
+}
+
+try {
+  New-Item -ItemType Directory -Force -Path $testRoot, $dataRoot, $storageRoot | Out-Null
+  $listener.Start()
+  $port = $listener.LocalEndpoint.Port
+  $listener.Stop()
+  $env:HOST = '127.0.0.1'
+  $env:PORT = [string]$port
+  $env:DEVFORGE_DATA_DIR = $dataRoot
+  $env:DEVFORGE_STORAGE_DIR = $storageRoot
+  $baseUrl = 'http://127.0.0.1:' + $port
+
+  $stdout = Join-Path $testRoot 'server.stdout.log'
+  $stderr = Join-Path $testRoot 'server.stderr.log'
+  $node = (Get-Command node).Source
+  $serverFile = Join-Path $repoRoot 'src\server.js'
+  $server = Start-Process -FilePath $node -ArgumentList @('"' + $serverFile + '"') -WorkingDirectory $repoRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+
+  $ready = $false
+  for ($i = 0; $i -lt 40; $i++) {
+    if ($server.HasExited) {
+      $details = if (Test-Path $stderr) { Get-Content $stderr -Raw } else { '' }
+      throw ('O servidor encerrou antes de iniciar. ' + $details)
+    }
+    try {
+      $health = Invoke-RestMethod -Uri ($baseUrl + '/api/health') -TimeoutSec 2
+      if ($health.name -eq 'DevForge') { $ready = $true; break }
+    } catch {
+      Start-Sleep -Milliseconds 400
+    }
+  }
+  Assert-True $ready 'O servidor de teste não ficou pronto.'
+
+  $projectJson = @{ name = 'Export Smoke'; description = 'Projeto temporário para validar o ZIP.' } | ConvertTo-Json -Compress
+  $projectResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/projects') -ContentType 'application/json' -Body $projectJson
+  $projectId = $projectResult.project.id
+  Assert-True ([bool]$projectId) 'O projeto temporário não foi criado.'
+
+  $modelV1Path = Join-Path $testRoot 'model-v1.glb'
+  $modelV2Path = Join-Path $testRoot 'model-v2.glb'
+  $imagePath = Join-Path $testRoot 'reference.png'
+  $modelV1 = [byte[]](0x67, 0x6C, 0x54, 0x46, 1, 2)
+  $modelV2 = [byte[]](0x67, 0x6C, 0x54, 0x46, 3, 4, 5)
+  $image = [byte[]](0x89, 0x50, 0x4E, 0x47, 13, 10, 26, 10)
+  [System.IO.File]::WriteAllBytes($modelV1Path, $modelV1)
+  [System.IO.File]::WriteAllBytes($modelV2Path, $modelV2)
+  [System.IO.File]::WriteAllBytes($imagePath, $image)
+
+  $modelAsset = Upload-Asset $baseUrl $projectId $modelV1Path 'smoke-model.glb' 'Modelos 3D' 'model/gltf-binary'
+  $imageAsset = Upload-Asset $baseUrl $projectId $imagePath 'smoke-reference.png' 'Imagens' 'image/png'
+  Assert-True ([bool]$modelAsset.id) 'O upload do modelo falhou.'
+  Assert-True ([bool]$imageAsset.id) 'O upload da imagem falhou.'
+
+  $versionHeaders = @{ 'x-file-name' = 'smoke-model-v2.glb'; 'x-version-note' = 'Versão atual de teste' }
+  $versionResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/assets/' + $modelAsset.id + '/versions') -Headers $versionHeaders -ContentType 'model/gltf-binary' -InFile $modelV2Path
+  Assert-True ([int]$versionResult.asset.currentVersion -eq 2) 'A segunda versão não ficou ativa.'
+
+  $itemObject = @{
+    projectId = $projectId
+    type = 'weapon'
+    subtype = 'sword'
+    name = 'Espada Export Smoke'
+    description = 'Item de teste do Export Center.'
+    rarity = 'rare'
+    stats = @{ damage = 42; attackSpeed = 1.25; range = 1.8; weight = 3.5; criticalChance = 10 }
+    visual = @{ materials = 'Aço'; colors = 'Prateado'; details = 'Teste automatizado' }
+    requirements = @{ level = 1; strength = 2; dexterity = 0; intelligence = 0 }
+    linkedAssetId = $modelAsset.id
+    linkedImageAssetId = $imageAsset.id
+    generationBaseImageAssetId = $imageAsset.id
+  }
+  $itemJson = $itemObject | ConvertTo-Json -Depth 8 -Compress
+  $itemResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $itemJson
+  Assert-True ([bool]$itemResult.item.id) 'O item de Game Content não foi criado.'
+
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+  $defaultZip = Join-Path $testRoot 'current-only.zip'
+  Invoke-WebRequest -UseBasicParsing -Uri ($baseUrl + '/api/projects/' + $projectId + '/export') -OutFile $defaultZip | Out-Null
+  Assert-True (Test-Path $defaultZip) 'A exportação padrão não criou o ZIP.'
+
+  $defaultFolder = Join-Path $testRoot 'default'
+  [System.IO.Compression.ZipFile]::ExtractToDirectory($defaultZip, $defaultFolder)
+  $manifestPath = Join-Path $defaultFolder 'manifest.json'
+  $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
+  Assert-True ($manifest.format -eq 'devforge-project-package') 'Formato do manifesto inválido.'
+  Assert-True ([int]$manifest.summary.gameContentCount -eq 1) 'O manifesto não incluiu o item de jogo.'
+  Assert-True ([int]$manifest.summary.assetCount -eq 2) 'O manifesto não incluiu os dois assets.'
+  Assert-True ([bool]$manifest.summary.binaryFilesIncluded) 'O manifesto não confirmou os arquivos binários.'
+
+  $defaultModel = @($manifest.assets | Where-Object { $_.id -eq $modelAsset.id })[0]
+  Assert-True (@($defaultModel.versions).Count -eq 1) 'A exportação padrão incluiu mais de uma versão.'
+  Assert-True ([int]$defaultModel.versions[0].version -eq 2) 'A exportação padrão não selecionou a versão atual.'
+  $exportedModelPath = Join-Path $defaultFolder ($defaultModel.versions[0].file -replace '/', '\')
+  Assert-True (Test-Path $exportedModelPath) 'O arquivo GLB não está dentro do pacote.'
+  $exportedBytes = [System.IO.File]::ReadAllBytes($exportedModelPath)
+  Assert-True ([Convert]::ToBase64String($exportedBytes) -eq [Convert]::ToBase64String($modelV2)) 'O conteúdo do GLB exportado foi alterado.'
+
+  $exportedItem = @($manifest.gameContent | Where-Object { $_.id -eq $itemResult.item.id })[0]
+  Assert-True ($exportedItem.linkedAssetId -eq $modelAsset.id) 'O vínculo com o modelo 3D foi perdido.'
+  Assert-True ($exportedItem.linkedImageAssetId -eq $imageAsset.id) 'O vínculo com a imagem foi perdido.'
+  Assert-True ($exportedItem.generationBaseImageAssetId -eq $imageAsset.id) 'O vínculo com a imagem-base foi perdido.'
+  Assert-True (Test-Path (Join-Path $defaultFolder 'game-content.csv')) 'O CSV não foi incluído.'
+  Assert-True (Test-Path (Join-Path $defaultFolder 'README.txt')) 'O README do pacote não foi incluído.'
+  $csv = [System.IO.File]::ReadAllText((Join-Path $defaultFolder 'game-content.csv'))
+  Assert-True ($csv.Contains('Espada Export Smoke')) 'O CSV não contém o item de teste.'
+
+  $historyZip = Join-Path $testRoot 'with-history.zip'
+  Invoke-WebRequest -UseBasicParsing -Uri ($baseUrl + '/api/projects/' + $projectId + '/export?history=true') -OutFile $historyZip | Out-Null
+  $historyFolder = Join-Path $testRoot 'history'
+  [System.IO.Compression.ZipFile]::ExtractToDirectory($historyZip, $historyFolder)
+  $historyManifest = Get-Content (Join-Path $historyFolder 'manifest.json') -Raw | ConvertFrom-Json
+  $historyModel = @($historyManifest.assets | Where-Object { $_.id -eq $modelAsset.id })[0]
+  Assert-True (@($historyModel.versions).Count -eq 2) 'O histórico completo não incluiu as duas versões.'
+  Assert-True ([bool]$historyManifest.summary.includesVersionHistory) 'O manifesto não registrou a opção de histórico.'
+  foreach ($version in @($historyModel.versions)) {
+    $versionFile = Join-Path $historyFolder ($version.file -replace '/', '\')
+    Assert-True (Test-Path $versionFile) ('Arquivo de versão ausente: ' + $version.file)
+  }
+
+  $archive = [System.IO.Compression.ZipFile]::OpenRead($defaultZip)
+  try {
+    $entryNames = @($archive.Entries | ForEach-Object { $_.FullName })
+    Assert-True ($entryNames -notcontains '.env') 'O ZIP incluiu .env indevidamente.'
+    Assert-True ($entryNames -notcontains 'data/db.json') 'O ZIP incluiu o banco local indevidamente.'
+  } finally {
+    $archive.Dispose()
+  }
+
+  Write-Host 'PASS: ZIP, manifesto, CSV, binários, vínculos e histórico validados.'
+} finally {
+  if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
+  $env:HOST = $oldHost
+  $env:PORT = $oldPort
+  $env:DEVFORGE_DATA_DIR = $oldData
+  $env:DEVFORGE_STORAGE_DIR = $oldStorage
+  if ($listener) { $listener.Stop() }
+  if (Test-Path $testRoot) { Remove-Item $testRoot -Recurse -Force -ErrorAction SilentlyContinue }
+}

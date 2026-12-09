@@ -13,8 +13,12 @@ import { promisify } from 'node:util';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const execFileAsync = promisify(execFile);
 const PUBLIC_DIR = path.join(ROOT, 'public');
-const DATA_DIR = path.join(ROOT, 'data');
-const STORAGE_DIR = path.join(ROOT, 'storage', 'uploads');
+const DATA_DIR = process.env.DEVFORGE_DATA_DIR
+  ? path.resolve(process.env.DEVFORGE_DATA_DIR)
+  : path.join(ROOT, 'data');
+const STORAGE_DIR = process.env.DEVFORGE_STORAGE_DIR
+  ? path.resolve(process.env.DEVFORGE_STORAGE_DIR)
+  : path.join(ROOT, 'storage', 'uploads');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 
 loadEnv(path.join(ROOT, '.env'));

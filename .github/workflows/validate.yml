@@ -7,8 +7,8 @@ on:
     branches: [main]
 
 jobs:
-  syntax:
-    runs-on: ubuntu-latest
+  syntax-and-export:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,3 +18,6 @@ jobs:
         run: node --check src/server.js
       - name: Validate workspace syntax
         run: node --check public/app.js
+      - name: Run project export integration test
+        shell: pwsh
+        run: ./tests/export-smoke.ps1
