@@ -1,3 +1,10 @@
+# 0.5.38 — 09/12/2026
+
+- Tornada permanente a confirmação da imagem-base: feedback visual fixo e botão com estado "IMAGEM-BASE CONFIRMADA ✓" após o servidor retornar o vínculo esperado.
+- Durante a gravação, o botão e a área de status exibem "Confirmando"; em erro, a tela apresenta "NÃO CONFIRMADA" e permite tentar novamente.
+- A seleção atualiza o estado do botão: imagem ativa fica bloqueada como confirmada; outra imagem exige nova confirmação.
+- O botão usa atribuição direta de evento onclick para tornar explícita a ligação do clique. Nenhum prompt ou fluxo das luvas foi alterado.
+
 # 0.5.37 — 09/12/2026
 
 - Corrigido o fluxo de confirmar imagem-base: o cliente não recarrega todos os assets nem reabre o modal já aberto; atualiza o registro ativo e a prévia diretamente com o item confirmado pelo servidor.

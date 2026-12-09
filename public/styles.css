@@ -377,3 +377,11 @@
 .generation-base-preview-card>div{display:grid;gap:3px}
 .generation-base-preview-card strong{color:#b9a7fa;font-size:9px;letter-spacing:.08em}
 .generation-base-preview-card span{color:#e0e4ee;font-size:10px;overflow-wrap:anywhere}
+
+
+/* Persistent status for sword generation base confirmation. */
+.generation-base-feedback{margin:8px 0 10px;padding:10px 12px;border:1px solid #3c4354;border-radius:8px;background:#1a1e29;color:#aab2c4;font-size:10px;font-weight:700;line-height:1.5}
+.generation-base-feedback.is-pending{border-color:#716039;background:#2a2519;color:#f0d89b}
+.generation-base-feedback.is-confirmed{border-color:#36785e;background:#172a24;color:#8ee0b9}
+.generation-base-feedback.is-error,.generation-base-feedback.is-warning{border-color:#80444e;background:#2b1d23;color:#ffb0b8}
+#game-content-generation-base-save:disabled{opacity:.8;cursor:default}

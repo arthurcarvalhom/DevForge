@@ -284,9 +284,14 @@ async function saveGameContentGenerationBaseImage() {
 
   const assetId = $('#game-content-generation-base-image').value;
   const status = $('#game-content-generation-base-status');
+  const feedback = $('#game-content-generation-base-feedback');
   const button = $('#game-content-generation-base-save');
   if (!assetId) {
     status.textContent = 'Nenhuma imagem selecionada. A base atual não foi removida.';
+    feedback.textContent = 'Escolha uma imagem no menu antes de confirmar.';
+    feedback.className = 'generation-base-feedback is-warning';
+    button.textContent = 'Escolha uma imagem primeiro';
+    button.disabled = true;
     return toast('Escolha uma imagem no menu antes de confirmar.', 'error');
   }
   const selectedAsset = state.assets.find(asset =>
@@ -294,10 +299,29 @@ async function saveGameContentGenerationBaseImage() {
   );
   if (!selectedAsset) {
     status.textContent = 'A imagem selecionada não está disponível neste projeto. Atualize a lista e escolha novamente.';
+    feedback.textContent = 'A imagem selecionada não está disponível como base.';
+    feedback.className = 'generation-base-feedback is-warning';
+    button.textContent = 'Escolha outra imagem';
+    button.disabled = false;
     return toast('A imagem selecionada não está disponível como base.', 'error');
   }
 
+  if (item.generationBaseImageAssetId === assetId) {
+    populateGenerationBaseImageSelect(item);
+    status.textContent = '✓ Esta imagem já está salva e confirmada como base.';
+    feedback.textContent = 'IMAGEM-BASE CONFIRMADA ✓  Esta é a imagem que será usada na próxima geração.';
+    feedback.className = 'generation-base-feedback is-confirmed';
+    button.textContent = 'IMAGEM-BASE CONFIRMADA ✓';
+    button.disabled = true;
+    return toast('Esta imagem já está confirmada como base.');
+  }
+
   button.disabled = true;
+  button.textContent = 'Confirmando imagem-base...';
+  status.textContent = 'Salvando o vínculo da imagem no item...';
+  feedback.textContent = 'CONFIRMANDO IMAGEM-BASE...';
+  feedback.className = 'generation-base-feedback is-pending';
+  let confirmed = false;
   try {
     const result = await api('/api/game-content/' + encodeURIComponent(itemId), {
       method: 'PATCH',
@@ -308,18 +332,24 @@ async function saveGameContentGenerationBaseImage() {
       throw new Error('O servidor não confirmou a imagem-base. A imagem anterior foi mantida.');
     }
 
-    // Update only the item currently being edited. Do not reload/reopen the
-    // already-open dialog, which can reset the preview and selection state.
     state.gameContent[itemIndex] = result.item;
     renderGameContent();
     populateGenerationBaseImageSelect(result.item);
-    status.textContent = 'Imagem-base salva e confirmada. A miniatura acima é a imagem que será usada na próxima geração.';
-    toast('Imagem-base confirmada e mantida na prévia.');
+    status.textContent = '✓ Imagem-base salva e confirmada. A miniatura acima será usada na próxima geração.';
+    feedback.textContent = 'IMAGEM-BASE CONFIRMADA ✓  ' + (selectedAsset.displayName || selectedAsset.name) + ' está salva e ativa.';
+    feedback.className = 'generation-base-feedback is-confirmed';
+    button.textContent = 'IMAGEM-BASE CONFIRMADA ✓';
+    button.disabled = true;
+    confirmed = true;
+    toast('Imagem-base confirmada e salva no item.');
   } catch (error) {
     status.textContent = 'Não foi possível confirmar a imagem-base: ' + error.message;
+    feedback.textContent = 'NÃO CONFIRMADA: ' + error.message;
+    feedback.className = 'generation-base-feedback is-error';
+    button.textContent = 'Tentar confirmar novamente';
     toast(error.message, 'error');
   } finally {
-    button.disabled = false;
+    if (!confirmed) button.disabled = false;
   }
 }
 
@@ -505,14 +535,24 @@ function populateGenerationBaseImageSelect(item) {
     ? item.generationBaseImageAssetId
     : '';
   const base = available.find(asset => asset.id === item.generationBaseImageAssetId);
+  const confirmButton = $('#game-content-generation-base-save');
+  const feedback = $('#game-content-generation-base-feedback');
   if (base) {
     renderGenerationBaseImagePreview(base, 'IMAGEM-BASE ATIVA');
     $('#game-content-generation-base-status').textContent =
       'Base salva e ativa. A imagem original está guardada separadamente e não será substituída pela geração.';
+    confirmButton.textContent = 'IMAGEM-BASE CONFIRMADA ✓';
+    confirmButton.disabled = true;
+    feedback.textContent = 'IMAGEM-BASE CONFIRMADA ✓  ' + (base.displayName || base.name) + ' está salva e ativa.';
+    feedback.className = 'generation-base-feedback is-confirmed';
   } else {
     renderGenerationBaseImagePreview(null, '');
     $('#game-content-generation-base-status').textContent =
       'Nenhuma imagem-base ativa. Selecione uma imagem e confirme, ou envie uma imagem original.';
+    confirmButton.textContent = 'Confirmar imagem-base';
+    confirmButton.disabled = true;
+    feedback.textContent = 'Nenhuma imagem-base confirmada.';
+    feedback.className = 'generation-base-feedback';
   }
 }
 
@@ -1928,22 +1968,35 @@ function bindEvents() {
     const selected = state.assets.find(asset => asset.id === selectedId);
     const currentItem = state.gameContent.find(entry => entry.id === $('#game-content-detail-modal').dataset.itemId);
     const saved = state.assets.find(asset => asset.id === currentItem?.generationBaseImageAssetId);
+    const confirmButton = $('#game-content-generation-base-save');
+    const feedback = $('#game-content-generation-base-feedback');
     if (selected) {
-      renderGenerationBaseImagePreview(selected, selected.id === currentItem?.generationBaseImageAssetId
-        ? 'IMAGEM-BASE ATIVA'
-        : 'SELECIONADA · AINDA NÃO ATIVA');
-      $('#game-content-generation-base-status').textContent = selected.id === currentItem?.generationBaseImageAssetId
+      const alreadyActive = selected.id === currentItem?.generationBaseImageAssetId;
+      renderGenerationBaseImagePreview(selected, alreadyActive ? 'IMAGEM-BASE ATIVA' : 'SELECIONADA · AINDA NÃO ATIVA');
+      $('#game-content-generation-base-status').textContent = alreadyActive
         ? 'Esta imagem já está salva e ativa como base.'
-        : 'Esta é apenas uma prévia. Clique em "Confirmar imagem-base" para salvá-la como base ativa.';
+        : 'Esta é apenas uma prévia. Confirme para salvar como base ativa.';
+      confirmButton.textContent = alreadyActive ? 'IMAGEM-BASE CONFIRMADA ✓' : 'Confirmar imagem-base';
+      confirmButton.disabled = alreadyActive;
+      feedback.textContent = alreadyActive
+        ? 'IMAGEM-BASE CONFIRMADA ✓  Esta imagem já está salva e ativa.'
+        : 'IMAGEM AINDA NÃO CONFIRMADA. Clique em "Confirmar imagem-base".';
+      feedback.className = alreadyActive ? 'generation-base-feedback is-confirmed' : 'generation-base-feedback is-pending';
     } else {
       if (saved) renderGenerationBaseImagePreview(saved, 'IMAGEM-BASE ATIVA');
       else renderGenerationBaseImagePreview(null, '');
       $('#game-content-generation-base-status').textContent = saved
         ? 'A base atual continua ativa. Nenhuma alteração foi feita.'
         : 'Nenhuma imagem-base ativa. Escolha uma imagem no menu ou envie um arquivo.';
+      confirmButton.textContent = saved ? 'IMAGEM-BASE CONFIRMADA ✓' : 'Confirmar imagem-base';
+      confirmButton.disabled = true;
+      feedback.textContent = saved
+        ? 'IMAGEM-BASE CONFIRMADA ✓  A base anterior continua ativa.'
+        : 'Nenhuma imagem-base confirmada.';
+      feedback.className = saved ? 'generation-base-feedback is-confirmed' : 'generation-base-feedback';
     }
   });
-  $('#game-content-generation-base-save').addEventListener('click', saveGameContentGenerationBaseImage);
+  $('#game-content-generation-base-save').onclick = saveGameContentGenerationBaseImage;
   $('#game-content-generation-base-file').addEventListener('change', () => {
     const file = $('#game-content-generation-base-file').files[0];
     if (file) $('#game-content-generation-base-status').textContent =

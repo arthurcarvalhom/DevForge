@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#101218" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.37" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.37-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.38" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.38-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -30,7 +30,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.37</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.38</span></div>
       </div>
     </aside>
 
@@ -154,7 +154,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.5.37</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.5.38</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -325,7 +325,8 @@
           <div id="game-content-generation-base-preview" class="generation-base-preview" aria-live="polite">
             <div class="generation-base-preview-empty">Nenhuma imagem-base ativa.</div>
           </div>
-          <button class="button button-secondary button-wide" id="game-content-generation-base-save" type="button">Confirmar imagem-base</button>
+          <div id="game-content-generation-base-feedback" class="generation-base-feedback" role="status" aria-live="polite">Nenhuma imagem-base confirmada.</div>
+          <button class="button button-secondary button-wide" id="game-content-generation-base-save" type="button" disabled>Confirmar imagem-base</button>
           <label class="field-label">Ou envie a imagem original
             <input id="game-content-generation-base-file" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" />
           </label>
@@ -366,6 +367,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.37-ui" defer></script>
+  <script src="/app.js?v=0.5.38-ui" defer></script>
 </body>
 </html>

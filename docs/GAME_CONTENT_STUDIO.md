@@ -1,3 +1,10 @@
+## Confirmação persistente da imagem-base (0.5.38)
+
+- Após o PATCH, a interface exige que o servidor retorne o ID da imagem-base esperado. Se retornar, atualiza o item ativo, exibe feedback permanente "IMAGEM-BASE CONFIRMADA" e bloqueia o botão para a imagem já salva.
+- Enquanto o PATCH está em curso, a interface mostra estado de confirmação. Em caso de erro, apresenta "NÃO CONFIRMADA" e permite tentar novamente.
+- Alterar o seletor para outra imagem reabilita a confirmação; voltar à imagem salva mostra que ela já está ativa.
+- A ligação do botão é feita explicitamente por onclick. O fluxo de geração das luvas não foi alterado.
+
 ## Correção da confirmação da imagem-base (0.5.37)
 
 - Ao confirmar uma imagem existente, a interface usa a resposta PATCH para atualizar somente o item em edição e a miniatura. Não recarrega tudo nem chama novamente `showModal()` no diálogo que já está aberto.
@@ -19,7 +26,7 @@
 
 - Ajustados os índices de saída dos nós CLIPTextEncode usados pelo KSampler. O restante do fluxo, a imagem-base, a intensidade de alteração e os prompts de outras categorias permanecem inalterados.
 
-# Game Content Studio — versão 0.5.37
+# Game Content Studio — versão 0.5.38
 
 ## Geração de espada por imagem-base (0.5.33)
 
