@@ -18,24 +18,12 @@ loadEnv(path.join(ROOT, '.env'));
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
-const APP_VERSION = '0.5.5';
+const APP_VERSION = '0.5.6';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
 const OLLAMA_MODEL = process.env.OLLAMA_MODEL || 'qwen3:1.7b';
 const OLLAMA_TIMEOUT_MS = Number(process.env.OLLAMA_TIMEOUT_MS || 120000);
-const STABILITY_API_KEY = (process.env.STABILITY_API_KEY || '').trim();
-const COMFY_API_KEY = (process.env.COMFY_API_KEY || '').trim();
-const COMFY_API_BASE_URL = (() => {
-  const fallback = 'https://stability.comfy.org';
-  try {
-    const parsed = new URL(process.env.COMFY_API_BASE_URL || fallback);
-    if (parsed.protocol !== 'https:') return fallback;
-    return parsed.origin;
-  } catch { return fallback; }
-})();
-const IMAGE_GENERATION_TIMEOUT_MS = Math.max(30000, Number(process.env.IMAGE_GENERATION_TIMEOUT_MS || 180000));
-const MODEL_GENERATION_TIMEOUT_MS = Math.max(60000, Number(process.env.MODEL_GENERATION_TIMEOUT_MS || 300000));
 const COMFYUI_BASE_URL = (() => {
   const fallback = 'http://127.0.0.1:8188';
   try {
@@ -47,7 +35,6 @@ const COMFYUI_BASE_URL = (() => {
 let COMFYUI_CHECKPOINT_NAME = cleanText(process.env.COMFYUI_CHECKPOINT_NAME || '', 180);
 const COMFYUI_GENERATION_TIMEOUT_MS = Math.max(60000, Number(process.env.COMFYUI_GENERATION_TIMEOUT_MS || 420000));
 const activeImageGenerations = new Set();
-const activeModelGenerations = new Set();
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -426,34 +413,6 @@ async function getComfyUIStatus() {
   return status;
 }
 
-function getImage3DApiConfig() {
-  if (COMFY_API_KEY) {
-    return { apiKey: COMFY_API_KEY, baseUrl: COMFY_API_BASE_URL, provider: 'Comfy Platform API', legacy: false };
-  }
-  if (STABILITY_API_KEY) {
-    return { apiKey: STABILITY_API_KEY, baseUrl: 'https://api.stability.ai', provider: 'Stability AI API (legada)', legacy: true };
-  }
-  return null;
-}
-
-async function readProviderError(response, fallback) {
-  const rawDetail = await response.text().catch(() => '');
-  let detail = '';
-  try {
-    const payload = JSON.parse(rawDetail);
-    detail = Array.isArray(payload.errors) ? payload.errors.join(' ') : (payload.message || payload.name || '');
-  } catch {
-    detail = rawDetail.slice(0, 320);
-  }
-  const messages = {
-    401: 'A chave de API não foi aceita. Confira COMFY_API_KEY no .env.',
-    402: 'A conta da plataforma de geração está sem créditos suficientes.',
-    403: 'A solicitação foi recusada pelo filtro de segurança. Ajuste a imagem ou a descrição.',
-    429: 'O limite de solicitações foi atingido. Aguarde antes de tentar novamente.'
-  };
-  return messages[response.status] || (fallback + (detail ? ' ' + detail.slice(0, 220) : ''));
-}
-
 function buildComfyUIWorkflow(prompt, negativePrompt, itemName) {
   const seed = Math.floor(Math.random() * 4294967295);
   const filePrefix = 'DevForge/' + safeFileName(itemName).replace(/\s+/g, '_');
@@ -635,8 +594,8 @@ async function handleApi(req, res, url) {
     if (projectIndex < 0) return sendError(res, 404, 'Projeto não encontrado.');
 
     const projectItems = store.gameContent.filter(item => item.projectId === projectId);
-    if (projectItems.some(item => activeImageGenerations.has(item.id) || activeModelGenerations.has(item.id))) {
-      return sendError(res, 409, 'Há uma geração de imagem ou modelo 3D em andamento para este projeto. Aguarde terminar antes de excluí-lo.');
+    if (projectItems.some(item => activeImageGenerations.has(item.id))) {
+      return sendError(res, 409, 'Há uma geração de imagem em andamento para este projeto. Aguarde terminar antes de excluí-lo.');
     }
 
     const projectAssets = store.assets.filter(asset => asset.projectId === projectId);
@@ -688,23 +647,16 @@ async function handleApi(req, res, url) {
   const referenceGenerationMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)\/generate-reference$/i);
   if (referenceGenerationMatch && req.method === 'POST') {
     const itemId = referenceGenerationMatch[1];
-    if (activeImageGenerations.has(itemId) || activeModelGenerations.has(itemId)) return sendError(res, 409, 'Já existe uma geração de imagem ou modelo 3D em andamento para este item.');
+    if (activeImageGenerations.has(itemId)) return sendError(res, 409, 'Já existe uma geração de imagem em andamento para este item.');
 
     let body;
     try { body = await readJson(req, 12 * 1024); }
     catch (error) { return sendError(res, error.statusCode || 400, error.message); }
 
-    const provider = body.provider === 'stable-cloud' ? 'stable-cloud' : 'comfyui';
-    const cloudApi = getImage3DApiConfig();
-    if (provider === 'stable-cloud' && !cloudApi) {
-      return sendError(res, 503, 'A geração em nuvem não está configurada. Adicione COMFY_API_KEY ao .env; a chave antiga STABILITY_API_KEY só funciona durante a transição.');
-    }
-    if (provider === 'comfyui') {
-      const localStatus = await getComfyUIStatus();
-      if (!localStatus.connected) return sendError(res, 503, 'ComfyUI local está fechado ou indisponível. Abra o servidor local na porta 8188.');
-      if (localStatus.checkpointAvailable === false) {
-        return sendError(res, 409, 'O ComfyUI está aberto, mas não encontrou nenhum checkpoint utilizável em models/checkpoints.');
-      }
+    const localStatus = await getComfyUIStatus();
+    if (!localStatus.connected) return sendError(res, 503, 'ComfyUI local está fechado ou indisponível. Abra o servidor local na porta 8188.');
+    if (localStatus.checkpointAvailable === false) {
+      return sendError(res, 409, 'O ComfyUI está aberto, mas não encontrou nenhum checkpoint utilizável em models/checkpoints.');
     }
 
     activeImageGenerations.add(itemId);
@@ -729,59 +681,10 @@ async function handleApi(req, res, url) {
         extraPrompt,
         'single isolated fantasy game equipment asset, complete object fully visible from end to end, centered composition, object occupies about 68 percent of the image with clear empty margins on every side, plain neutral light gray studio background, clean product view, realistic materials, detailed video game asset render'
       ].filter(Boolean).join(', ');
-      const cloudPrompt = [
-        'Create a single, complete, high-quality 3D game asset reference render of: ' + item.name + '.',
-        'Equipment type: ' + typeLabel + '. Specific category: ' + subtypeLabel + '.',
-        'Game project context: ' + cleanText(project?.description, 240),
-        'Visual materials: ' + cleanText(visual.materials, 180),
-        'Color palette: ' + cleanText(visual.colors, 180),
-        'Appearance and construction details: ' + cleanText(visual.details, 600),
-        'Item description and function: ' + cleanText(item.description, 350),
-        extraPrompt ? 'Additional art direction from the user: ' + extraPrompt : '',
-        'Show exactly one object, fully visible from end to end, centered, with comfortable margins. Three-quarter front view, neutral studio background, realistic game-ready PBR material appearance, crisp silhouette, readable construction details, professional asset presentation. No person, no hand, no mannequin, no equipment stand, no second object, no collage, no multiple views, no text, no labels, no watermark, no crop.'
-      ].filter(Boolean).join('\n');
-      if (cloudPrompt.length > 9500) return sendError(res, 400, 'A descrição visual ficou grande demais. Reduza os detalhes e tente novamente.');
-
-      let imageBuffer;
-      let contentType;
-      let seed = null;
-      const providerName = provider === 'comfyui' ? 'ComfyUI local — DirectML' : cloudApi.provider + ' — Stable Image Core';
-
-      if (provider === 'comfyui') {
-        const generated = await generateImageWithComfyUI(localPrompt, negativePrompt, item.name);
-        imageBuffer = generated.imageBuffer;
-        contentType = generated.contentType;
-      } else {
-        const form = new FormData();
-        form.append('prompt', cloudPrompt);
-        form.append('negative_prompt', negativePrompt);
-        form.append('aspect_ratio', '1:1');
-        form.append('output_format', 'png');
-        form.append('style_preset', '3d-model');
-        let providerResponse;
-        try {
-          providerResponse = await fetch(new URL('/v2beta/stable-image/generate/core', cloudApi.baseUrl), {
-            method: 'POST',
-            headers: { Authorization: 'Bearer ' + cloudApi.apiKey, Accept: 'image/*' },
-            body: form,
-            signal: AbortSignal.timeout(IMAGE_GENERATION_TIMEOUT_MS)
-          });
-        } catch (error) {
-          if (error.name === 'TimeoutError' || error.name === 'AbortError') {
-            return sendError(res, 504, 'A geração em nuvem excedeu o tempo limite. Confira a conta e tente novamente.');
-          }
-          console.error('Falha de conexão com o provedor de imagem:', error.message);
-          return sendError(res, 502, 'Não foi possível conectar ao serviço de geração de imagens.');
-        }
-        if (!providerResponse.ok) {
-          const detail = await readProviderError(providerResponse, 'O provedor de imagem não concluiu a geração.');
-          console.warn('Provedor de imagem rejeitou geração:', providerResponse.status, detail);
-          return sendError(res, providerResponse.status >= 500 ? 502 : providerResponse.status, detail);
-        }
-        contentType = (providerResponse.headers.get('content-type') || '').split(';')[0].toLowerCase();
-        seed = providerResponse.headers.get('seed') || null;
-        imageBuffer = Buffer.from(await providerResponse.arrayBuffer());
-      }
+      const generated = await generateImageWithComfyUI(localPrompt, negativePrompt, item.name);
+      const imageBuffer = generated.imageBuffer;
+      const contentType = generated.contentType;
+      const providerName = 'ComfyUI local — DirectML';
 
       const extensionByMime = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp' };
       const extension = extensionByMime[contentType];
@@ -820,8 +723,8 @@ async function handleApi(req, res, url) {
         currentReference.category = 'Imagens';
         currentReference.description = 'Imagem de referência de ' + item.name + ' gerada por ' + providerName + '.';
         currentReference.creator = providerName;
-        currentReference.source = provider === 'comfyui' ? COMFYUI_BASE_URL : cloudApi.baseUrl;
-        currentReference.license = provider === 'comfyui' ? 'Verificar a licença do checkpoint local utilizado' : 'Verificar os termos do provedor de nuvem';
+        currentReference.source = COMFYUI_BASE_URL;
+        currentReference.license = 'Verificar a licença do checkpoint local utilizado';
         currentReference.folderPath = referenceFolder;
         currentReference.tags = [...new Set([...(currentReference.tags || []), 'game-content', 'referencia-visual', 'gerada-por-ia'])].slice(0, 12);
         currentReference.updatedAt = now;
@@ -840,8 +743,8 @@ async function handleApi(req, res, url) {
           description: 'Imagem de referência de ' + item.name + ' gerada por ' + providerName + '.',
           tags: ['game-content', 'referencia-visual', 'gerada-por-ia'],
           creator: providerName,
-          source: provider === 'comfyui' ? COMFYUI_BASE_URL : cloudApi.baseUrl,
-          license: provider === 'comfyui' ? 'Verificar a licença do checkpoint local utilizado' : 'Verificar os termos do provedor de nuvem',
+          source: COMFYUI_BASE_URL,
+          license: 'Verificar a licença do checkpoint local utilizado',
           folderPath: referenceFolder, favorite: false,
           originalName, storageName, mimeType: contentType, size: imageBuffer.length,
           createdAt: now, updatedAt: now, currentVersion: 1, versions: [version]
@@ -857,7 +760,7 @@ async function handleApi(req, res, url) {
       if (project) project.updatedAt = now;
       await writeStore(store);
       createdStorageName = null;
-      return sendJson(res, 201, { item, asset: normalizeAssetRecord(referenceAsset), provider: providerName, seed });
+      return sendJson(res, 201, { item, asset: normalizeAssetRecord(referenceAsset), provider: providerName });
     } catch (error) {
       if (createdStorageName) await fsp.rm(path.join(STORAGE_DIR, path.basename(createdStorageName)), { force: true }).catch(() => {});
       console.error('Erro ao gerar referência visual:', error.message);
@@ -870,179 +773,17 @@ async function handleApi(req, res, url) {
   const modelGenerationMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)\/generate-model$/i);
   if (modelGenerationMatch && req.method === 'POST') {
     const itemId = modelGenerationMatch[1];
-    if (activeModelGenerations.has(itemId) || activeImageGenerations.has(itemId)) return sendError(res, 409, 'Já existe uma geração de imagem ou modelo 3D em andamento para este item.');
-
-    let body;
-    try { body = await readJson(req, 4 * 1024); }
-    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
-
-    const cloudApi = getImage3DApiConfig();
-    if (!cloudApi) return sendError(res, 503, 'O gerador 3D em nuvem não está configurado. Adicione COMFY_API_KEY ao .env local.');
-
-    activeModelGenerations.add(itemId);
-    let createdStorageName = null;
-    try {
-      const store = await readStore();
-      const item = store.gameContent.find(entry => entry.id === itemId);
-      if (!item) return sendError(res, 404, 'Item de jogo não encontrado.');
-      if (!item.linkedImageAssetId) {
-        return sendError(res, 409, 'Gere ou associe primeiro uma imagem de referência. O modelo 3D será criado a partir dela, sem alterá-la.');
-      }
-
-      const referenceAsset = store.assets.find(asset => asset.id === item.linkedImageAssetId && asset.projectId === item.projectId);
-      if (!referenceAsset) return sendError(res, 404, 'A imagem de referência associada não foi encontrada no Asset Manager.');
-      const referenceVersions = getAssetVersions(referenceAsset);
-      const referenceVersion = referenceVersions.find(version =>
-        Number(version.version) === Number(referenceAsset.currentVersion)
-      ) || referenceVersions.at(-1);
-      const referenceStorageName = referenceVersion?.storageName || referenceAsset.storageName;
-      if (!referenceStorageName) return sendError(res, 404, 'O arquivo da imagem de referência não está disponível.');
-
-      let referenceBuffer;
-      try { referenceBuffer = await fsp.readFile(path.join(STORAGE_DIR, path.basename(referenceStorageName))); }
-      catch { return sendError(res, 404, 'O arquivo da imagem de referência não está disponível no armazenamento.'); }
-      if (!referenceBuffer.length || referenceBuffer.length > 25 * 1024 * 1024) {
-        return sendError(res, 413, 'A imagem de referência está vazia ou ultrapassa o limite de 25 MB.');
-      }
-      const referenceName = referenceVersion.name || referenceVersion.originalName || referenceAsset.name || 'referencia.png';
-      const referenceMime = (referenceVersion.mimeType || referenceAsset.mimeType || contentTypeFor(referenceName)).toLowerCase();
-      if (!['image/png', 'image/jpeg', 'image/webp'].includes(referenceMime)) {
-        return sendError(res, 415, 'A imagem de referência precisa estar em PNG, JPG ou WEBP para a geração 3D.');
-      }
-
-      const provider = body.provider === 'spar3d' ? 'spar3d' : 'stable-fast-3d';
-      const endpointPath = provider === 'spar3d' ? '/v2beta/3d/stable-point-aware-3d' : '/v2beta/3d/stable-fast-3d';
-      const providerName = provider === 'spar3d' ? 'SPAR3D' : 'Stable Fast 3D';
-      const form = new FormData();
-      form.append('image', new Blob([referenceBuffer], { type: referenceMime }), referenceName);
-      if (provider === 'stable-fast-3d') {
-        form.append('texture_resolution', '1024');
-        form.append('foreground_ratio', '0.85');
-        form.append('remesh', 'none');
-        form.append('vertex_count', '-1');
-      }
-
-      let providerResponse;
-      try {
-        providerResponse = await fetch(new URL(endpointPath, cloudApi.baseUrl), {
-          method: 'POST',
-          headers: {
-            Authorization: 'Bearer ' + cloudApi.apiKey,
-            Accept: 'model/gltf-binary, application/octet-stream'
-          },
-          body: form,
-          signal: AbortSignal.timeout(MODEL_GENERATION_TIMEOUT_MS)
-        });
-      } catch (error) {
-        if (error.name === 'TimeoutError' || error.name === 'AbortError') {
-          return sendError(res, 504, 'A geração 3D excedeu o tempo limite. Não houve repetição automática para reduzir o risco de cobrança duplicada.');
-        }
-        console.error('Falha de conexão com o serviço 3D:', error.message);
-        return sendError(res, 502, 'Não foi possível conectar ao serviço de geração 3D.');
-      }
-      if (!providerResponse.ok) {
-        const detail = await readProviderError(providerResponse, 'O serviço de geração 3D não concluiu o modelo.');
-        console.warn('Provedor 3D rejeitou geração:', providerResponse.status, detail);
-        return sendError(res, providerResponse.status >= 500 ? 502 : providerResponse.status, detail);
-      }
-
-      const modelBuffer = Buffer.from(await providerResponse.arrayBuffer());
-      const isGlb = modelBuffer.length >= 12 && modelBuffer.subarray(0, 4).toString('ascii') === 'glTF';
-      if (!isGlb) return sendError(res, 502, 'O serviço respondeu, mas o arquivo recebido não parece ser um GLB válido. A imagem original foi preservada.');
-      if (modelBuffer.length > Math.min(MAX_UPLOAD_BYTES, 150 * 1024 * 1024)) {
-        return sendError(res, 413, 'O modelo 3D ultrapassa o limite de 150 MB.');
-      }
-
-      const now = new Date().toISOString();
-      const folderPath = gameContentFolderPath(item.type, item.subtype, item.name);
-      const modelFolder = cleanFolderPath(folderPath + '/Modelo 3D', 300);
-      const fileBase = safeFileName(item.name).replace(/\.[^.]+$/, '').slice(0, 90) || 'item';
-      const originalName = fileBase + '-modelo.glb';
-      const versionNote = 'Modelo 3D gerado a partir da imagem de referência · ' + providerName + ' · ' + now;
-      const currentModel = store.assets.find(asset =>
-        asset.id === item.linkedAssetId &&
-        asset.projectId === item.projectId &&
-        (asset.mimeType === 'model/gltf-binary' || /\.glb$/i.test(asset.name || ''))
-      );
-
-      let modelAsset;
-      if (currentModel) {
-        const versions = getAssetVersions(currentModel);
-        const versionNumber = versions.reduce((max, version) => Math.max(max, Number(version.version) || 0), 0) + 1;
-        const storageName = randomUUID() + '.glb';
-        createdStorageName = storageName;
-        await fsp.writeFile(path.join(STORAGE_DIR, storageName), modelBuffer, { flag: 'wx' });
-        const version = {
-          version: versionNumber, name: originalName, originalName, storageName,
-          mimeType: 'model/gltf-binary', size: modelBuffer.length, uploadedAt: now, note: versionNote
-        };
-        currentModel.versions = [...versions, version];
-        currentModel.currentVersion = versionNumber;
-        currentModel.name = originalName;
-        currentModel.originalName = originalName;
-        currentModel.storageName = storageName;
-        currentModel.mimeType = 'model/gltf-binary';
-        currentModel.size = modelBuffer.length;
-        currentModel.category = 'Modelos 3D';
-        currentModel.description = 'Modelo GLB gerado a partir da imagem de referência de ' + item.name + '.';
-        currentModel.creator = cloudApi.provider + ' — ' + providerName;
-        currentModel.source = cloudApi.baseUrl;
-        currentModel.license = 'Verificar os termos e a licença do provedor/modelo';
-        currentModel.folderPath = modelFolder;
-        currentModel.sourceReferenceAssetId = referenceAsset.id;
-        currentModel.sourceReferenceVersion = Number(referenceAsset.currentVersion) || referenceVersion.version || 1;
-        currentModel.updatedAt = now;
-        modelAsset = currentModel;
-      } else {
-        const id = randomUUID();
-        const storageName = id + '.glb';
-        createdStorageName = storageName;
-        await fsp.writeFile(path.join(STORAGE_DIR, storageName), modelBuffer, { flag: 'wx' });
-        const version = {
-          version: 1, name: originalName, originalName, storageName,
-          mimeType: 'model/gltf-binary', size: modelBuffer.length, uploadedAt: now, note: versionNote
-        };
-        modelAsset = {
-          id, projectId: item.projectId, name: originalName,
-          displayName: item.name + ' — Modelo 3D',
-          category: 'Modelos 3D',
-          description: 'Modelo GLB gerado a partir da imagem de referência de ' + item.name + '.',
-          tags: ['game-content', 'modelo-3d', 'gerado-por-ia'],
-          creator: cloudApi.provider + ' — ' + providerName,
-          source: cloudApi.baseUrl,
-          license: 'Verificar os termos e a licença do provedor/modelo',
-          folderPath: modelFolder,
-          sourceReferenceAssetId: referenceAsset.id,
-          sourceReferenceVersion: Number(referenceAsset.currentVersion) || referenceVersion.version || 1,
-          favorite: false,
-          originalName, storageName, mimeType: 'model/gltf-binary', size: modelBuffer.length,
-          createdAt: now, updatedAt: now, currentVersion: 1, versions: [version]
-        };
-        store.assets.push(modelAsset);
-      }
-
-      const previousItem = { ...item };
-      item.linkedAssetId = modelAsset.id;
-      item.folderPath = folderPath;
-      item.updatedAt = now;
-      syncGameContentAssetFolders(store, item, previousItem);
-      const project = store.projects.find(entry => entry.id === item.projectId);
-      if (project) project.updatedAt = now;
-      await writeStore(store);
-      createdStorageName = null;
-      return sendJson(res, 201, {
-        item, asset: normalizeAssetRecord(modelAsset),
-        provider: cloudApi.provider + ' — ' + providerName,
-        sourceImageAssetId: referenceAsset.id,
-        sourceImageVersion: Number(referenceAsset.currentVersion) || referenceVersion.version || 1
-      });
-    } catch (error) {
-      if (createdStorageName) await fsp.rm(path.join(STORAGE_DIR, path.basename(createdStorageName)), { force: true }).catch(() => {});
-      console.error('Erro ao gerar modelo 3D:', error.message);
-      return sendError(res, error.statusCode || 500, error.message || 'Não foi possível salvar o modelo 3D. A imagem de referência foi preservada.');
-    } finally {
-      activeModelGenerations.delete(itemId);
+    const store = await readStore();
+    const item = store.gameContent.find(entry => entry.id === itemId);
+    if (!item) return sendError(res, 404, 'Item de jogo não encontrado.');
+    if (!item.linkedImageAssetId) {
+      return sendError(res, 409, 'Associe primeiro uma imagem de referência. Ela será a entrada do gerador 3D local.');
     }
+    return sendError(
+      res,
+      501,
+      'A geração 3D local ainda está em preparação. Nenhuma imagem será enviada para serviços externos e nenhuma API paga será chamada.'
+    );
   }
 
   const gameContentMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)$/i);
@@ -1063,8 +804,8 @@ async function handleApi(req, res, url) {
   }
 
   if (gameContentMatch && req.method === 'DELETE') {
-    if (activeImageGenerations.has(gameContentMatch[1]) || activeModelGenerations.has(gameContentMatch[1])) {
-      return sendError(res, 409, 'Este item está sendo processado. Aguarde a geração terminar antes de excluí-lo.');
+    if (activeImageGenerations.has(gameContentMatch[1])) {
+      return sendError(res, 409, 'Este item está com geração de imagem em andamento. Aguarde terminar antes de excluí-lo.');
     }
     const store = await readStore();
     const index = store.gameContent.findIndex(item => item.id === gameContentMatch[1]);
@@ -1276,19 +1017,13 @@ async function handleApi(req, res, url) {
 
   if (pathname === '/api/image-generation/status' && req.method === 'GET') {
     const local = await getComfyUIStatus();
-    const cloudApi = getImage3DApiConfig();
     return sendJson(res, 200, {
       local,
-      cloud: {
-        configured: Boolean(cloudApi),
-        provider: cloudApi?.provider || null,
-        endpoint: cloudApi?.baseUrl || null,
-        usesLegacyStabilityKey: Boolean(!COMFY_API_KEY && STABILITY_API_KEY),
-        migrationDeadline: '2026-12-10'
-      },
       modelGeneration: {
-        configured: Boolean(cloudApi),
-        providers: ['stable-fast-3d', 'spar3d']
+        configured: false,
+        provider: 'ComfyUI local',
+        available: false,
+        message: 'A integração local de imagem para 3D ainda está em preparação e será validada separadamente.'
       }
     });
   }
