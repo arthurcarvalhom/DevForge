@@ -1,3 +1,10 @@
+## Correção de versão cliente/servidor (0.5.39)
+
+- A confirmação da imagem-base consulta /api/health caso o PATCH não devolva o ID esperado. Se interface e servidor estiverem em versões diferentes, mostra a versão de cada um e orienta a reinicialização.
+- O inicializador PowerShell extrai APP_VERSION de src/server.js e só considera a instância pronta quando /api/health devolve a mesma versão.
+- Se uma instância desatualizada for encontrada, somente o PID registrado e validado como o servidor exato do DevForge pode ser encerrado automaticamente. Se o processo não for identificado com segurança, o inicializador interrompe e orienta o encerramento manual.
+- Prompts de espada/luvas e workflow img2img não foram alterados.
+
 ## Confirmação persistente da imagem-base (0.5.38)
 
 - Após o PATCH, a interface exige que o servidor retorne o ID da imagem-base esperado. Se retornar, atualiza o item ativo, exibe feedback permanente "IMAGEM-BASE CONFIRMADA" e bloqueia o botão para a imagem já salva.
@@ -26,7 +33,7 @@
 
 - Ajustados os índices de saída dos nós CLIPTextEncode usados pelo KSampler. O restante do fluxo, a imagem-base, a intensidade de alteração e os prompts de outras categorias permanecem inalterados.
 
-# Game Content Studio — versão 0.5.38
+# Game Content Studio — versão 0.5.39
 
 ## Geração de espada por imagem-base (0.5.33)
 

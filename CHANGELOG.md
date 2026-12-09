@@ -1,3 +1,10 @@
+# 0.5.39 — 09/12/2026
+
+- Corrigido o inicializador Windows: compara a versão de /api/health com APP_VERSION dos arquivos locais. Só reutiliza instância na versão correta; se um servidor antigo estiver registrado no PID do DevForge, encerra apenas esse processo e reinicia. Se não puder identificar com segurança o dono da porta, interrompe sem encerrar outro Node.js.
+- O fluxo de confirmação da imagem-base consulta /api/health quando o retorno não contém o ID esperado e informa quando a interface e o servidor estão em versões diferentes.
+- Adicionada meta tag da versão do cliente para diagnóstico.
+- Nenhuma alteração nos prompts ou no fluxo das luvas.
+
 # 0.5.38 — 09/12/2026
 
 - Tornada permanente a confirmação da imagem-base: feedback visual fixo e botão com estado "IMAGEM-BASE CONFIRMADA ✓" após o servidor retornar o vínculo esperado.

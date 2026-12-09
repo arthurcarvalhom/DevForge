@@ -28,6 +28,7 @@ const state = {
   busy: false
 };
 
+const CLIENT_APP_VERSION = document.querySelector('meta[name="devforge-version"]')?.content || '';
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 const projectModal = $('#project-modal');
@@ -329,7 +330,15 @@ async function saveGameContentGenerationBaseImage() {
       body: JSON.stringify({ generationBaseImageAssetId: assetId })
     });
     if (result.item?.generationBaseImageAssetId !== assetId) {
-      throw new Error('O servidor não confirmou a imagem-base. A imagem anterior foi mantida.');
+      const health = await api('/api/health').catch(() => null);
+      if (health?.version && CLIENT_APP_VERSION && health.version !== CLIENT_APP_VERSION) {
+        throw new Error(
+          'Servidor desatualizado: está na versão ' + health.version +
+          ', mas a interface está na ' + CLIENT_APP_VERSION +
+          '. Feche o DevForge em ENCERRAR_DEVFORGE.bat e abra novamente em INICIAR_DEVFORGE.bat.'
+        );
+      }
+      throw new Error('O servidor recebeu a confirmação, mas devolveu outro ID para a imagem-base. Confira o vínculo no cadastro e no servidor local.');
     }
 
     state.gameContent[itemIndex] = result.item;
