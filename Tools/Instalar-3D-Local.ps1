@@ -191,14 +191,24 @@ $expectedBytes = 1677246742
 
 $needsDownload = $true
 if (Test-Path $modelPath) {
-    $existing = Get-FileHash -LiteralPath $modelPath -Algorithm SHA256
-    if ($existing.Hash.ToLowerInvariant() -eq $expectedSha) {
-        $needsDownload = $false
-        Write-Host "Os pesos TripoSR já estão instalados e íntegros." -ForegroundColor Green
+    $existingLength = (Get-Item -LiteralPath $modelPath).Length
+    if ($existingLength -eq $expectedBytes) {
+        $existing = Get-FileHash -LiteralPath $modelPath -Algorithm SHA256
+        if ($existing.Hash.ToLowerInvariant() -eq $expectedSha) {
+            $needsDownload = $false
+            Write-Host "Os pesos TripoSR já estão instalados e íntegros." -ForegroundColor Green
+        }
+        else {
+            Write-Warning "O arquivo TripoSR existente não passou na verificação SHA-256. Ele será substituído."
+            Remove-Item -LiteralPath $modelPath -Force
+        }
+    }
+    elseif ($existingLength -gt $expectedBytes) {
+        Write-Warning "O arquivo TripoSR é maior que o esperado e será baixado novamente."
+        Remove-Item -LiteralPath $modelPath -Force
     }
     else {
-        Write-Warning "O arquivo TripoSR existente não passou na verificação SHA-256. Ele será substituído."
-        Remove-Item -LiteralPath $modelPath -Force
+        Write-Host "Foi encontrado um download parcial de $existingLength bytes. O curl tentará continuar de onde parou." -ForegroundColor Yellow
     }
 }
 
