@@ -1,3 +1,8 @@
+# 0.5.34 — 09/12/2026
+
+- Corrigidos os índices de saída dos nós CLIPTextEncode no workflow img2img para espada. O condicionamento positivo e negativo agora chega corretamente ao KSampler.
+- Nenhuma alteração no prompt das luvas ou nos parâmetros de preservação da imagem-base.
+
 # 0.5.33 — 09/12/2026
 
 - Espadas: geração passa a usar uma imagem-base original enviada pelo usuário e ComfyUI img2img com denoise 0,22, baixa CFG e resolução controlada para priorizar a preservação da silhueta e das proporções.

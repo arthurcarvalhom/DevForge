@@ -1,4 +1,8 @@
-# Game Content Studio — versão 0.5.33
+## Correção do workflow img2img (0.5.34)
+
+- Ajustados os índices de saída dos nós CLIPTextEncode usados pelo KSampler. O restante do fluxo, a imagem-base, a intensidade de alteração e os prompts de outras categorias permanecem inalterados.
+
+# Game Content Studio — versão 0.5.34
 
 ## Geração de espada por imagem-base (0.5.33)
 

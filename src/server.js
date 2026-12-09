@@ -22,7 +22,7 @@ loadEnv(path.join(ROOT, '.env'));
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
-const APP_VERSION = '0.5.33';
+const APP_VERSION = '0.5.34';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -825,7 +825,7 @@ function buildComfyUIImageToImageWorkflow(prompt, negativePrompt, itemName, sour
       class_type: 'KSampler',
       inputs: {
         seed, steps: 20, cfg: 4.5, sampler_name: 'dpmpp_2m', scheduler: 'karras', denoise: 0.22,
-        model: ['1', 0], positive: ['2', 1], negative: ['3', 1], latent_image: ['6', 0]
+        model: ['1', 0], positive: ['2', 0], negative: ['3', 0], latent_image: ['6', 0]
       }
     },
     '8': { class_type: 'VAEDecode', inputs: { samples: ['7', 0], vae: ['1', 2] } },
