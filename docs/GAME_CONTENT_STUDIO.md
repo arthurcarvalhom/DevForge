@@ -5,10 +5,11 @@ O módulo cadastra dados de gameplay sem misturá-los aos arquivos do Asset Mana
 ## Reconstrução 3D local (0.5.15)
 
 - A imagem de referência continua sendo gerada e aprovada pelo ComfyUI. Ela é a entrada dos motores 3D e não é substituída pelo GLB.
-- **Modelado local — ONNX/DirectML:** opção recomendada quando instalado. O DevForge chama `%LOCALAPPDATA%\\Programs\\Modelado\\modelado-cli.exe` por linha de comando. O instalador fica em `INSTALAR_MODELADO_3D.bat`; o primeiro uso baixa aproximadamente 1 GB de modelos para uso local.
+- **Modelado local — ONNX/DirectML:** opção recomendada quando instalado. O DevForge chama `%LOCALAPPDATA%\\Programs\\Modelado\\modelado-cli.exe` por linha de comando. O instalador fica em `INSTALAR_MODELADO_3D.bat`; a primeira geração baixa cerca de 1,0 GB de modelos no modo GPU ou 1,85 GB no modo CPU.
 - **ComfyUI local — TripoSR:** alternativa já existente, mantida para comparar resultados.
 - O Modelado executa a reconstrução TripoSR convertida para ONNX, com DirectML quando disponível e CPU como alternativa. Não é um modelo de IA diferente do TripoSR; a diferença principal é o runtime e a configuração da reconstrução.
 - O DevForge chama somente o comando local `object` do Modelado. Não chama os comandos `cloud`, não utiliza chaves/API e não envia a referência a serviços externos.
+- A medição publicada pelo projeto em outro PC indica aproximadamente 1,8 GB de RAM e 2,5 GB de VRAM no modo DirectML padrão; no modo CPU, cerca de 4,2 GB de RAM. O desempenho e o consumo exatos na RX 580/i7-870 ainda precisam ser testados.
 - Os arquivos intermediários são criados em uma pasta temporária e removidos ao final. O GLB é versionado e salvo separadamente no Asset Manager.
 - Antes da execução Modelado, o DevForge confere se a fila do ComfyUI está vazia e solicita que ele descarregue modelos da memória. Se houver geração 2D em andamento ou pendente, a reconstrução 3D é recusada até a fila ficar livre.
 
