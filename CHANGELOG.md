@@ -1,3 +1,10 @@
+# 0.5.36 — 09/12/2026
+
+- A área de imagem-base da espada agora exibe uma miniatura persistente da imagem armazenada.
+- O seletor diferencia visualmente uma imagem apenas selecionada de uma imagem-base salva e ativa; o status explica que o campo de arquivo limpa após upload, sem apagar o asset.
+- A interface atualiza assets e item após confirmar uma base e bloqueia o início da geração da espada enquanto não houver base confirmada.
+- Nenhuma alteração no prompt ou no fluxo de geração das luvas.
+
 # 0.5.35 — 09/12/2026
 
 - Corrigida a normalização do nome de arquivo temporário usado pelo workflow img2img. Nenhuma mudança nos prompts, na composição ou no fluxo das luvas.

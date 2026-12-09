@@ -290,9 +290,9 @@ async function saveGameContentGenerationBaseImage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ generationBaseImageAssetId: assetId })
     });
-    await loadGameContent();
+    await Promise.all([loadAssets(), loadGameContent()]);
     openGameContentDetails(itemId);
-    toast(assetId ? 'Imagem-base da espada salva.' : 'Imagem-base removida.');
+    toast(assetId ? 'Imagem-base da espada salva e exibida na prévia.' : 'Imagem-base removida.');
   } catch (error) {
     status.textContent = error.message;
     toast(error.message, 'error');
@@ -342,7 +342,7 @@ async function uploadGameContentGenerationBaseImage() {
     await Promise.all([loadAssets(), loadGameContent()]);
     $('#game-content-generation-base-file').value = '';
     openGameContentDetails(itemId);
-    toast('Imagem original salva como base. A geração da espada agora usará img2img.');
+    toast('Imagem original salva como base. Confira a miniatura exibida antes de gerar.');
   } catch (error) {
     status.textContent = error.message;
     toast(error.message, 'error');
@@ -443,6 +443,22 @@ function populateContentImageSelect(projectId, selectedAssetId = '') {
   select.value = available.some(asset => asset.id === selectedAssetId) ? selectedAssetId : '';
 }
 
+function renderGenerationBaseImagePreview(asset, label) {
+  const preview = $('#game-content-generation-base-preview');
+  if (!asset) {
+    preview.innerHTML = '<div class="generation-base-preview-empty">Nenhuma imagem-base ativa. Envie ou selecione uma imagem para visualizar aqui.</div>';
+    return;
+  }
+  const version = Number(asset.currentVersion) ||
+    Number(asset.versions?.at(-1)?.version) || 1;
+  const title = asset.displayName || asset.name || 'Imagem-base';
+  preview.innerHTML =
+    '<div class="generation-base-preview-card">' +
+      '<img src="' + escapeHtml(assetFileUrl(asset.id, version)) + '" alt="Prévia de ' + escapeHtml(title) + '" loading="eager" />' +
+      '<div><strong>' + escapeHtml(label) + '</strong><span>' + escapeHtml(title) + '</span></div>' +
+    '</div>';
+}
+
 function populateGenerationBaseImageSelect(item) {
   const select = $('#game-content-generation-base-image');
   const available = state.assets
@@ -459,9 +475,15 @@ function populateGenerationBaseImageSelect(item) {
     ? item.generationBaseImageAssetId
     : '';
   const base = available.find(asset => asset.id === item.generationBaseImageAssetId);
-  $('#game-content-generation-base-status').textContent = base
-    ? 'Imagem-base atual: ' + (base.displayName || base.name) + '. Ela será preservada separadamente da imagem gerada.'
-    : 'Nenhuma imagem-base definida. Envie a imagem original da espada ou selecione uma imagem já existente neste projeto.';
+  if (base) {
+    renderGenerationBaseImagePreview(base, 'IMAGEM-BASE ATIVA');
+    $('#game-content-generation-base-status').textContent =
+      'Base salva e ativa. A imagem original está guardada separadamente e não será substituída pela geração.';
+  } else {
+    renderGenerationBaseImagePreview(null, '');
+    $('#game-content-generation-base-status').textContent =
+      'Nenhuma imagem-base ativa. Selecione uma imagem e confirme, ou envie uma imagem original.';
+  }
 }
 
 
@@ -583,6 +605,14 @@ async function generateGameContentReferenceImage(itemId, source = 'detail') {
   const item = state.gameContent.find(entry => entry.id === itemId);
   if (!item) {
     toast('Salve o item antes de gerar uma imagem de referência.', 'error');
+    return;
+  }
+  if (item.subtype === 'sword' && !item.generationBaseImageAssetId) {
+    const detailStatus = $('#game-content-reference-status');
+    const workspaceStatus = $('#game-content-image-status');
+    if (detailStatus) detailStatus.textContent = 'Configure e confira a imagem-base nos detalhes da espada antes de gerar.';
+    if (workspaceStatus) workspaceStatus.textContent = 'A espada precisa de uma imagem-base salva e visível nos detalhes antes da geração.';
+    toast('A espada ainda não tem uma imagem-base salva. Abra os detalhes, escolha a imagem e confirme como base.', 'error');
     return;
   }
 
@@ -1865,14 +1895,25 @@ function bindEvents() {
   $('#game-content-upload-image').addEventListener('click', uploadGameContentReferenceImage);
   $('#game-content-generation-base-image').addEventListener('change', () => {
     const selected = state.assets.find(asset => asset.id === $('#game-content-generation-base-image').value);
-    $('#game-content-generation-base-status').textContent = selected
-      ? 'Selecionada: ' + (selected.displayName || selected.name) + '. Clique em "Usar imagem selecionada" para salvar.'
-      : 'Nenhuma imagem-base selecionada. Clique em "Usar imagem selecionada" para remover a base atual.';
+    if (selected) {
+      renderGenerationBaseImagePreview(selected, 'SELECIONADA · AINDA NÃO ATIVA');
+      $('#game-content-generation-base-status').textContent =
+        'Prévia da seleção: ' + (selected.displayName || selected.name) + '. Ela só vira a base ativa depois de clicar em "Confirmar imagem-base".';
+    } else {
+      const currentItem = state.gameContent.find(entry => entry.id === $('#game-content-detail-modal').dataset.itemId);
+      const saved = state.assets.find(asset => asset.id === currentItem?.generationBaseImageAssetId);
+      if (saved) renderGenerationBaseImagePreview(saved, 'IMAGEM-BASE ATIVA');
+      else renderGenerationBaseImagePreview(null, '');
+      $('#game-content-generation-base-status').textContent = saved
+        ? 'A base atual continua ativa. Clique em "Confirmar imagem-base" para remover a seleção salva.'
+        : 'Nenhuma imagem-base selecionada.';
+    }
   });
   $('#game-content-generation-base-save').addEventListener('click', saveGameContentGenerationBaseImage);
   $('#game-content-generation-base-file').addEventListener('change', () => {
     const file = $('#game-content-generation-base-file').files[0];
-    if (file) $('#game-content-generation-base-status').textContent = 'Pronto para usar como base: ' + file.name;
+    if (file) $('#game-content-generation-base-status').textContent =
+      'Arquivo escolhido, ainda não salvo: ' + file.name + '. Clique em "Enviar e usar como imagem-base".';
   });
   $('#game-content-generation-base-upload').addEventListener('click', uploadGameContentGenerationBaseImage);
   $('#game-content-folder-filter').addEventListener('change', renderGameContent);

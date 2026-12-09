@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#101218" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.35" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.35-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.36" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.36-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -30,7 +30,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.35</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.36</span></div>
       </div>
     </aside>
 
@@ -154,7 +154,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.5.35</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.5.36</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -322,12 +322,15 @@
           <label class="field-label">Imagem já existente neste projeto
             <select id="game-content-generation-base-image"><option value="">Nenhuma imagem-base selecionada</option></select>
           </label>
-          <button class="button button-secondary button-wide" id="game-content-generation-base-save" type="button">Usar imagem selecionada</button>
+          <div id="game-content-generation-base-preview" class="generation-base-preview" aria-live="polite">
+            <div class="generation-base-preview-empty">Nenhuma imagem-base ativa.</div>
+          </div>
+          <button class="button button-secondary button-wide" id="game-content-generation-base-save" type="button">Confirmar imagem-base</button>
           <label class="field-label">Ou envie a imagem original
             <input id="game-content-generation-base-file" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" />
           </label>
           <button class="button button-secondary button-wide" id="game-content-generation-base-upload" type="button">Enviar e usar como imagem-base</button>
-          <small id="game-content-generation-base-status" aria-live="polite">Nenhuma imagem-base definida.</small>
+          <small id="game-content-generation-base-status" aria-live="polite">O campo de arquivo limpa após o envio; a imagem salva continua visível na prévia acima.</small>
         </section>
         <label class="field-label">Orientação visual adicional <span class="optional">(opcional)</span>
           <textarea id="game-content-reference-prompt" rows="2" maxlength="900" placeholder="Ex.: couro escuro nas articulações, gravações discretas, lâmina de aço escurecido..."></textarea>
@@ -363,6 +366,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.35-ui" defer></script>
+  <script src="/app.js?v=0.5.36-ui" defer></script>
 </body>
 </html>

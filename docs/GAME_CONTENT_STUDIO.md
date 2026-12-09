@@ -1,3 +1,10 @@
+## Prévia e confirmação da imagem-base (0.5.36)
+
+- A área de imagem-base exibe uma miniatura persistente da imagem escolhida. A seleção no menu aparece como “SELECIONADA · AINDA NÃO ATIVA” até ser confirmada.
+- Após upload ou confirmação, a tela atualiza os assets e o cadastro do item e exibe “IMAGEM-BASE ATIVA”. O campo de arquivo é limpo após upload bem-sucedido, mas o asset fica salvo e continua visível.
+- A geração da espada é bloqueada na interface enquanto o item não tiver uma imagem-base confirmada.
+- O fluxo de geração das luvas permanece inalterado.
+
 ## Ajuste de arquivo temporário (0.5.35)
 
 - Corrigida a normalização de espaços no nome de arquivo enviado ao ComfyUI no fluxo img2img.
@@ -6,7 +13,7 @@
 
 - Ajustados os índices de saída dos nós CLIPTextEncode usados pelo KSampler. O restante do fluxo, a imagem-base, a intensidade de alteração e os prompts de outras categorias permanecem inalterados.
 
-# Game Content Studio — versão 0.5.35
+# Game Content Studio — versão 0.5.36
 
 ## Geração de espada por imagem-base (0.5.33)
 
