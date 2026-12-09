@@ -807,7 +807,7 @@ async function handleApi(req, res, url) {
   const referenceGenerationMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)\/generate-reference$/i);
   if (referenceGenerationMatch && req.method === 'POST') {
     const itemId = referenceGenerationMatch[1];
-    if (activeImageGenerations.has(itemId) || activeModelGenerations.has(itemId)) return sendError(res, 409, 'Já existe uma geração de imagem ou modelo 3D em andamento para este item.');
+    if (activeImageGenerations.size > 0 || activeModelGenerations.size > 0) return sendError(res, 409, 'Já existe uma geração de imagem ou modelo 3D em andamento. Aguarde terminar antes de iniciar outra para poupar memória.');
 
     let body;
     try { body = await readJson(req, 12 * 1024); }
@@ -933,8 +933,8 @@ async function handleApi(req, res, url) {
   const modelGenerationMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)\/generate-model$/i);
   if (modelGenerationMatch && req.method === 'POST') {
     const itemId = modelGenerationMatch[1];
-    if (activeImageGenerations.has(itemId) || activeModelGenerations.has(itemId)) {
-      return sendError(res, 409, 'Já existe uma geração em andamento para este item.');
+    if (activeImageGenerations.size > 0 || activeModelGenerations.size > 0) {
+      return sendError(res, 409, 'Já existe uma geração de imagem ou modelo 3D em andamento. Aguarde terminar antes de iniciar outra para poupar memória.');
     }
 
     const requestedProvider = new URL(req.url, 'http://127.0.0.1').searchParams.get('provider');
