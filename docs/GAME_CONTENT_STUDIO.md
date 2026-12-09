@@ -1,3 +1,10 @@
+## Preservação do cabo escuro e continuidade da lâmina (0.5.44)
+
+- O separador da espada identifica a guarda transversal na faixa direita da arma e preserva um corredor estreito para o cabo até próximo da extremidade do pomo. Isso evita que o couro escuro seja confundido com um fundo igualmente escuro.
+- O fechamento morfológico horizontal usa kernel 3×9 para unir pequenas falhas na máscara sem recuperar a área grande do fundo.
+- Denoise reduzido para 0,42 (22 passos, CFG 5,2) para preservar melhor a geometria da espada isolada.
+- O prompt pede lâmina contínua sem buracos ou pedaços ausentes, cabo cilíndrico de couro de 12 a 15% do comprimento total e pomo distinto. O fluxo das luvas permanece inalterado.
+
 ## Separador específico de espada e bloqueio de máscara contaminada (0.5.43)
 
 - Adicionado DevForgeIsolateSword, separado do algoritmo genérico usado por armaduras e demais itens.
@@ -66,7 +73,7 @@
 
 - Ajustados os índices de saída dos nós CLIPTextEncode usados pelo KSampler. O restante do fluxo, a imagem-base, a intensidade de alteração e os prompts de outras categorias permanecem inalterados.
 
-# Game Content Studio — versão 0.5.43
+# Game Content Studio — versão 0.5.44
 
 ## Geração de espada por imagem-base (0.5.33)
 

@@ -1,3 +1,11 @@
+# 0.5.44 — 09/12/2026
+
+- Corrigida a máscara que confundia o cabo de couro escuro com o fundo: o separador detecta a guarda transversal e preserva um corredor estreito e contínuo da guarda até a extremidade do pomo.
+- A máscara fecha pequenas interrupções horizontais na lâmina e no cabo com um kernel de 3×9, sem reabrir o fundo removido.
+- Denoise reduzido de 0,55 para 0,42, priorizando continuidade da lâmina e componentes do cabo.
+- Prompt positivo reforça lâmina sólida e contínua, cabo cilíndrico de couro com comprimento definido e pomo visível; lista negativa passa a excluir buracos, falhas e cabo ausente.
+- Nenhuma alteração no prompt ou no fluxo das luvas.
+
 # 0.5.43 — 09/12/2026
 
 - Corrigida a falha que deixava fundos escuros/ovais dentro da máscara da espada: pixels próximos da cor de fundo agora são marcados como fundo definitivo, não apenas provável fundo.

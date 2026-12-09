@@ -259,8 +259,41 @@ class DevForgeIsolateSword(DevForgeIsolateObject):
             1,
             0,
         ).astype(np.uint8)
+
+        # The leather grip is dark and can be almost identical to a dark photo
+        # backdrop. Detect the tall crossguard in the right side of the blade,
+        # then preserve a narrow rounded corridor from the guard to the hilt end.
+        # This geometry prior keeps the handle without restoring the oval backdrop.
+        center_y = height // 2
+        search_start = int(width * 0.68)
+        search_end = max(search_start + 1, int(width * 0.89))
+        profile_top = max(0, center_y - int(height * 0.14))
+        profile_bottom = min(height, center_y + int(height * 0.14))
+        guard_profile = foreground[profile_top:profile_bottom, search_start:search_end].sum(axis=0)
+        guard_peak = int(guard_profile.max()) if guard_profile.size else 0
+        if guard_peak >= max(20, int(height * 0.10)):
+            guard_x = search_start + int(np.argmax(guard_profile))
+            object_y, object_x = np.where(foreground > 0)
+            if object_x.size:
+                object_right = int(object_x.max())
+                grip_start = guard_x + max(2, int(width * 0.004))
+                grip_end = object_right - max(3, int(height * 0.018))
+                if grip_end - grip_start >= int(width * 0.035):
+                    grip_half_height = max(5, int(height * 0.022))
+                    cv2.line(
+                        foreground,
+                        (grip_start, center_y),
+                        (grip_end, center_y),
+                        1,
+                        thickness=grip_half_height * 2,
+                        lineType=cv2.LINE_AA,
+                    )
+
+        # Close small horizontal interruptions in the blade and grip while
+        # retaining their thin profile; the wider horizontal kernel bridges
+        # tiny segmentation gaps without filling the large backdrop.
         foreground = cv2.morphologyEx(
-            foreground, cv2.MORPH_CLOSE, np.ones((3, 3), dtype=np.uint8), iterations=1
+            foreground, cv2.MORPH_CLOSE, np.ones((3, 9), dtype=np.uint8), iterations=1
         )
 
         # A sword is one connected object. Keep its main component and discard
