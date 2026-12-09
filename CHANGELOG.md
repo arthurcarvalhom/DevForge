@@ -1,3 +1,10 @@
+# 0.5.15 — 09/12/2026
+
+- Adicionado o Modelado como motor 3D local independente, integrado pelo CLI oficial com ONNX Runtime/DirectML.
+- Mantido o ComfyUI com TripoSR como alternativa; a geração das imagens de referência continua usando o ComfyUI.
+- A referência original é mantida e o resultado GLB é salvo separadamente no Asset Manager.
+- Incluído instalador do Modelado com conferência do SHA-256 antes da execução.
+
 # 0.5.14 — 09/12/2026
 
 - Corrigido o erro de sintaxe do instalador 3D: removido o bloco duplicado que permanecia após o encerramento correto do script.
