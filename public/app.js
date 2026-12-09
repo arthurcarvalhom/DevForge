@@ -412,7 +412,7 @@ function syncModelGenerationControls() {
   const provider = $('#game-content-model-provider');
   if (provider) {
     provider.textContent = selectedEngine === 'modelado'
-      ? (selectedAvailable ? 'MODELADO LOCAL · DIRECTML PRONTO' : 'MODELADO LOCAL · NÃO INSTALADO')
+      ? (selectedAvailable ? 'MODELADO LOCAL · PRONTO' : 'MODELADO LOCAL · NÃO INSTALADO')
       : (selectedAvailable ? 'COMFYUI LOCAL · TRIPOSR PRONTO' : 'COMFYUI LOCAL · 3D NÃO INSTALADO');
     provider.classList.toggle('is-ready', selectedAvailable === true);
   }
