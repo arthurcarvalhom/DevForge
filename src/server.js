@@ -1078,15 +1078,14 @@ async function handleApi(req, res, url) {
       if (!modelResponse.ok) return sendError(res, 502, 'O GLB não pôde ser recuperado da pasta de saída do ComfyUI.');
 
       modelBuffer = Buffer.from(await modelResponse.arrayBuffer());
-      const isGlb = modelBuffer.length >= 12 && modelBuffer.subarray(0, 4).toString('ascii') === 'glTF';
-      if (!isGlb) return sendError(res, 502, 'O arquivo exportado pelo TripoSR não passou na validação GLB.');
-      if (modelBuffer.length > Math.min(MAX_UPLOAD_BYTES, 150 * 1024 * 1024)) {
-        return sendError(res, 413, 'O GLB ultrapassa o limite de 150 MB.');
-      }
-
-
         providerName = 'ComfyUI local — TripoSR';
         providerSource = COMFYUI_BASE_URL;
+      }
+
+      const isGlb = modelBuffer.length >= 12 && modelBuffer.subarray(0, 4).toString('ascii') === 'glTF';
+      if (!isGlb) return sendError(res, 502, 'O arquivo gerado não passou na validação GLB.');
+      if (modelBuffer.length > Math.min(MAX_UPLOAD_BYTES, 150 * 1024 * 1024)) {
+        return sendError(res, 413, 'O GLB ultrapassa o limite de 150 MB.');
       }
 
       const now = new Date().toISOString();
@@ -1094,7 +1093,6 @@ async function handleApi(req, res, url) {
       const modelFolder = cleanFolderPath(folderPath + '/Modelo 3D', 300);
       const fileBase = safeFileName(item.name).replace(/\.[^.]+$/, '').slice(0, 90) || 'item';
       const originalName = fileBase + '-modelo.glb';
-      const providerName = 'ComfyUI local — TripoSR';
       const versionNote = 'Modelo 3D local reconstruído a partir da referência aprovada · ' + providerName + ' · ' + now;
       const currentModel = store.assets.find(asset =>
         asset.id === item.linkedAssetId &&
