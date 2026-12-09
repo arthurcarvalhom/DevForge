@@ -1,3 +1,10 @@
+## Habilitação e diagnóstico do botão de geração (0.5.40)
+
+- A existência de uma imagem-base confirmada não desabilita o botão "Gerar imagem de referência". O botão de detalhes fica bloqueado apenas durante processamento; o botão no workspace também exige item selecionado.
+- Se o usuário clicar quando o ComfyUI estiver fechado ou sem checkpoint, a interface atualiza a checagem, apresenta o motivo preciso no status e exibe aviso. Assim, não há botão cinza sem explicação.
+- A validação de imagem-base vem antes da disponibilidade do provedor, para uma mensagem clara sobre cada etapa.
+- O fluxo das luvas permanece inalterado.
+
 ## Correção de versão cliente/servidor (0.5.39)
 
 - A confirmação da imagem-base consulta /api/health caso o PATCH não devolva o ID esperado. Se interface e servidor estiverem em versões diferentes, mostra a versão de cada um e orienta a reinicialização.
@@ -33,7 +40,7 @@
 
 - Ajustados os índices de saída dos nós CLIPTextEncode usados pelo KSampler. O restante do fluxo, a imagem-base, a intensidade de alteração e os prompts de outras categorias permanecem inalterados.
 
-# Game Content Studio — versão 0.5.39
+# Game Content Studio — versão 0.5.40
 
 ## Geração de espada por imagem-base (0.5.33)
 

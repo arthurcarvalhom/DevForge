@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101218" />
-  <meta name="devforge-version" content="0.5.39" />
+  <meta name="devforge-version" content="0.5.40" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.39" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.39-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.40" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.40-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -31,7 +31,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.39</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.40</span></div>
       </div>
     </aside>
 
@@ -155,7 +155,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.5.39</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.5.40</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -338,8 +338,8 @@
           <textarea id="game-content-reference-prompt" rows="2" maxlength="900" placeholder="Ex.: couro escuro nas articulações, gravações discretas, lâmina de aço escurecido..."></textarea>
         </label>
         <div class="content-reference-generator-footer">
-          <small id="game-content-reference-status" aria-live="polite">A imagem será salva como asset do projeto. A geração é local e não usa API paga.</small>
-          <button class="button button-primary" id="game-content-reference-generate" type="button" disabled>Gerar imagem de referência</button>
+          <small id="game-content-reference-status" aria-live="polite">A imagem-base confirmada não bloqueia a geração. O botão ficará indisponível apenas durante o processamento; se o ComfyUI estiver fechado, o DevForge explicará o que falta.</small>
+          <button class="button button-primary" id="game-content-reference-generate" type="button">Gerar imagem de referência</button>
         </div>
       </section>
       <section class="content-model-generator">
@@ -368,6 +368,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.39-ui" defer></script>
+  <script src="/app.js?v=0.5.40-ui" defer></script>
 </body>
 </html>

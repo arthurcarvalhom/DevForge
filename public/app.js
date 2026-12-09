@@ -575,8 +575,9 @@ function syncReferenceImageProviderControls() {
   state.referenceImageProviderConfigured = ready;
   const detailButton = $('#game-content-reference-generate');
   const workspaceButton = $('#game-content-image-generate');
-  if (detailButton) detailButton.disabled = !ready || state.referenceImageGenerationBusy || state.modelGenerationBusy;
-  if (workspaceButton) workspaceButton.disabled = !ready || state.referenceImageGenerationBusy || state.modelGenerationBusy || !$('#game-content-image-item').value;
+  const busy = state.referenceImageGenerationBusy || state.modelGenerationBusy;
+  if (detailButton) detailButton.disabled = busy;
+  if (workspaceButton) workspaceButton.disabled = busy || !$('#game-content-image-item').value;
 
   const label = state.referenceImageLocalConnected
     ? (state.referenceImageLocalCheckpointAvailable === false ? 'COMFYUI · CHECKPOINT AUSENTE' : 'COMFYUI LOCAL · CONECTADO')
@@ -677,10 +678,6 @@ async function refreshReferenceImageProviderStatus() {
 
 async function generateGameContentReferenceImage(itemId, source = 'detail') {
   if (state.referenceImageGenerationBusy || state.modelGenerationBusy) return;
-  if (!isReferenceImageProviderReady()) {
-    await refreshReferenceImageProviderStatus();
-    if (!isReferenceImageProviderReady()) return;
-  }
   const item = state.gameContent.find(entry => entry.id === itemId);
   if (!item) {
     toast('Salve o item antes de gerar uma imagem de referência.', 'error');
@@ -693,6 +690,22 @@ async function generateGameContentReferenceImage(itemId, source = 'detail') {
     if (workspaceStatus) workspaceStatus.textContent = 'A espada precisa de uma imagem-base salva e visível nos detalhes antes da geração.';
     toast('A espada ainda não tem uma imagem-base salva. Abra os detalhes, escolha a imagem e confirme como base.', 'error');
     return;
+  }
+  if (!isReferenceImageProviderReady()) {
+    await refreshReferenceImageProviderStatus();
+    if (!isReferenceImageProviderReady()) {
+      const providerMessage = !state.referenceImageLocalConnected
+        ? 'ComfyUI local não está conectado. Abra o ComfyUI na porta 8188 e tente novamente.'
+        : state.referenceImageLocalCheckpointAvailable === false
+          ? 'ComfyUI está conectado, mas não encontrou um checkpoint em models/checkpoints.'
+          : 'O ComfyUI ainda não está pronto para gerar imagens. Confira o status do serviço local.';
+      const providerStatus = source === 'workspace'
+        ? $('#game-content-image-status')
+        : $('#game-content-reference-status');
+      if (providerStatus) providerStatus.textContent = providerMessage;
+      toast(providerMessage, 'error');
+      return;
+    }
   }
 
   const isWorkspace = source === 'workspace';

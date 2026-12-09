@@ -1,3 +1,10 @@
+# 0.5.40 — 09/12/2026
+
+- Corrigida a habilitação do botão de gerar imagem: o estado de conexão/checkpoint do ComfyUI não o deixa permanentemente cinza. Ele permanece acionável e, ao clicar, atualiza o status e explica se o ComfyUI está fechado ou se falta checkpoint.
+- A imagem-base confirmada não bloqueia a geração. O botão só fica desabilitado durante processamento; no workspace, também exige item selecionado.
+- A validação da imagem-base da espada agora ocorre antes da checagem do ComfyUI, dando a mensagem correta para cada etapa.
+- Nenhuma alteração no prompt ou no fluxo de geração das luvas.
+
 # 0.5.39 — 09/12/2026
 
 - Corrigido o inicializador Windows: compara a versão de /api/health com APP_VERSION dos arquivos locais. Só reutiliza instância na versão correta; se um servidor antigo estiver registrado no PID do DevForge, encerra apenas esse processo e reinicia. Se não puder identificar com segurança o dono da porta, interrompe sem encerrar outro Node.js.
