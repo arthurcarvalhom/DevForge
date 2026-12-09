@@ -121,6 +121,8 @@ if (Test-Path $nodePath) {
     Remove-Item -LiteralPath $nodePath -Recurse -Force
 }
 New-Item -ItemType Directory -Path $nodePath -Force | Out-Null
+# Mark the folder as managed before downloading so an interrupted install can be safely rerun.
+Set-Content -LiteralPath $marker -Value "Managed by DevForge TripoSR installer" -Encoding UTF8
 
 $tempRoot = Join-Path $env:TEMP ("DevForge-TripoSR-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
