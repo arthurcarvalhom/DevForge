@@ -1,4 +1,13 @@
-# Game Content Studio — versão 0.5.19
+# Game Content Studio — versão 0.5.20
+
+## Estrutura completa de armas e armaduras (0.5.20)
+
+- Espadas exigem lâmina metálica longa, guarda, empunhadura texturizada separada e pomo. A lâmina deve ocupar aproximadamente 70% do comprimento total; o cabo não pode se fundir à lâmina nem desaparecer.
+- Luvas exigem dedos segmentados, polegar, articulações, placas dos nós dos dedos, proteção do dorso e punho em camadas. A lista negativa não bloqueia mais dedos de forma genérica.
+- A vista das luvas mantém as peças separadas e permite leve inclinação independente para revelar volume e detalhes.
+- A alteração é somente de prompt; não instala modelos, não aumenta resolução e mantém a geração local.
+
+
 
 ## Consistência da forma e orientação (0.5.19)
 

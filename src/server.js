@@ -22,7 +22,7 @@ loadEnv(path.join(ROOT, '.env'));
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
-const APP_VERSION = '0.5.19';
+const APP_VERSION = '0.5.20';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -186,8 +186,8 @@ const GAME_CONTENT_FOLDER_SUBTYPES = {
 
 const GAME_CONTENT_REFERENCE_SHAPES = {
   sword: {
-    identity: 'ONE medieval fantasy SWORD. It must have a clearly visible long rigid metal blade, a crossguard, a separate handle/grip and a pommel. The blade is the dominant silhouette. A sword is a bladed melee weapon, never a firearm.',
-    exclusions: 'pistol, handgun, revolver, gun, firearm, rifle, shotgun, submachine gun, silencer, suppressor, barrel, muzzle, trigger, trigger guard, magazine, ammunition, pistol grip, stock, sights, laser attachment, scope'
+    identity: 'ONE complete medieval fantasy SWORD shown in full from tip to pommel. REQUIRED CONSTRUCTION, all four parts must be separately readable and connected in the correct order: (1) a long continuous rigid METAL BLADE occupying about 68 to 72 percent of the total sword length; (2) a distinct crossguard exactly where blade meets handle; (3) a clearly visible separate HANDLE/GRIP occupying about 18 to 22 percent of total length, made for a human hand to hold, wrapped in dark leather or textured grip material, visibly narrower than the blade and NOT metal blade; (4) a small distinct POMMEL at the far end of the grip. The blade must be the dominant long metal portion. Never omit, merge, shorten or hide the grip, crossguard or pommel. The sword is a bladed melee weapon, never a firearm.',
+    exclusions: 'pistol, handgun, revolver, gun, firearm, rifle, shotgun, submachine gun, silencer, suppressor, barrel, muzzle, trigger, trigger guard, magazine, ammunition, firearm pistol grip, gun stock, sights, laser attachment, scope, blade without handle, handle missing, handle merged into blade, extremely short blade, oversized handle'
   },
   greatsword: {
     identity: 'ONE oversized TWO-HANDED GREATSWORD. It must have a very long broad metal blade, a large crossguard, a long two-handed grip and a pommel. Its unmistakable silhouette is a huge sword blade, not a gun.',
@@ -226,8 +226,8 @@ const GAME_CONTENT_REFERENCE_SHAPES = {
     exclusions: 'pistol, gun, firearm, rifle, shotgun, sword, blade, bow, spear, axe, shield, full character, mannequin, human body'
   },
   gloves: {
-    identity: 'ONE PAIR OF fantasy ARMORED GLOVES or gauntlets, left and right together, with clearly separated finger armor and wrist cuffs. Do not show a weapon or a full character.',
-    exclusions: 'pistol, gun, firearm, rifle, shotgun, sword, blade, bow, spear, axe, shield, full character, mannequin, human arms'
+    identity: 'ONE PAIR of highly detailed fantasy ARMORED GAUNTLETS, both left and right gloves fully visible as separate objects. Each glove must have a complete readable construction: five individually shaped armored fingers with visible segmented finger plates and joint gaps; distinct thumb; articulated knuckle plates; a broad dorsal hand plate covering the back of the hand; layered side plates; a clearly separate wrist cuff/bracelet with layered armor. Show the full fingers from fingertips to wrist on BOTH gloves. Fine seams, rivets, overlapping metal plates and small functional joints must be visible. These are wearable gloves, not mittens, not fists, and not bare human hands. Do not show a weapon or a full character.',
+    exclusions: 'pistol, gun, firearm, rifle, shotgun, sword, blade, bow, spear, axe, shield, full character, mannequin, human arms, bare human skin, exposed flesh, human forearms, clenched fists, mitten-shaped gloves, missing fingers, fused fingers, extra hands, extra arms'
   },
   legs: {
     identity: 'ONE matching pair of fantasy LEG ARMOR, with two separate leg guards or greaves, knee protection and shin plates. Do not show a weapon or a full character.',
@@ -260,7 +260,7 @@ const GAME_CONTENT_REFERENCE_VIEWS = {
   mace: 'LOCKED VIEW: one complete mace upright, striking head at the TOP and handle extending straight down, front/side profile, nearly orthographic, full length visible. No diagonal tilt.',
   helmet: 'LOCKED VIEW: one helmet facing directly toward the camera, front view, level and symmetrical, eye/visor opening facing forward, nearly orthographic. No tilted camera and no dramatic rotation.',
   chest: 'LOCKED VIEW: one breastplate facing directly toward the camera, straight-on frontal view, upright and symmetrical, neck opening at the TOP and waist edge at the BOTTOM, nearly orthographic. No three-quarter twist or dramatic angle.',
-  gloves: 'LOCKED VIEW: exactly one matching pair of armored gloves/gauntlets arranged side by side, wrists at the TOP and fingers pointing DOWN, palms/front armor facing the camera, equal scale, symmetrical spacing, straight frontal view. No floating extra hands, no perspective distortion.',
+  gloves: 'LOCKED VIEW: exactly one matching pair of armored gauntlets, each fully visible and clearly separated, arranged side by side with a small gap. Keep the wrists generally toward the TOP and fingers toward the BOTTOM. Allow a subtle natural 10-to-15-degree opposing tilt and slight independent angle so the left and right glove silhouettes and finger plates are easy to distinguish; do not overlap them. Show the armored back of each hand and all five fingers clearly. Mild three-quarter product angle is allowed only for revealing layered armor depth; keep both gloves at equal scale. No floating extra hands, no cropped fingers, no dramatic perspective.',
   legs: 'LOCKED VIEW: one matching pair of leg armor pieces standing upright side by side, knee sections at the TOP and shin guards down, front view, parallel alignment and equal scale. No crossed legs, no diagonal tilt.',
   boots: 'LOCKED VIEW: exactly one matching pair of armored boots side by side, both toes pointing toward the camera, upright on the same level baseline, mild front view, equal scale and spacing. No walking pose, no tilted camera.',
   shield: 'LOCKED VIEW: one shield upright and facing directly toward the camera, centered symmetrical frontal view, top edge level, almost orthographic, full outline visible. No dramatic rotation or perspective.',
@@ -995,7 +995,7 @@ async function handleApi(req, res, url) {
       const referenceView = GAME_CONTENT_REFERENCE_VIEWS[item.subtype] || GAME_CONTENT_REFERENCE_VIEWS.other;
       const extraPrompt = cleanText(body.extraPrompt, 600);
       const negativePrompt = [
-        'paper, sheet of paper, parchment, blueprint, sketch, drawing, illustration, poster, frame, border, card, packaging, product box, background scenery, environment, landscape, battlefield, desert, sand, dirt, grass, rocks, floor, ground plane, table, pedestal, horizon, sky, room, architecture, props, extra objects, cast shadow, long shadow, reflection on background, textured backdrop, gradient background, cluttered background, multiple objects, duplicate item, cropped object, cut off, human, person, hands, fingers, character holding weapon, mannequin, collage, grid, multiple panels, text, logo, watermark, blurry, low detail, plastic look, toy look, dynamic action pose, dutch angle, extreme perspective, foreshortening, diagonal tilt, rotated object',
+        'paper, sheet of paper, parchment, blueprint, sketch, drawing, illustration, poster, frame, border, card, packaging, product box, background scenery, environment, landscape, battlefield, desert, sand, dirt, grass, rocks, floor, ground plane, table, pedestal, horizon, sky, room, architecture, props, extra objects, cast shadow, long shadow, reflection on background, textured backdrop, gradient background, cluttered background, multiple objects, duplicate item, cropped object, cut off, human, person, character holding weapon, mannequin, collage, grid, multiple panels, text, logo, watermark, blurry, low detail, plastic look, toy look, dynamic action pose, dutch angle, extreme perspective, foreshortening, diagonal tilt, rotated object',
         shape.exclusions
       ].filter(Boolean).join(', ');
       const localPrompt = [
@@ -1008,7 +1008,7 @@ async function handleApi(req, res, url) {
         cleanText(visual.details, 360),
         cleanText(item.description, 220),
         extraPrompt,
-        'FINAL LOCK — CATEGORY AND CAMERA OVERRIDE ALL OTHER WORDING: ' + shape.identity + ' ' + referenceView + ' Descriptive text may change only materials, colors and small decoration. It must never change the object category, silhouette, count, orientation or camera view.',
+        'FINAL LOCK — CATEGORY, REQUIRED PARTS AND CAMERA OVERRIDE ALL OTHER WORDING: ' + shape.identity + ' ' + referenceView + ' All required structural parts must be fully visible and separately readable. Descriptive text may change materials, colors and small decoration, but never remove required parts, simplify the silhouette, change object count or override the camera view.',
         'one single premium fantasy game equipment asset only, no scene and no presentation board, complete object fully visible, centered with wide clear margins, object occupies about 70 percent of the frame, isolated catalog cutout, uniform solid chroma green background (#00FF00), perfectly flat evenly colored background with no texture, gradient, paper, floor or horizon, no cast shadow or reflection outside the object, high-end AAA video game asset render, physically based realistic materials, fine surface microdetail, crisp crafted edges, clean readable silhouette, intricate but coherent design, sharp focus, balanced studio lighting on the object'
       ].filter(Boolean).join(', ');
       const generated = await generateImageWithComfyUI(localPrompt, negativePrompt, item.name);

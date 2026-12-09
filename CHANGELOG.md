@@ -1,3 +1,10 @@
+# 0.5.20 — 09/12/2026
+
+- Reforçada a construção física das espadas: lâmina metálica longa (cerca de 70% do comprimento), guarda, empunhadura texturizada separada e pomo devem aparecer completos e em sequência.
+- Luvas/braceletes agora exigem cinco dedos segmentados por peça, polegar, articulações, placas dos nós dos dedos, proteção do dorso e punho em camadas.
+- Corrigido conflito no prompt negativo: a lista global não proíbe mais mãos/dedos de forma genérica; luvas recebem exclusões específicas para pele humana, braços e mãos extras.
+- Mantida a separação e permitida leve inclinação natural das duas luvas, sem sobreposição. Não foram adicionados modelos, dependências ou aumento de resolução.
+
 # 0.5.19 — 09/12/2026
 
 - Removido o nome do item do prompt visual. O título continua usado nos metadados e no nome do arquivo, mas não interfere na categoria física.
