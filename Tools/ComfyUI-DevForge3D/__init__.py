@@ -64,7 +64,7 @@ class DevForgeIsolateObject:
             0,
         ).astype(np.uint8)
 
-        count, components, stats, _ = cv2.connectedComponentsWithStats(foreground, 8)
+        count, components, stats, _ = cv2.connectedComponentsWithStats(foreground, connectivity=8)
         if count > 1:
             areas = stats[1:, cv2.CC_STAT_AREA]
             largest = int(areas.max()) if areas.size else 0
