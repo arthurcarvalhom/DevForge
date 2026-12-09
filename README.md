@@ -1,4 +1,4 @@
-# DevForge — Preview 0.5.13
+# DevForge — Preview 0.5.14
 
 Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio** e a integração local com o ATLAS. O Game Content Studio pode gerar rascunhos de armas e armaduras por descrição ou ideia aleatória, mantendo conversas de geração separadas da conversa geral do assistente. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração de referências e a reconstrução 3D usam o ComfyUI local. O 3D usa TripoSR e não depende de APIs pagas.
 
