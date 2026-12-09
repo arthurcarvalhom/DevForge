@@ -1,4 +1,13 @@
-# Game Content Studio — versão 0.5.16
+# Game Content Studio — versão 0.5.17
+
+## Qualidade da imagem de referência (0.5.17)
+
+- O prompt reforça a geração de um único equipamento inteiro, com fundo chroma green sólido e uniforme, sem papel, quadro, textura, chão, cenário ou sombra externa.
+- O workflow usa DPM++ 2M Karras com 24 passos para melhorar o acabamento visual sem aumentar a resolução de 512×512.
+- O nó `DevForgeIsolateObject` estima a cor do fundo a partir das bordas em LAB e combina essa informação com GrabCut. Regiões próximas ao fundo são marcadas como provável fundo; a borda externa é fundo certo e uma pequena região central ancora o equipamento.
+- A imagem aprovada continua sendo salva como PNG RGBA transparente. O original é preservado quando uma nova versão é gerada.
+- Nenhum modelo adicional pesado é instalado; a segmentação continua usando OpenCV já instalado no ambiente ComfyUI.
+
 
 O módulo cadastra dados de gameplay sem misturá-los aos arquivos do Asset Manager.
 

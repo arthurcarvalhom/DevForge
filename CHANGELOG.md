@@ -1,3 +1,9 @@
+# 0.5.17 — 09/12/2026
+
+- Melhorado o isolamento das imagens de referência: o workflow pede fundo chroma green uniforme e sem papel, textura ou sombras externas; a máscara local aprende a cor do fundo pelas bordas em LAB e inicializa o GrabCut com regiões de fundo/objeto mais precisas.
+- Melhorada a qualidade do render 2D com DPM++ 2M Karras, 24 passos e orientação mais específica para materiais, detalhes e silhueta.
+- As referências seguem sendo salvas em PNG transparente e processadas localmente, sem APIs ou serviços em nuvem.
+
 # 0.5.16 — 09/12/2026
 
 - Corrigida a liberação efetiva de memória do ComfyUI 0.3.26 antes de executar o Modelado. O DevForge agora acorda o worker ocioso com uma tarefa de prévia 8×8 temporária, aguarda o processamento das flags `unload_models` e `free_memory` e só então inicia a reconstrução.

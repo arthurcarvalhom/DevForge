@@ -22,7 +22,7 @@ loadEnv(path.join(ROOT, '.env'));
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
-const APP_VERSION = '0.5.16';
+const APP_VERSION = '0.5.17';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -659,7 +659,7 @@ function buildComfyUIWorkflow(prompt, negativePrompt, itemName) {
     '5': {
       class_type: 'KSampler',
       inputs: {
-        seed, steps: 20, cfg: 7, sampler_name: 'euler', scheduler: 'normal', denoise: 1,
+        seed, steps: 24, cfg: 6.5, sampler_name: 'dpmpp_2m', scheduler: 'karras', denoise: 1,
         model: ['1', 0], positive: ['2', 0], negative: ['3', 0], latent_image: ['4', 0]
       }
     },
@@ -907,7 +907,7 @@ async function handleApi(req, res, url) {
       const typeLabel = item.type === 'weapon' ? 'weapon' : 'armor piece';
       const subtypeLabel = GAME_CONTENT_FOLDER_SUBTYPES[item.subtype] || item.subtype;
       const extraPrompt = cleanText(body.extraPrompt, 900);
-      const negativePrompt = 'background scenery, environment, landscape, battlefield, desert, sand, dirt, grass, rocks, floor, ground plane, table, pedestal, horizon, sky, room, architecture, scenery, props, extra objects, cast shadow, long shadow, textured backdrop, cluttered background, multiple objects, duplicate item, cropped object, cut off, human, person, hands, fingers, character holding weapon, mannequin, collage, grid, multiple panels, text, logo, watermark, blurry, low detail';
+      const negativePrompt = 'paper, sheet of paper, parchment, blueprint, sketch, drawing, illustration, poster, frame, border, card, packaging, product box, background scenery, environment, landscape, battlefield, desert, sand, dirt, grass, rocks, floor, ground plane, table, pedestal, horizon, sky, room, architecture, props, extra objects, cast shadow, long shadow, reflection on background, textured backdrop, gradient background, cluttered background, multiple objects, duplicate item, cropped object, cut off, human, person, hands, fingers, character holding weapon, mannequin, collage, grid, multiple panels, text, logo, watermark, blurry, low detail, plastic look, toy look';
       const localPrompt = [
         item.name + ', ' + typeLabel + ', ' + subtypeLabel,
         cleanText(visual.materials, 160),
@@ -915,7 +915,7 @@ async function handleApi(req, res, url) {
         cleanText(visual.details, 420),
         cleanText(item.description, 260),
         extraPrompt,
-        'one single fantasy game equipment object only, isolated product cutout, complete object fully visible from end to end, centered composition, object occupies about 65 percent of the image with wide clear margins on every side, plain uniform medium gray studio backdrop for automatic background removal, no visible floor or ground plane, no environment, no scenery, no props, no cast shadow, front three-quarter product view, realistic materials, detailed video game asset render'
+        'one single premium fantasy game equipment asset only, no scene and no presentation board, complete object fully visible from end to end, perfectly centered with wide clear margins, object occupies about 70 percent of the image, isolated catalog cutout, uniform solid chroma green background (#00FF00), perfectly flat evenly colored background with no texture, gradient, paper, floor or horizon, no cast shadow or reflection outside the object, front three-quarter product view, high-end AAA video game asset render, physically based realistic materials, fine surface microdetail, crisp crafted edges, clean readable silhouette, intricate but coherent design, sharp focus, balanced studio lighting on the object'
       ].filter(Boolean).join(', ');
       const generated = await generateImageWithComfyUI(localPrompt, negativePrompt, item.name);
       const imageBuffer = generated.imageBuffer;

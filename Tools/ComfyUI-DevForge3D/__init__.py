@@ -33,30 +33,67 @@ class DevForgeIsolateObject:
 
         rgb8 = np.clip(rgb * 255.0, 0, 255).astype(np.uint8)
         bgr = cv2.cvtColor(rgb8, cv2.COLOR_RGB2BGR)
-        labels = np.zeros((height, width), dtype=np.uint8)
+
+        # Learn the expected backdrop from all four image borders. LAB distance
+        # is more reliable than raw RGB when the background has mild lighting shifts.
+        lab = cv2.cvtColor(rgb8, cv2.COLOR_RGB2LAB).astype(np.float32)
+        border_size = max(3, int(min(width, height) * 0.045))
+        border_pixels = np.concatenate(
+            (
+                lab[:border_size, :, :].reshape(-1, 3),
+                lab[-border_size:, :, :].reshape(-1, 3),
+                lab[:, :border_size, :].reshape(-1, 3),
+                lab[:, -border_size:, :].reshape(-1, 3),
+            ),
+            axis=0,
+        )
+        background_color = np.median(border_pixels, axis=0)
+        border_variation = np.linalg.norm(border_pixels - background_color, axis=1)
+        color_tolerance = float(
+            np.clip(np.percentile(border_variation, 90) + 12.0, 14.0, 34.0)
+        )
+        background_distance = np.linalg.norm(
+            lab - background_color.reshape(1, 1, 3), axis=2
+        )
+
+        # Use the measured backdrop as probable background and seed the outer
+        # frame as certain background. This prevents paper, backdrop and props
+        # from becoming foreground merely because they sit inside a large box.
+        labels = np.full((height, width), cv2.GC_PR_FGD, dtype=np.uint8)
+        labels[background_distance <= color_tolerance] = cv2.GC_PR_BGD
+
+        hard_border = max(2, int(min(width, height) * 0.025))
+        labels[:hard_border, :] = cv2.GC_BGD
+        labels[-hard_border:, :] = cv2.GC_BGD
+        labels[:, :hard_border] = cv2.GC_BGD
+        labels[:, -hard_border:] = cv2.GC_BGD
+
+        # The prompt centres the asset; a small seed helps GrabCut keep the
+        # actual item when its colours are close to the backdrop.
+        center_x, center_y = width // 2, height // 2
+        seed_x = max(2, int(width * 0.025))
+        seed_y = max(2, int(height * 0.025))
+        labels[
+            center_y - seed_y:center_y + seed_y + 1,
+            center_x - seed_x:center_x + seed_x + 1,
+        ] = cv2.GC_FGD
+
         background_model = np.zeros((1, 65), dtype=np.float64)
         foreground_model = np.zeros((1, 65), dtype=np.float64)
-
-        margin_x = max(2, int(width * 0.09))
-        margin_y = max(2, int(height * 0.09))
-        rect = (
-            margin_x,
-            margin_y,
-            max(1, width - margin_x * 2),
-            max(1, height - margin_y * 2),
-        )
         try:
             cv2.grabCut(
                 bgr,
                 labels,
-                rect,
+                None,
                 background_model,
                 foreground_model,
-                4,
-                cv2.GC_INIT_WITH_RECT,
+                5,
+                cv2.GC_INIT_WITH_MASK,
             )
         except cv2.error as error:
-            raise RuntimeError("Não consegui separar automaticamente o item. Gere uma referência com o objeto centralizado e margem livre.") from error
+            raise RuntimeError(
+                "Não consegui separar automaticamente o item. Gere uma referência com um único objeto centralizado e fundo uniforme."
+            ) from error
 
         foreground = np.where(
             (labels == cv2.GC_FGD) | (labels == cv2.GC_PR_FGD),
@@ -64,24 +101,34 @@ class DevForgeIsolateObject:
             0,
         ).astype(np.uint8)
 
-        count, components, stats, _ = cv2.connectedComponentsWithStats(foreground, connectivity=8)
+        count, components, stats, _ = cv2.connectedComponentsWithStats(
+            foreground, connectivity=8
+        )
         if count > 1:
             areas = stats[1:, cv2.CC_STAT_AREA]
             largest = int(areas.max()) if areas.size else 0
             if largest:
                 keep = np.zeros(count, dtype=np.uint8)
                 for component_id in range(1, count):
-                    if stats[component_id, cv2.CC_STAT_AREA] >= max(24, int(largest * 0.003)):
+                    if stats[component_id, cv2.CC_STAT_AREA] >= max(
+                        24, int(largest * 0.003)
+                    ):
                         keep[component_id] = 1
                 foreground = keep[components]
 
         coverage = float(foreground.mean())
         if coverage < 0.004 or coverage > 0.90:
-            raise RuntimeError("A separação do fundo não ficou confiável. Gere novamente com um único objeto centralizado e fundo liso.")
+            raise RuntimeError(
+                "A separação do fundo não ficou confiável. Gere novamente com um único objeto centralizado e fundo uniforme."
+            )
 
         kernel = np.ones((3, 3), dtype=np.uint8)
-        foreground = cv2.morphologyEx(foreground, cv2.MORPH_CLOSE, kernel, iterations=1)
-        alpha = cv2.GaussianBlur(foreground.astype(np.float32), (3, 3), 0.6)
+        foreground = cv2.morphologyEx(
+            foreground, cv2.MORPH_CLOSE, kernel, iterations=1
+        )
+        alpha = cv2.GaussianBlur(
+            foreground.astype(np.float32), (3, 3), 0.6
+        )
         return np.clip(alpha, 0.0, 1.0)
 
     def isolate(self, image, mask=None):
