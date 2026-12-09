@@ -96,7 +96,7 @@ modules = {
     "imageio": "imageio",
     "huggingface_hub": "huggingface-hub",
     "PIL": "pillow",
-    "cv2": "opencv-python-headless",
+    "cv2": "opencv-python-headless==4.10.0.84",
 }
 missing = [
     package
