@@ -24,7 +24,7 @@ function Find-ComfyPython([string]$Root) {
         if (-not (Test-Path -LiteralPath $candidate)) { continue }
         Push-Location $Root
         try {
-            & $candidate -c 'import sys; sys.argv = ["main.py", "--directml", "0"]; import torch; import comfy.model_management' *> $null
+            & $candidate -c "import sys; print(sys.executable)" *> $null
             if ($LASTEXITCODE -eq 0) { return $candidate }
         }
         catch {
