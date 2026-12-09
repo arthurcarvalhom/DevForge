@@ -1,3 +1,11 @@
+# 0.5.6 — 08/12/2026
+
+- Removidas da interface todas as opções de geração por serviços externos e os geradores 3D em nuvem.
+- Removidas do servidor as chamadas às APIs de geração em nuvem e a leitura de COMFY_API_KEY/STABILITY_API_KEY.
+- A geração de referência 2D passa a usar exclusivamente o ComfyUI local.
+- O botão de modelo 3D deixa de depender de uma chave de nuvem. A integração 3D local ainda está em preparação e o sistema informa isso sem enviar arquivos para terceiros.
+- Mantida a separação: a referência aprovada será a entrada do gerador 3D local, e o modelo gerado será salvo como asset independente.
+
 # 0.5.5 — 08/12/2026
 
 - Separadas as operações de gerar imagem de referência 2D e gerar modelo 3D; nenhuma delas dispara automaticamente a outra.
