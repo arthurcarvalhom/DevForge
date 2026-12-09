@@ -106,7 +106,7 @@
               <h2 id="game-content-image-title">Gerar imagem com IA</h2>
               <p>Selecione um item já salvo para criar sua imagem de referência. Ela será adicionada automaticamente ao projeto.</p>
             </div>
-            <span class="content-reference-provider" id="game-content-image-provider">Verificando ComfyUI local...</span>
+            <span class="content-reference-provider" id="game-content-image-provider">Verificando gerador de imagem...</span>
           </div>
           <div class="image-generation-workbench-controls">
             <label class="field-label">Item do catálogo
@@ -115,7 +115,7 @@
             <label class="field-label">Gerador
               <select id="game-content-image-provider-choice" class="image-provider-choice">
                 <option value="comfyui">Local — ComfyUI / RX 580</option>
-                <option value="stability">Nuvem — Stability AI (usa créditos)</option>
+                <option value="stable-cloud">Nuvem — Stable Image Core (API)</option>
               </select>
             </label>
             <label class="field-label">Orientação visual adicional <span class="optional">(opcional)</span>
@@ -123,7 +123,7 @@
             </label>
             <button class="button button-primary" id="game-content-image-generate" type="button" disabled>Gerar imagem</button>
           </div>
-          <small id="game-content-image-status" aria-live="polite">Verificando conexão com o gerador local...</small>
+          <small id="game-content-image-status" aria-live="polite">Verificando geradores de imagem e 3D...</small>
         </section>
 
         <div class="toolbar content-toolbar">
@@ -323,7 +323,7 @@
         <label class="field-label">Gerador
           <select id="game-content-reference-provider-choice" class="image-provider-choice">
             <option value="comfyui">Local — ComfyUI / RX 580</option>
-            <option value="stability">Nuvem — Stability AI (usa créditos)</option>
+            <option value="stable-cloud">Nuvem — Stable Image Core (API)</option>
           </select>
         </label>
         <label class="field-label">Orientação visual adicional <span class="optional">(opcional)</span>
@@ -332,6 +332,22 @@
         <div class="content-reference-generator-footer">
           <small id="game-content-reference-status" aria-live="polite">A imagem será salva como asset do projeto. A geração local não consome créditos da Stability AI.</small>
           <button class="button button-primary" id="game-content-reference-generate" type="button" disabled>Gerar imagem de referência</button>
+        </div>
+      </section>
+      <section class="content-model-generator">
+        <div class="content-model-generator-heading">
+          <div><strong>Gerar modelo 3D a partir da referência</strong><small>Usa exatamente a imagem salva acima. Não recria nem substitui a imagem de referência.</small></div>
+          <span class="content-reference-provider" id="game-content-model-provider">STABLE FAST 3D</span>
+        </div>
+        <label class="field-label">Gerador 3D
+          <select id="game-content-model-provider-choice" class="image-provider-choice">
+            <option value="stable-fast-3d">Stable Fast 3D — GLB</option>
+            <option value="spar3d">SPAR3D — GLB</option>
+          </select>
+        </label>
+        <div class="content-reference-generator-footer">
+          <small id="game-content-model-status" aria-live="polite">Associe uma imagem de referência para habilitar a geração do modelo 3D.</small>
+          <button class="button button-primary" id="game-content-model-generate" type="button" disabled>Gerar modelo 3D a partir da referência</button>
         </div>
       </section>
       <div class="content-detail-information" id="game-content-detail-information"></div>
@@ -344,6 +360,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.4-ui" defer></script>
+  <script src="/app.js?v=0.5.5-ui" defer></script>
 </body>
 </html>

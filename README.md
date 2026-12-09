@@ -1,4 +1,4 @@
-# DevForge — Preview 0.5.4
+# DevForge — Preview 0.5.5
 
 Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio** e a integração local com o ATLAS. O Game Content Studio pode gerar rascunhos de armas e armaduras por descrição ou ideia aleatória, mantendo conversas de geração separadas da conversa geral do assistente. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração de referências usa o ComfyUI local por padrão, com Stability AI opcional.
 
@@ -12,7 +12,12 @@ Protótipo local de um workspace para desenvolvedores de jogos. A página inicia
 
 O encerrador valida o caminho do processo e para somente o servidor iniciado pelo próprio DevForge; ele não encerra o ATLAS nem outros processos Node.js. Os registros e logs ficam na pasta local `data/`. Não é necessário executar `npm install`.
 
-## Novidades 0.5.4
+## Novidades 0.5.5
+
+- Os controles de imagem de referência e modelo 3D foram separados. Gerar o modelo 3D usa a imagem de referência já salva, sem alterá-la.
+- Stable Fast 3D e SPAR3D podem gerar um GLB a partir da imagem; o arquivo é salvo como asset 3D vinculado, com histórico de versões.
+- A geração em nuvem usa `COMFY_API_KEY`; a antiga `STABILITY_API_KEY` é mantida apenas como compatibilidade de migração.
+- O status do ComfyUI diferencia servidor fechado e checkpoint ausente; o checkpoint pode ser detectado automaticamente.
 
 - O DevForge monta e envia automaticamente workflows ao ComfyUI local para gerar imagens com a GPU DirectML configurada no computador.
 - A opção local é o padrão e não consome créditos por imagem. A Stability AI permanece como alternativa em nuvem, selecionada explicitamente e com confirmação de uso de créditos.
@@ -160,4 +165,4 @@ O servidor escuta somente em `127.0.0.1`. Esta versão é um protótipo local de
 
 ## Geração de imagem de referência (0.5.4)
 
-O DevForge usa o ComfyUI local como opção padrão. Mantenha o ComfyUI DirectML aberto em `http://127.0.0.1:8188`; o DevForge monta o workflow, envia o prompt, aguarda o resultado e salva a imagem como asset associado ao item. O checkpoint padrão é `v1-5-pruned-emaonly-fp16.safetensors`. A Stability AI continua disponível como alternativa em nuvem, somente quando selecionada explicitamente; cada solicitação pode consumir créditos e exige confirmação. As imagens de ambos os provedores preservam o histórico de versões.
+A geração da imagem de referência permite escolher ComfyUI local ou Stable Image Core em nuvem. Separadamente, o botão de modelo 3D envia a imagem de referência salva para Stable Fast 3D ou SPAR3D e recebe um GLB. A imagem original não é substituída. A API em nuvem usa `COMFY_API_KEY` e `COMFY_API_BASE_URL`; `STABILITY_API_KEY` é mantida temporariamente como chave legada durante a migração. As gerações 3D em nuvem podem consumir créditos e sempre pedem confirmação.

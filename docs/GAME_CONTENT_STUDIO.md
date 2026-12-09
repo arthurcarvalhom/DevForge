@@ -1,4 +1,4 @@
-# Game Content Studio — versão 0.5.4
+# Game Content Studio — versão 0.5.5
 
 O módulo cadastra dados de gameplay sem misturá-los aos arquivos do Asset Manager.
 
@@ -55,6 +55,32 @@ O Asset Manager também oferece navegação pelas pastas virtuais dos arquivos. 
 - A ficha diferencia a imagem de referência (intenção visual) da prévia do modelo 3D associado (resultado atual).
 - A prévia 3D web funciona para GLB/glTF. Outros formatos continuam associados e podem ser abertos pelo Asset Manager.
 - A geração de imagens de referência 2D já está integrada ao ComfyUI local; a geração de malhas/modelos 3D ainda depende de uma integração específica.
+
+## Imagem de referência e geração de modelo 3D (0.5.5)
+
+- A imagem de referência e o modelo 3D são operações separadas; o usuário escolhe quando executar cada uma.
+- A geração 2D permite selecionar ComfyUI local (DirectML) ou Stable Image Core em nuvem.
+- A geração 3D exige uma imagem de referência salva. O DevForge envia os bytes da versão atual dessa imagem a Stable Fast 3D ou SPAR3D; não envia um prompt para criar outra referência.
+- O retorno 3D precisa ser um GLB válido. A imagem permanece vinculada a `linkedImageAssetId`; o modelo é salvo em um asset separado e vinculado a `linkedAssetId`.
+- Regenerar um modelo GLB acrescenta uma versão ao asset 3D existente. Regenerar a imagem altera somente a referência; não regenera o GLB.
+- A geração 3D em nuvem pode consumir créditos e exige confirmação. Não há repetição automática após timeout, para reduzir risco de cobrança duplicada.
+- A API em nuvem aceita `COMFY_API_KEY` (Comfy Platform) e usa `COMFY_API_BASE_URL` (`https://stability.comfy.org`). `STABILITY_API_KEY` é aceita como chave legada durante a migração. As chaves são lidas somente no servidor e nunca retornadas ao navegador.
+- Se `COMFYUI_CHECKPOINT_NAME` estiver vazio ou não corresponder a um checkpoint instalado, o servidor seleciona automaticamente o primeiro checkpoint listado pelo ComfyUI local.
+
+### Fluxo 3D
+
+1. Gere ou associe a imagem de referência do item.
+2. Revise a imagem e mantenha-a como referência aprovada.
+3. Clique em `Gerar modelo 3D a partir da referência`.
+4. Escolha Stable Fast 3D ou SPAR3D e confirme a geração em nuvem.
+5. O GLB retorna ao Asset Manager, é associado à ficha e aparece na prévia 3D. A imagem PNG/JPG/WEBP continua intacta.
+
+### Configuração da API em nuvem
+
+1. Crie uma chave na Comfy Platform e salve-a no `.env` como `COMFY_API_KEY`.
+2. A URL padrão de compatibilidade é `https://stability.comfy.org`.
+3. A chave antiga `STABILITY_API_KEY` é mantida temporariamente como fallback de migração; prefira a nova chave Comfy.
+4. Não envie a chave em conversas nem ao navegador.
 
 ## Geração de imagem de referência (0.5.4)
 

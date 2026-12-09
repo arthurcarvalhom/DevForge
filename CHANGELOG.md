@@ -1,3 +1,12 @@
+# 0.5.5 — 08/12/2026
+
+- Separadas as operações de gerar imagem de referência 2D e gerar modelo 3D; nenhuma delas dispara automaticamente a outra.
+- Adicionado gerador de modelo GLB por imagem (Stable Fast 3D ou SPAR3D), usando a imagem de referência atual como entrada e preservando-a intacta.
+- Modelos 3D gerados são salvos no Asset Manager, associados ao item e versionados separadamente da imagem de referência.
+- A geração em nuvem agora aceita COMFY_API_KEY e a URL de compatibilidade da Comfy; a chave antiga da Stability permanece como fallback de transição.
+- Corrigido o status do ComfyUI local: servidor fechado, checkpoint ausente e falta de chave de nuvem são apresentados como situações diferentes.
+- O ComfyUI local passa a detectar automaticamente um checkpoint instalado quando COMFYUI_CHECKPOINT_NAME está vazio ou não corresponde ao modelo instalado.
+
 # 0.5.4 — 08/12/2026
 
 - Integrada a geração local de imagens pelo ComfyUI, com workflow montado e enviado automaticamente pelo DevForge.
