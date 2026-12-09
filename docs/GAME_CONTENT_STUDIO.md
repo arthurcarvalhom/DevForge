@@ -1,4 +1,4 @@
-# Game Content Studio — versão 0.5.5
+# Game Content Studio — versão 0.5.6
 
 O módulo cadastra dados de gameplay sem misturá-los aos arquivos do Asset Manager.
 
@@ -56,64 +56,31 @@ O Asset Manager também oferece navegação pelas pastas virtuais dos arquivos. 
 - A prévia 3D web funciona para GLB/glTF. Outros formatos continuam associados e podem ser abertos pelo Asset Manager.
 - A geração de imagens de referência 2D já está integrada ao ComfyUI local; a geração de malhas/modelos 3D ainda depende de uma integração específica.
 
-## Imagem de referência e geração de modelo 3D (0.5.5)
+## Imagem de referência e modelo 3D (0.5.6)
 
-- A imagem de referência e o modelo 3D são operações separadas; o usuário escolhe quando executar cada uma.
-- A geração 2D permite selecionar ComfyUI local (DirectML) ou Stable Image Core em nuvem.
-- A geração 3D exige uma imagem de referência salva. O DevForge envia os bytes da versão atual dessa imagem a Stable Fast 3D ou SPAR3D; não envia um prompt para criar outra referência.
-- O retorno 3D precisa ser um GLB válido. A imagem permanece vinculada a `linkedImageAssetId`; o modelo é salvo em um asset separado e vinculado a `linkedAssetId`.
-- Regenerar um modelo GLB acrescenta uma versão ao asset 3D existente. Regenerar a imagem altera somente a referência; não regenera o GLB.
-- A geração 3D em nuvem pode consumir créditos e exige confirmação. Não há repetição automática após timeout, para reduzir risco de cobrança duplicada.
-- A API em nuvem aceita `COMFY_API_KEY` (Comfy Platform) e usa `COMFY_API_BASE_URL` (`https://stability.comfy.org`). `STABILITY_API_KEY` é aceita como chave legada durante a migração. As chaves são lidas somente no servidor e nunca retornadas ao navegador.
-- Se `COMFYUI_CHECKPOINT_NAME` estiver vazio ou não corresponder a um checkpoint instalado, o servidor seleciona automaticamente o primeiro checkpoint listado pelo ComfyUI local.
+- A imagem de referência 2D e o modelo 3D são tarefas separadas. O usuário escolhe quando executar cada etapa.
+- A geração de imagem usa exclusivamente o ComfyUI local em `http://127.0.0.1:8188`, pela GPU DirectML disponível no computador. Nenhuma API de imagem é chamada.
+- O checkpoint local é detectado automaticamente quando `COMFYUI_CHECKPOINT_NAME` está vazio ou não corresponde a um checkpoint instalado.
+- A imagem aprovada fica salva no Asset Manager e ligada ao item. A etapa 3D deve receber exatamente essa imagem como entrada e salvar o modelo em um asset separado, sem substituir a referência.
+- A integração 3D local no ComfyUI ainda está em preparação e precisa ser validada neste computador antes de habilitar o botão. Até lá, o DevForge não envia imagens para serviços externos e não solicita chaves de API.
+- O fluxo atual não possui serviços de geração em nuvem, chaves de API ou cobrança por geração.
 
-### Fluxo 3D
+### Fluxo planejado
 
-1. Gere ou associe a imagem de referência do item.
-2. Revise a imagem e mantenha-a como referência aprovada.
-3. Clique em `Gerar modelo 3D a partir da referência`.
-4. Escolha Stable Fast 3D ou SPAR3D e confirme a geração em nuvem.
-5. O GLB retorna ao Asset Manager, é associado à ficha e aparece na prévia 3D. A imagem PNG/JPG/WEBP continua intacta.
-
-### Configuração da API em nuvem
-
-1. Crie uma chave na Comfy Platform e salve-a no `.env` como `COMFY_API_KEY`.
-2. A URL padrão de compatibilidade é `https://stability.comfy.org`.
-3. A chave antiga `STABILITY_API_KEY` é mantida temporariamente como fallback de migração; prefira a nova chave Comfy.
-4. Não envie a chave em conversas nem ao navegador.
-
-## Geração de imagem de referência (0.5.4)
-
-- O painel do Game Content Studio oferece um seletor entre `ComfyUI local` e `Stability AI`.
-- ComfyUI é o provedor padrão. O DevForge verifica o servidor local em `http://127.0.0.1:8188` e o checkpoint `v1-5-pruned-emaonly-fp16.safetensors`.
-- Ao gerar, o servidor do DevForge monta um workflow API (checkpoint, prompts positivo/negativo, latent 512×512, KSampler, VAE Decode e Save Image), envia-o ao ComfyUI, acompanha a execução e baixa a imagem final. Não é necessário montar nós manualmente na interface do ComfyUI.
-- Para usar DirectML, mantenha o ComfyUI iniciado com `main.py --directml 0`. A geração local não consome créditos da Stability AI.
-- A Stability AI continua como alternativa opcional em nuvem; só é chamada quando escolhida explicitamente e após confirmação de possível consumo de créditos.
-- Os arquivos de ambos os provedores são salvos em `storage/uploads`, cadastrados como assets na categoria Imagens, guardados na pasta virtual `Referências` e associados ao item. Novas gerações preservam as versões anteriores.
+1. Escolha **Gerar imagem de referência** para criar a referência no ComfyUI local.
+2. Revise e aprove a imagem salva na ficha do item.
+3. Escolha **Gerar modelo 3D a partir da referência**.
+4. O DevForge enviará a referência aprovada ao modelo 3D local integrado ao ComfyUI.
+5. O resultado GLB/mesh será salvo como asset separado, vinculado ao item e versionado sem modificar a referência.
 
 ### Configuração local
 
 1. Inicie o ComfyUI DirectML no computador e mantenha o processo aberto.
 2. Confirme que `http://127.0.0.1:8188` abre no navegador.
-3. Confira se o checkpoint existe em `ComfyUI/models/checkpoints/` e se aparece em `Load Checkpoint`.
-4. No DevForge, selecione `Local — ComfyUI / RX 580` no painel de geração.
+3. Confira se o checkpoint de imagem está em `ComfyUI/models/checkpoints/` e aparece em `Load Checkpoint`.
+4. No DevForge, a geração de referência fica disponível quando o servidor e o checkpoint local estiverem prontos.
 
-O endereço, o nome do checkpoint e o tempo máximo podem ser alterados no `.env` usando `COMFYUI_BASE_URL`, `COMFYUI_CHECKPOINT_NAME` e `COMFYUI_GENERATION_TIMEOUT_MS`. Os valores padrão atendem à instalação local descrita neste guia.
-
-- Disponível na ficha detalhada de cada item já salvo.
-- Usa a ficha (nome, tipo, categoria, descrição, materiais, cores e aparência) para montar um prompt de render isolado de asset 3D.
-- A alternativa em nuvem é Stability AI Stable Image Core; o botão só fica disponível quando `STABILITY_API_KEY` estiver configurada no `.env` local.
-- Cada geração na nuvem exige confirmação, pois pode consumir créditos da conta Stability AI.
-- A imagem gerada é salva em `storage/uploads`, cadastrada como asset na categoria Imagens, guardada na pasta virtual `Referências` e associada ao item.
-- Se já houver uma imagem de referência, a geração cria uma nova versão do mesmo asset, preservando versões anteriores.
-- A API key não é exposta ao navegador nem armazenada no banco de dados. `.env` é ignorado pelo Git.
-- Esta etapa gera apenas a imagem de referência 2D. A geração de malha/modelo 3D continua sendo uma integração separada.
-
-### Configuração
-
-1. Para geração local, inicie o ComfyUI DirectML e mantenha a janela aberta; a integração padrão usa `http://127.0.0.1:8188`.
-2. Para geração em nuvem, crie uma chave na plataforma da Stability AI e preencha `STABILITY_API_KEY=sua_chave` no `.env` local.
-3. Reinicie o DevForge após alterar `.env`. O painel mostrará o estado de conexão dos provedores.
+O endereço, o nome do checkpoint e o tempo máximo podem ser alterados no `.env` usando `COMFYUI_BASE_URL`, `COMFYUI_CHECKPOINT_NAME` e `COMFYUI_GENERATION_TIMEOUT_MS`. Não são necessárias chaves de API.
 
 ## Próximas etapas planejadas
 
