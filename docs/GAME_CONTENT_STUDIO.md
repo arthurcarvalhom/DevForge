@@ -10,6 +10,7 @@ O módulo cadastra dados de gameplay sem misturá-los aos arquivos do Asset Mana
 - O Modelado executa a reconstrução TripoSR convertida para ONNX, com DirectML quando disponível e CPU como alternativa. Não é um modelo de IA diferente do TripoSR; a diferença principal é o runtime e a configuração da reconstrução.
 - O DevForge chama somente o comando local `object` do Modelado. Não chama os comandos `cloud`, não utiliza chaves/API e não envia a referência a serviços externos.
 - Os arquivos intermediários são criados em uma pasta temporária e removidos ao final. O GLB é versionado e salvo separadamente no Asset Manager.
+- Antes da execução Modelado, o DevForge confere se a fila do ComfyUI está vazia e solicita que ele descarregue modelos da memória. Se houver geração 2D em andamento ou pendente, a reconstrução 3D é recusada até a fila ficar livre.
 
 ## Disponível nesta versão
 
