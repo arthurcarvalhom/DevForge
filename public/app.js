@@ -377,8 +377,8 @@ function syncReferenceImageProviderControls() {
   state.referenceImageProviderConfigured = ready;
   const detailButton = $('#game-content-reference-generate');
   const workspaceButton = $('#game-content-image-generate');
-  if (detailButton) detailButton.disabled = !ready || state.referenceImageGenerationBusy;
-  if (workspaceButton) workspaceButton.disabled = !ready || state.referenceImageGenerationBusy || !$('#game-content-image-item').value;
+  if (detailButton) detailButton.disabled = !ready || state.referenceImageGenerationBusy || state.modelGenerationBusy;
+  if (workspaceButton) workspaceButton.disabled = !ready || state.referenceImageGenerationBusy || state.modelGenerationBusy || !$('#game-content-image-item').value;
 
   const label = state.referenceImageLocalConnected
     ? (state.referenceImageLocalCheckpointAvailable === false ? 'COMFYUI · CHECKPOINT AUSENTE' : 'COMFYUI LOCAL · CONECTADO')
@@ -478,7 +478,7 @@ async function refreshReferenceImageProviderStatus() {
 }
 
 async function generateGameContentReferenceImage(itemId, source = 'detail') {
-  if (state.referenceImageGenerationBusy) return;
+  if (state.referenceImageGenerationBusy || state.modelGenerationBusy) return;
   if (!isReferenceImageProviderReady()) {
     await refreshReferenceImageProviderStatus();
     if (!isReferenceImageProviderReady()) return;
@@ -553,6 +553,7 @@ async function generateGameContentModel(itemId) {
   const button = $('#game-content-model-generate');
   const status = $('#game-content-model-status');
   state.modelGenerationBusy = true;
+  syncReferenceImageProviderControls();
   button.disabled = true;
   button.textContent = 'Gerando modelo 3D...';
   status.textContent = engine === 'modelado'
@@ -571,7 +572,7 @@ async function generateGameContentModel(itemId) {
     toast(error.message, 'error');
   } finally {
     state.modelGenerationBusy = false;
-    syncModelGenerationControls();
+    syncReferenceImageProviderControls();
     button.textContent = 'Gerar modelo 3D a partir da referência';
   }
 }
