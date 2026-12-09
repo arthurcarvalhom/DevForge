@@ -1,4 +1,4 @@
-# Game Content Studio — versão 0.5.13
+# Game Content Studio — versão 0.5.14
 
 O módulo cadastra dados de gameplay sem misturá-los aos arquivos do Asset Manager.
 
