@@ -13,6 +13,7 @@ function Find-ComfyPython([string]$Root) {
         (Join-Path $Root "venv\Scripts\python.exe"),
         (Join-Path $parent ".venv\Scripts\python.exe"),
         (Join-Path $parent "venv\Scripts\python.exe"),
+        (Join-Path $parent "Scripts\python.exe"),
         (Join-Path $Root "python_embeded\python.exe")
     )
 
