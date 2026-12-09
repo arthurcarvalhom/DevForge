@@ -7,6 +7,10 @@ const state = {
   contentGenerationBusy: false,
   contentGenerationRequestId: 0,
   referenceImageProviderConfigured: false,
+  referenceImageLocalConnected: false,
+  referenceImageLocalCheckpointAvailable: null,
+  referenceImageStabilityConfigured: false,
+  referenceImageProviderChoice: 'comfyui',
   referenceImageGenerationBusy: false,
   referenceImageGenerationRequestId: 0,
   contentAiSessionKey: '',
@@ -359,55 +363,79 @@ function populateContentImageSelect(projectId, selectedAssetId = '') {
 }
 
 
-async function refreshReferenceImageProviderStatus() {
-  const detailButton = $('#game-content-reference-generate');
-  const detailStatus = $('#game-content-reference-status');
-  const detailProvider = $('#game-content-reference-provider');
-  const workspaceButton = $('#game-content-image-generate');
-  const workspaceStatus = $('#game-content-image-status');
-  const workspaceProvider = $('#game-content-image-provider');
-  const workspaceItem = $('#game-content-image-item');
+function isReferenceImageProviderReady() {
+  if (state.referenceImageProviderChoice === 'stability') return state.referenceImageStabilityConfigured;
+  return state.referenceImageLocalConnected && state.referenceImageLocalCheckpointAvailable !== false;
+}
 
+function syncReferenceImageProviderControls() {
+  ['#game-content-image-provider-choice', '#game-content-reference-provider-choice'].forEach(selector => {
+    const element = $(selector);
+    if (element) element.value = state.referenceImageProviderChoice;
+  });
+  state.referenceImageProviderConfigured = isReferenceImageProviderReady();
+  const detailButton = $('#game-content-reference-generate');
+  const workspaceButton = $('#game-content-image-generate');
+  if (detailButton) detailButton.disabled = !state.referenceImageProviderConfigured || state.referenceImageGenerationBusy;
+  if (workspaceButton) workspaceButton.disabled = !state.referenceImageProviderConfigured || state.referenceImageGenerationBusy || !$('#game-content-image-item').value;
+
+  const label = state.referenceImageProviderChoice === 'stability'
+    ? (state.referenceImageStabilityConfigured ? 'STABILITY AI · PRONTA' : 'STABILITY AI · SEM CHAVE')
+    : (state.referenceImageLocalConnected
+      ? (state.referenceImageLocalCheckpointAvailable === false ? 'COMFYUI · MODELO AUSENTE' : 'COMFYUI LOCAL · CONECTADO')
+      : 'COMFYUI · NÃO CONECTADO');
+  ['#game-content-reference-provider', '#game-content-image-provider'].forEach(selector => {
+    const element = $(selector);
+    if (!element) return;
+    element.textContent = label;
+    element.classList.toggle('is-ready', state.referenceImageProviderConfigured);
+  });
+}
+
+async function refreshReferenceImageProviderStatus() {
+  const detailStatus = $('#game-content-reference-status');
+  const workspaceStatus = $('#game-content-image-status');
   try {
     const result = await api('/api/image-generation/status');
-    state.referenceImageProviderConfigured = result.configured === true;
-    const providerLabel = result.configured ? 'STABILITY AI · PRONTO' : 'STABILITY AI · NÃO CONFIGURADO';
-    [detailProvider, workspaceProvider].forEach(element => {
-      element.textContent = providerLabel;
-      element.classList.toggle('is-ready', result.configured === true);
-    });
+    state.referenceImageLocalConnected = result.local?.connected === true;
+    state.referenceImageLocalCheckpointAvailable = result.local?.checkpointAvailable ?? null;
+    state.referenceImageStabilityConfigured = result.stability?.configured === true;
+    syncReferenceImageProviderControls();
 
-    detailButton.disabled = !result.configured || state.referenceImageGenerationBusy;
-    workspaceButton.disabled = !result.configured || state.referenceImageGenerationBusy || !workspaceItem.value;
-
-    const missingKeyMessage = 'O DevForge não encontrou STABILITY_API_KEY. Confira se a linha está no arquivo .env (não no .env.example), na mesma pasta de INICIAR_DEVFORGE.bat e package.json. Use STABILITY_API_KEY=sua_chave_aqui, salve o arquivo e reinicie o DevForge.';
-    const readyMessage = state.gameContent.length
-      ? 'API encontrada. Escolha um item salvo e clique em “Gerar imagem”. A Stability AI pode consumir créditos. A validade da chave será confirmada na primeira geração.'
-      : 'API encontrada. Primeiro cadastre e salve uma arma ou armadura; depois selecione o item aqui para gerar a imagem de referência.';
-    detailStatus.textContent = result.configured
-      ? 'Serviço configurado. Cada geração usa créditos da conta Stability AI; confira o saldo e confirme antes de gerar.'
-      : missingKeyMessage;
-    workspaceStatus.textContent = result.configured ? readyMessage : missingKeyMessage;
+    let message;
+    if (state.referenceImageProviderChoice === 'comfyui') {
+      if (!state.referenceImageLocalConnected) {
+        message = 'ComfyUI local não está conectado. Inicie o ComfyUI com --directml 0 e mantenha o PowerShell aberto. O DevForge enviará o workflow automaticamente quando ele estiver conectado.';
+      } else if (state.referenceImageLocalCheckpointAvailable === false) {
+        message = 'ComfyUI conectado, mas o modelo ' + result.local.checkpointName + ' não foi encontrado. Confira models/checkpoints e reinicie o ComfyUI.';
+      } else {
+        message = 'ComfyUI local conectado. As imagens serão geradas na RX 580 via DirectML, sem consumir créditos por imagem. O DevForge monta e envia o workflow automaticamente.';
+      }
+    } else {
+      message = state.referenceImageStabilityConfigured
+        ? 'Stability AI configurada. Cada geração na nuvem pode consumir créditos. O DevForge pedirá confirmação antes de enviar.'
+        : 'Stability AI não configurada. Adicione STABILITY_API_KEY ao .env local ou selecione ComfyUI local.';
+    }
+    detailStatus.textContent = message;
+    workspaceStatus.textContent = message + (state.gameContent.length
+      ? ' Escolha um item salvo para gerar a referência.'
+      : ' Primeiro cadastre e salve uma arma ou armadura.');
   } catch {
-    state.referenceImageProviderConfigured = false;
-    [detailProvider, workspaceProvider].forEach(element => {
-      element.textContent = 'SERVIÇO INDISPONÍVEL';
-      element.classList.remove('is-ready');
-    });
-    detailButton.disabled = true;
-    workspaceButton.disabled = true;
-    detailStatus.textContent = 'Não foi possível verificar a configuração do serviço de imagens.';
-    workspaceStatus.textContent = 'Não foi possível verificar a configuração. Confira se o DevForge está aberto e tente novamente.';
+    state.referenceImageLocalConnected = false;
+    state.referenceImageLocalCheckpointAvailable = null;
+    state.referenceImageStabilityConfigured = false;
+    syncReferenceImageProviderControls();
+    detailStatus.textContent = 'Não foi possível verificar os geradores. Confira se o DevForge está aberto e tente novamente.';
+    workspaceStatus.textContent = detailStatus.textContent;
   }
 }
 
 async function generateGameContentReferenceImage(itemId, source = 'detail') {
   if (state.referenceImageGenerationBusy) return;
-  if (!state.referenceImageProviderConfigured) {
+  if (!isReferenceImageProviderReady()) {
     await refreshReferenceImageProviderStatus();
-    if (!state.referenceImageProviderConfigured) return;
+    if (!isReferenceImageProviderReady()) return;
   }
-
   const item = state.gameContent.find(entry => entry.id === itemId);
   if (!item) {
     toast('Salve o item antes de gerar uma imagem de referência.', 'error');
@@ -419,16 +447,19 @@ async function generateGameContentReferenceImage(itemId, source = 'detail') {
   const status = $(isWorkspace ? '#game-content-image-status' : '#game-content-reference-status');
   const promptField = $(isWorkspace ? '#game-content-image-prompt' : '#game-content-reference-prompt');
   const promptValue = promptField.value.trim();
-  const confirmed = confirm(
-    `Gerar uma imagem para “${item.name}” pela Stability AI pode consumir créditos da sua conta. O resultado será salvo como imagem de referência do item e associado ao projeto. Deseja continuar?`
-  );
-  if (!confirmed) return;
+  const provider = state.referenceImageProviderChoice;
+  if (provider === 'stability') {
+    const confirmed = confirm('Gerar uma imagem para "' + item.name + '" pela Stability AI pode consumir créditos da sua conta. Deseja continuar?');
+    if (!confirmed) return;
+  }
 
   const requestId = ++state.referenceImageGenerationRequestId;
   state.referenceImageGenerationBusy = true;
   button.disabled = true;
   button.textContent = 'Gerando imagem...';
-  status.textContent = 'Enviando a ficha do item ao Stable Image Core. A imagem pode levar alguns instantes.';
+  status.textContent = provider === 'comfyui'
+    ? 'Enviando o workflow ao ComfyUI local. A RX 580 está processando a imagem; a primeira geração pode demorar.'
+    : 'Enviando a ficha do item ao Stable Image Core. A imagem pode levar alguns instantes.';
   $('#game-content-reference-generate').disabled = true;
   $('#game-content-image-generate').disabled = true;
 
@@ -436,14 +467,16 @@ async function generateGameContentReferenceImage(itemId, source = 'detail') {
     await api('/api/game-content/' + encodeURIComponent(itemId) + '/generate-reference', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ extraPrompt: promptValue })
+      body: JSON.stringify({ extraPrompt: promptValue, provider })
     });
     await Promise.all([loadAssets(), loadGameContent()]);
     if (requestId === state.referenceImageGenerationRequestId) {
       promptField.value = '';
       $('#game-content-detail-modal').close();
       openGameContentDetails(itemId);
-      toast('Imagem de referência gerada e associada. O histórico de versões foi preservado.');
+      toast(provider === 'comfyui'
+        ? 'Imagem gerada localmente pela RX 580 e associada ao item, sem consumir créditos da API.'
+        : 'Imagem gerada pela Stability AI e associada ao item. O histórico de versões foi preservado.');
     }
   } catch (error) {
     if (requestId === state.referenceImageGenerationRequestId) {
@@ -453,9 +486,8 @@ async function generateGameContentReferenceImage(itemId, source = 'detail') {
   } finally {
     if (requestId === state.referenceImageGenerationRequestId) {
       state.referenceImageGenerationBusy = false;
-      $('#game-content-reference-generate').disabled = !state.referenceImageProviderConfigured;
+      syncReferenceImageProviderControls();
       $('#game-content-reference-generate').textContent = 'Gerar imagem de referência';
-      $('#game-content-image-generate').disabled = !state.referenceImageProviderConfigured || !$('#game-content-image-item').value;
       $('#game-content-image-generate').textContent = 'Gerar imagem';
     }
   }
@@ -1589,8 +1621,14 @@ function bindEvents() {
     openGameContentModal(itemId);
   });
   $('#game-content-image-item').addEventListener('change', () => {
-    $('#game-content-image-generate').disabled =
-      !state.referenceImageProviderConfigured || state.referenceImageGenerationBusy || !$('#game-content-image-item').value;
+    syncReferenceImageProviderControls();
+  });
+  ['#game-content-image-provider-choice', '#game-content-reference-provider-choice'].forEach(selector => {
+    $(selector).addEventListener('change', event => {
+      state.referenceImageProviderChoice = event.target.value === 'stability' ? 'stability' : 'comfyui';
+      syncReferenceImageProviderControls();
+      refreshReferenceImageProviderStatus();
+    });
   });
   $('#game-content-image-generate').addEventListener('click', () => {
     generateGameContentReferenceImage($('#game-content-image-item').value, 'workspace');

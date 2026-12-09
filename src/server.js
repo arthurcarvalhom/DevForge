@@ -18,7 +18,7 @@ loadEnv(path.join(ROOT, '.env'));
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
-const APP_VERSION = '0.5.3';
+const APP_VERSION = '0.5.4';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -26,6 +26,16 @@ const OLLAMA_MODEL = process.env.OLLAMA_MODEL || 'qwen3:1.7b';
 const OLLAMA_TIMEOUT_MS = Number(process.env.OLLAMA_TIMEOUT_MS || 120000);
 const STABILITY_API_KEY = (process.env.STABILITY_API_KEY || '').trim();
 const IMAGE_GENERATION_TIMEOUT_MS = Math.max(30000, Number(process.env.IMAGE_GENERATION_TIMEOUT_MS || 180000));
+const COMFYUI_BASE_URL = (() => {
+  const fallback = 'http://127.0.0.1:8188';
+  try {
+    const parsed = new URL(process.env.COMFYUI_BASE_URL || fallback);
+    if (parsed.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(parsed.hostname)) return fallback;
+    return parsed.origin;
+  } catch { return fallback; }
+})();
+const COMFYUI_CHECKPOINT_NAME = cleanText(process.env.COMFYUI_CHECKPOINT_NAME || 'v1-5-pruned-emaonly-fp16.safetensors', 180);
+const COMFYUI_GENERATION_TIMEOUT_MS = Math.max(60000, Number(process.env.COMFYUI_GENERATION_TIMEOUT_MS || 420000));
 const activeImageGenerations = new Set();
 
 const MIME_TYPES = {
@@ -368,6 +378,122 @@ function normalizeAssetRecord(asset) {
   };
 }
 
+async function getComfyUIStatus() {
+  const status = { connected: false, checkpointName: COMFYUI_CHECKPOINT_NAME, checkpointAvailable: null, baseUrl: COMFYUI_BASE_URL };
+  try {
+    const response = await fetch(new URL('/system_stats', COMFYUI_BASE_URL), { signal: AbortSignal.timeout(2500) });
+    if (!response.ok) return status;
+    status.connected = true;
+    try {
+      const nodeResponse = await fetch(new URL('/object_info/CheckpointLoaderSimple', COMFYUI_BASE_URL), { signal: AbortSignal.timeout(3500) });
+      if (nodeResponse.ok) {
+        const nodeInfo = await nodeResponse.json();
+        const choices = nodeInfo?.CheckpointLoaderSimple?.input?.required?.ckpt_name?.[0];
+        if (Array.isArray(choices)) status.checkpointAvailable = choices.includes(COMFYUI_CHECKPOINT_NAME);
+      }
+    } catch {}
+  } catch {}
+  return status;
+}
+
+function buildComfyUIWorkflow(prompt, negativePrompt, itemName) {
+  const seed = Math.floor(Math.random() * 4294967295);
+  const filePrefix = 'DevForge/' + safeFileName(itemName).replace(/\s+/g, '_');
+  return {
+    '1': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: COMFYUI_CHECKPOINT_NAME } },
+    '2': { class_type: 'CLIPTextEncode', inputs: { text: prompt, clip: ['1', 1] } },
+    '3': { class_type: 'CLIPTextEncode', inputs: { text: negativePrompt, clip: ['1', 1] } },
+    '4': { class_type: 'EmptyLatentImage', inputs: { width: 512, height: 512, batch_size: 1 } },
+    '5': {
+      class_type: 'KSampler',
+      inputs: {
+        seed, steps: 20, cfg: 7, sampler_name: 'euler', scheduler: 'normal', denoise: 1,
+        model: ['1', 0], positive: ['2', 0], negative: ['3', 0], latent_image: ['4', 0]
+      }
+    },
+    '6': { class_type: 'VAEDecode', inputs: { samples: ['5', 0], vae: ['1', 2] } },
+    '7': { class_type: 'SaveImage', inputs: { filename_prefix: filePrefix, images: ['6', 0] } }
+  };
+}
+
+async function generateImageWithComfyUI(prompt, negativePrompt, itemName) {
+  const workflow = buildComfyUIWorkflow(prompt, negativePrompt, itemName);
+  let queuedResponse;
+  try {
+    queuedResponse = await fetch(new URL('/prompt', COMFYUI_BASE_URL), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: workflow, client_id: 'devforge-local' }),
+      signal: AbortSignal.timeout(20000)
+    });
+  } catch {
+    throw Object.assign(new Error('Não foi possível enviar o trabalho ao ComfyUI. Confira se ele continua aberto.'), { statusCode: 503 });
+  }
+  const queuedText = await queuedResponse.text().catch(() => '');
+  let queuedPayload = {};
+  try { queuedPayload = JSON.parse(queuedText); } catch {}
+  if (!queuedResponse.ok || !queuedPayload.prompt_id) {
+    const detail = cleanText(queuedPayload?.error?.message || queuedPayload?.message ||
+      (queuedPayload?.node_errors ? JSON.stringify(queuedPayload.node_errors) : queuedText), 420);
+    throw Object.assign(new Error('O ComfyUI recusou o workflow. ' + (detail || 'Confira o modelo e os nós disponíveis.')),
+      { statusCode: queuedResponse.status >= 500 ? 502 : 400 });
+  }
+
+  const promptId = queuedPayload.prompt_id;
+  const deadline = Date.now() + COMFYUI_GENERATION_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 1200));
+    let historyResponse;
+    try {
+      historyResponse = await fetch(new URL('/history/' + encodeURIComponent(promptId), COMFYUI_BASE_URL),
+        { signal: AbortSignal.timeout(8000) });
+    } catch {
+      throw Object.assign(new Error('A conexão com o ComfyUI foi interrompida durante a geração.'), { statusCode: 502 });
+    }
+    if (!historyResponse.ok) throw Object.assign(new Error('O ComfyUI não conseguiu informar o resultado da geração.'), { statusCode: 502 });
+    const history = await historyResponse.json();
+    const job = history?.[promptId];
+    if (!job) continue;
+
+    const messages = Array.isArray(job.status?.messages) ? job.status.messages : [];
+    const executionError = messages.find(message => Array.isArray(message) && message[0] === 'execution_error');
+    if (executionError) {
+      const detail = cleanText(executionError[1]?.exception_message || executionError[1]?.exception_type ||
+        'Falha ao executar os nós do workflow.', 360);
+      throw Object.assign(new Error('O ComfyUI falhou durante a geração: ' + detail), { statusCode: 422 });
+    }
+    if (job.status?.status_str === 'error') {
+      throw Object.assign(new Error('O ComfyUI não conseguiu concluir a geração. Confira o log do ComfyUI.'), { statusCode: 422 });
+    }
+
+    const images = Object.values(job.outputs || {}).flatMap(output => Array.isArray(output.images) ? output.images : []);
+    if (images.length) {
+      const image = images[0];
+      const viewUrl = new URL('/view', COMFYUI_BASE_URL);
+      viewUrl.searchParams.set('filename', String(image.filename || ''));
+      viewUrl.searchParams.set('subfolder', String(image.subfolder || ''));
+      viewUrl.searchParams.set('type', String(image.type || 'output'));
+      let imageResponse;
+      try { imageResponse = await fetch(viewUrl, { signal: AbortSignal.timeout(20000) }); }
+      catch { throw Object.assign(new Error('O ComfyUI gerou a imagem, mas o DevForge não conseguiu baixá-la.'), { statusCode: 502 }); }
+      if (!imageResponse.ok) throw Object.assign(new Error('O ComfyUI gerou a imagem, mas não foi possível recuperá-la.'), { statusCode: 502 });
+      const contentType = (imageResponse.headers.get('content-type') || '').split(';')[0].toLowerCase();
+      if (!['image/png', 'image/jpeg', 'image/webp'].includes(contentType)) {
+        throw Object.assign(new Error('O ComfyUI devolveu um formato de imagem não suportado.'), { statusCode: 502 });
+      }
+      const imageBuffer = Buffer.from(await imageResponse.arrayBuffer());
+      if (!imageBuffer.length || imageBuffer.length > 25 * 1024 * 1024) {
+        throw Object.assign(new Error('A imagem gerada está vazia ou ultrapassa 25 MB.'), { statusCode: 502 });
+      }
+      return { imageBuffer, contentType, seed: null };
+    }
+    if (job.status?.completed === true) {
+      throw Object.assign(new Error('O ComfyUI terminou o workflow, mas não retornou uma imagem.'), { statusCode: 502 });
+    }
+  }
+  throw Object.assign(new Error('A geração local ultrapassou o limite de tempo. Aumente COMFYUI_GENERATION_TIMEOUT_MS ou tente novamente.'), { statusCode: 504 });
+}
+
 async function saveStreamToStorage(req, storageName) {
   const target = path.join(STORAGE_DIR, storageName);
   let size = 0;
@@ -504,16 +630,23 @@ async function handleApi(req, res, url) {
   const referenceGenerationMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)\/generate-reference$/i);
   if (referenceGenerationMatch && req.method === 'POST') {
     const itemId = referenceGenerationMatch[1];
-    if (!STABILITY_API_KEY) {
-      return sendError(res, 503, 'Geração de imagem não configurada. Adicione STABILITY_API_KEY ao arquivo .env local e reinicie o DevForge.');
-    }
-    if (activeImageGenerations.has(itemId)) {
-      return sendError(res, 409, 'Já existe uma geração de imagem em andamento para este item.');
-    }
+    if (activeImageGenerations.has(itemId)) return sendError(res, 409, 'Já existe uma geração de imagem em andamento para este item.');
 
     let body;
     try { body = await readJson(req, 12 * 1024); }
     catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+
+    const provider = body.provider === 'stability' ? 'stability' : 'comfyui';
+    if (provider === 'stability' && !STABILITY_API_KEY) {
+      return sendError(res, 503, 'A Stability AI não está configurada. Adicione STABILITY_API_KEY ao .env ou selecione o gerador local ComfyUI.');
+    }
+    if (provider === 'comfyui') {
+      const localStatus = await getComfyUIStatus();
+      if (!localStatus.connected) return sendError(res, 503, 'ComfyUI local não está conectado. Inicie o ComfyUI com --directml 0 e mantenha a janela aberta.');
+      if (localStatus.checkpointAvailable === false) {
+        return sendError(res, 409, 'O ComfyUI está aberto, mas não encontrou o checkpoint "' + COMFYUI_CHECKPOINT_NAME + '". Confira a pasta models/checkpoints e reinicie o ComfyUI.');
+      }
+    }
 
     activeImageGenerations.add(itemId);
     let createdStorageName = null;
@@ -521,13 +654,22 @@ async function handleApi(req, res, url) {
       const store = await readStore();
       const item = store.gameContent.find(entry => entry.id === itemId);
       if (!item) return sendError(res, 404, 'Item de jogo não encontrado.');
-
       const project = store.projects.find(entry => entry.id === item.projectId);
       const visual = item.visual || {};
       const typeLabel = item.type === 'weapon' ? 'weapon' : 'armor piece';
       const subtypeLabel = GAME_CONTENT_FOLDER_SUBTYPES[item.subtype] || item.subtype;
       const extraPrompt = cleanText(body.extraPrompt, 900);
-      const prompt = [
+      const negativePrompt = 'multiple objects, duplicate item, cropped object, cut off, human, person, hands, fingers, character holding weapon, mannequin, collage, grid, multiple panels, text, logo, watermark, cluttered background, blurry, low detail';
+      const localPrompt = [
+        item.name + ', ' + typeLabel + ', ' + subtypeLabel,
+        cleanText(visual.materials, 160),
+        cleanText(visual.colors, 160),
+        cleanText(visual.details, 420),
+        cleanText(item.description, 260),
+        extraPrompt,
+        'single isolated fantasy game equipment asset, complete object fully visible from end to end, centered composition, object occupies about 68 percent of the image with clear empty margins on every side, plain neutral light gray studio background, clean product view, realistic materials, detailed video game asset render'
+      ].filter(Boolean).join(', ');
+      const stabilityPrompt = [
         'Create a single, complete, high-quality 3D game asset reference render of: ' + item.name + '.',
         'Equipment type: ' + typeLabel + '. Specific category: ' + subtypeLabel + '.',
         'Game project context: ' + cleanText(project?.description, 240),
@@ -538,58 +680,65 @@ async function handleApi(req, res, url) {
         extraPrompt ? 'Additional art direction from the user: ' + extraPrompt : '',
         'Show exactly one object, fully visible from end to end, centered, with comfortable margins. Three-quarter front view, neutral studio background, realistic game-ready PBR material appearance, crisp silhouette, readable construction details, professional asset presentation. No person, no hand, no mannequin, no equipment stand, no second object, no collage, no multiple views, no text, no labels, no watermark, no crop.'
       ].filter(Boolean).join('\n');
-      if (prompt.length > 9500) return sendError(res, 400, 'A descrição visual ficou grande demais. Reduza os detalhes e tente novamente.');
+      if (stabilityPrompt.length > 9500) return sendError(res, 400, 'A descrição visual ficou grande demais. Reduza os detalhes e tente novamente.');
 
-      const form = new FormData();
-      form.append('prompt', prompt);
-      form.append('negative_prompt', 'multiple objects, duplicate object, cropped object, cut off, human, person, hand, fingers, mannequin, character, weapon held by character, collage, grid, multiple panels, text, typography, logo, watermark, UI, cluttered background, extreme perspective, blurry, low detail');
-      form.append('aspect_ratio', '1:1');
-      form.append('output_format', 'png');
-      form.append('style_preset', '3d-model');
+      let imageBuffer;
+      let contentType;
+      let seed = null;
+      const providerName = provider === 'comfyui' ? 'ComfyUI local — DirectML' : 'Stability AI — Stable Image Core';
 
-      let providerResponse;
-      try {
-        providerResponse = await fetch('https://api.stability.ai/v2beta/stable-image/generate/core', {
-          method: 'POST',
-          headers: {
-            Authorization: 'Bearer ' + STABILITY_API_KEY,
-            Accept: 'image/*'
-          },
-          body: form,
-          signal: AbortSignal.timeout(IMAGE_GENERATION_TIMEOUT_MS)
-        });
-      } catch (error) {
-        if (error.name === 'TimeoutError' || error.name === 'AbortError') {
-          return sendError(res, 504, 'A geração demorou mais que o limite configurado. Confira o saldo e tente novamente.');
-        }
-        console.error('Falha de conexão com Stability AI:', error.message);
-        return sendError(res, 502, 'Não foi possível conectar ao serviço de geração de imagens.');
-      }
+      if (provider === 'comfyui') {
+        const generated = await generateImageWithComfyUI(localPrompt, negativePrompt, item.name);
+        imageBuffer = generated.imageBuffer;
+        contentType = generated.contentType;
+      } else {
+        const form = new FormData();
+        form.append('prompt', stabilityPrompt);
+        form.append('negative_prompt', negativePrompt);
+        form.append('aspect_ratio', '1:1');
+        form.append('output_format', 'png');
+        form.append('style_preset', '3d-model');
 
-      if (!providerResponse.ok) {
-        const rawDetail = await providerResponse.text().catch(() => '');
-        let detail = '';
+        let providerResponse;
         try {
-          const payload = JSON.parse(rawDetail);
-          detail = Array.isArray(payload.errors) ? payload.errors.join(' ') : (payload.message || payload.name || '');
-        } catch {
-          detail = rawDetail.slice(0, 240);
+          providerResponse = await fetch('https://api.stability.ai/v2beta/stable-image/generate/core', {
+            method: 'POST',
+            headers: { Authorization: 'Bearer ' + STABILITY_API_KEY, Accept: 'image/*' },
+            body: form,
+            signal: AbortSignal.timeout(IMAGE_GENERATION_TIMEOUT_MS)
+          });
+        } catch (error) {
+          if (error.name === 'TimeoutError' || error.name === 'AbortError') return sendError(res, 504, 'A geração demorou mais que o limite configurado. Confira o saldo e tente novamente.');
+          console.error('Falha de conexão com Stability AI:', error.message);
+          return sendError(res, 502, 'Não foi possível conectar ao serviço de geração de imagens.');
         }
-        const messages = {
-          401: 'A chave da Stability AI é inválida ou não foi aceita. Confira STABILITY_API_KEY no .env.',
-          402: 'A conta da Stability AI está sem créditos suficientes. Verifique o saldo antes de tentar novamente.',
-          403: 'O serviço recusou esta solicitação pelo filtro de segurança. Ajuste a descrição visual.',
-          429: 'O limite de solicitações da Stability AI foi atingido. Aguarde um pouco antes de tentar novamente.'
-        };
-        console.warn('Stability AI rejeitou geração:', providerResponse.status, detail);
-        return sendError(res, providerResponse.status >= 500 ? 502 : providerResponse.status, messages[providerResponse.status] || ('A Stability AI não concluiu a geração. ' + detail.slice(0, 220)));
+
+        if (!providerResponse.ok) {
+          const rawDetail = await providerResponse.text().catch(() => '');
+          let detail = '';
+          try {
+            const payload = JSON.parse(rawDetail);
+            detail = Array.isArray(payload.errors) ? payload.errors.join(' ') : (payload.message || payload.name || '');
+          } catch { detail = rawDetail.slice(0, 240); }
+          const messages = {
+            401: 'A chave da Stability AI é inválida ou não foi aceita. Confira STABILITY_API_KEY no .env.',
+            402: 'A conta da Stability AI está sem créditos suficientes. Verifique o saldo antes de tentar novamente.',
+            403: 'O serviço recusou esta solicitação pelo filtro de segurança. Ajuste a descrição visual.',
+            429: 'O limite de solicitações da Stability AI foi atingido. Aguarde um pouco antes de tentar novamente.'
+          };
+          console.warn('Stability AI rejeitou geração:', providerResponse.status, detail);
+          return sendError(res, providerResponse.status >= 500 ? 502 : providerResponse.status,
+            messages[providerResponse.status] || ('A Stability AI não concluiu a geração. ' + detail.slice(0, 220)));
+        }
+
+        contentType = (providerResponse.headers.get('content-type') || '').split(';')[0].toLowerCase();
+        seed = providerResponse.headers.get('seed') || null;
+        imageBuffer = Buffer.from(await providerResponse.arrayBuffer());
       }
 
-      const contentType = (providerResponse.headers.get('content-type') || '').split(';')[0].toLowerCase();
       const extensionByMime = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp' };
       const extension = extensionByMime[contentType];
-      if (!extension) return sendError(res, 502, 'O serviço respondeu, mas não devolveu um arquivo PNG, JPG ou WEBP válido.');
-      const imageBuffer = Buffer.from(await providerResponse.arrayBuffer());
+      if (!extension) return sendError(res, 502, 'O gerador respondeu, mas não devolveu um arquivo PNG, JPG ou WEBP válido.');
       if (!imageBuffer.length || imageBuffer.length > Math.min(MAX_UPLOAD_BYTES, 25 * 1024 * 1024)) {
         return sendError(res, 502, 'O arquivo gerado está vazio ou ultrapassa o limite de 25 MB.');
       }
@@ -598,7 +747,7 @@ async function handleApi(req, res, url) {
       const folderPath = gameContentFolderPath(item.type, item.subtype, item.name);
       const referenceFolder = cleanFolderPath(folderPath + '/Referências', 300);
       const fileBase = safeFileName(item.name).replace(/\.[^.]+$/, '').slice(0, 90) || 'item';
-      const versionNote = 'Imagem de referência gerada por IA · Stable Image Core · ' + now;
+      const versionNote = 'Imagem de referência gerada por IA · ' + providerName + ' · ' + now;
       const currentReference = store.assets.find(asset =>
         asset.id === item.linkedImageAssetId &&
         asset.projectId === item.projectId &&
@@ -613,11 +762,7 @@ async function handleApi(req, res, url) {
         const storageName = randomUUID() + extension;
         createdStorageName = storageName;
         await fsp.writeFile(path.join(STORAGE_DIR, storageName), imageBuffer, { flag: 'wx' });
-        const version = {
-          version: versionNumber, name: originalName, originalName, storageName,
-          mimeType: contentType, size: imageBuffer.length, uploadedAt: now,
-          note: versionNote
-        };
+        const version = { version: versionNumber, name: originalName, originalName, storageName, mimeType: contentType, size: imageBuffer.length, uploadedAt: now, note: versionNote };
         currentReference.versions = [...versions, version];
         currentReference.currentVersion = versionNumber;
         currentReference.name = originalName;
@@ -626,10 +771,10 @@ async function handleApi(req, res, url) {
         currentReference.mimeType = contentType;
         currentReference.size = imageBuffer.length;
         currentReference.category = 'Imagens';
-        currentReference.description = 'Imagem de referência de ' + item.name + ' gerada pelo Stable Image Core.';
-        currentReference.creator = 'Stability AI — Stable Image Core';
-        currentReference.source = 'https://platform.stability.ai';
-        currentReference.license = 'Verificar os termos do provedor';
+        currentReference.description = 'Imagem de referência de ' + item.name + ' gerada por ' + providerName + '.';
+        currentReference.creator = providerName;
+        currentReference.source = provider === 'comfyui' ? COMFYUI_BASE_URL : 'https://platform.stability.ai';
+        currentReference.license = provider === 'comfyui' ? 'Verificar a licença do checkpoint local utilizado' : 'Verificar os termos do provedor';
         currentReference.folderPath = referenceFolder;
         currentReference.tags = [...new Set([...(currentReference.tags || []), 'game-content', 'referencia-visual', 'gerada-por-ia'])].slice(0, 12);
         currentReference.updatedAt = now;
@@ -640,22 +785,17 @@ async function handleApi(req, res, url) {
         const storageName = id + extension;
         createdStorageName = storageName;
         await fsp.writeFile(path.join(STORAGE_DIR, storageName), imageBuffer, { flag: 'wx' });
-        const version = {
-          version: 1, name: originalName, originalName, storageName,
-          mimeType: contentType, size: imageBuffer.length, uploadedAt: now,
-          note: versionNote
-        };
+        const version = { version: 1, name: originalName, originalName, storageName, mimeType: contentType, size: imageBuffer.length, uploadedAt: now, note: versionNote };
         referenceAsset = {
           id, projectId: item.projectId, name: originalName,
           displayName: item.name + ' — Referência',
           category: 'Imagens',
-          description: 'Imagem de referência de ' + item.name + ' gerada pelo Stable Image Core.',
+          description: 'Imagem de referência de ' + item.name + ' gerada por ' + providerName + '.',
           tags: ['game-content', 'referencia-visual', 'gerada-por-ia'],
-          creator: 'Stability AI — Stable Image Core',
-          source: 'https://platform.stability.ai',
-          license: 'Verificar os termos do provedor',
-          folderPath: referenceFolder,
-          favorite: false,
+          creator: providerName,
+          source: provider === 'comfyui' ? COMFYUI_BASE_URL : 'https://platform.stability.ai',
+          license: provider === 'comfyui' ? 'Verificar a licença do checkpoint local utilizado' : 'Verificar os termos do provedor',
+          folderPath: referenceFolder, favorite: false,
           originalName, storageName, mimeType: contentType, size: imageBuffer.length,
           createdAt: now, updatedAt: now, currentVersion: 1, versions: [version]
         };
@@ -670,18 +810,11 @@ async function handleApi(req, res, url) {
       if (project) project.updatedAt = now;
       await writeStore(store);
       createdStorageName = null;
-      return sendJson(res, 201, {
-        item,
-        asset: normalizeAssetRecord(referenceAsset),
-        provider: 'Stability AI Stable Image Core',
-        seed: providerResponse.headers.get('seed') || null
-      });
+      return sendJson(res, 201, { item, asset: normalizeAssetRecord(referenceAsset), provider: providerName, seed });
     } catch (error) {
-      if (createdStorageName) {
-        await fsp.rm(path.join(STORAGE_DIR, path.basename(createdStorageName)), { force: true }).catch(() => {});
-      }
+      if (createdStorageName) await fsp.rm(path.join(STORAGE_DIR, path.basename(createdStorageName)), { force: true }).catch(() => {});
       console.error('Erro ao gerar referência visual:', error.message);
-      return sendError(res, 500, 'Não foi possível salvar a imagem gerada. Os dados do item foram preservados.');
+      return sendError(res, error.statusCode || 500, error.message || 'Não foi possível salvar a imagem gerada. Os dados do item foram preservados.');
     } finally {
       activeImageGenerations.delete(itemId);
     }
@@ -914,12 +1047,14 @@ async function handleApi(req, res, url) {
   }
 
   if (pathname === '/api/image-generation/status' && req.method === 'GET') {
+    const local = await getComfyUIStatus();
+    const stability = { configured: Boolean(STABILITY_API_KEY), model: 'Stable Image Core', billing: 'credit-based' };
     return sendJson(res, 200, {
-      provider: 'stability-ai',
-      model: 'Stable Image Core',
-      configured: Boolean(STABILITY_API_KEY),
-      endpoint: 'https://api.stability.ai/v2beta/stable-image/generate/core',
-      billing: 'credit-based'
+      provider: 'comfyui',
+      configured: local.connected && local.checkpointAvailable !== false,
+      defaultProvider: 'comfyui',
+      local,
+      stability
     });
   }
 

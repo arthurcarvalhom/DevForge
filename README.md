@@ -1,6 +1,6 @@
-# DevForge — Preview 0.5.3
+# DevForge — Preview 0.5.4
 
-Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio** e a integração local com o ATLAS. O Game Content Studio pode gerar rascunhos de armas e armaduras por descrição ou ideia aleatória, mantendo conversas de geração separadas da conversa geral do assistente. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D.
+Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio** e a integração local com o ATLAS. O Game Content Studio pode gerar rascunhos de armas e armaduras por descrição ou ideia aleatória, mantendo conversas de geração separadas da conversa geral do assistente. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração de referências usa o ComfyUI local por padrão, com Stability AI opcional.
 
 ## Executar no Windows
 
@@ -11,6 +11,13 @@ Protótipo local de um workspace para desenvolvedores de jogos. A página inicia
 5. Para encerrar, clique duas vezes em `ENCERRAR_DEVFORGE.bat`.
 
 O encerrador valida o caminho do processo e para somente o servidor iniciado pelo próprio DevForge; ele não encerra o ATLAS nem outros processos Node.js. Os registros e logs ficam na pasta local `data/`. Não é necessário executar `npm install`.
+
+## Novidades 0.5.4
+
+- O DevForge monta e envia automaticamente workflows ao ComfyUI local para gerar imagens com a GPU DirectML configurada no computador.
+- A opção local é o padrão e não consome créditos por imagem. A Stability AI permanece como alternativa em nuvem, selecionada explicitamente e com confirmação de uso de créditos.
+- As imagens retornadas são salvas como assets do projeto e associadas ao item do Game Content Studio, preservando versões anteriores.
+- O painel verifica se o ComfyUI está ativo e se o checkpoint configurado está disponível.
 
 ## Novidades 0.5.3
 
@@ -151,6 +158,6 @@ O servidor escuta somente em `127.0.0.1`. Esta versão é um protótipo local de
 - [Histórico de versões](CHANGELOG.md)
 
 
-## Geração de imagem de referência (0.5.2)
+## Geração de imagem de referência (0.5.4)
 
-O DevForge pode gerar imagens de referência para itens salvos usando Stability AI Stable Image Core. Configure `STABILITY_API_KEY` no arquivo local `.env` (nunca no GitHub); o `.env` é ignorado pelo Git. Cada solicitação pode consumir créditos da conta Stability AI. O arquivo gerado é salvo localmente como asset do projeto e associado ao item. Se já houver uma imagem de referência associada, a nova geração é adicionada como versão, preservando o histórico.
+O DevForge usa o ComfyUI local como opção padrão. Mantenha o ComfyUI DirectML aberto em `http://127.0.0.1:8188`; o DevForge monta o workflow, envia o prompt, aguarda o resultado e salva a imagem como asset associado ao item. O checkpoint padrão é `v1-5-pruned-emaonly-fp16.safetensors`. A Stability AI continua disponível como alternativa em nuvem, somente quando selecionada explicitamente; cada solicitação pode consumir créditos e exige confirmação. As imagens de ambos os provedores preservam o histórico de versões.

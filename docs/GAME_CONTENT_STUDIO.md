@@ -1,4 +1,4 @@
-# Game Content Studio — versão 0.5.2
+# Game Content Studio — versão 0.5.4
 
 O módulo cadastra dados de gameplay sem misturá-los aos arquivos do Asset Manager.
 
@@ -56,12 +56,28 @@ O Asset Manager também oferece navegação pelas pastas virtuais dos arquivos. 
 - A prévia 3D web funciona para GLB/glTF. Outros formatos continuam associados e podem ser abertos pelo Asset Manager.
 - A criação automática de imagens e malhas 3D ainda depende da integração de um provedor que realmente gere esses arquivos; a versão atual não apresenta botões falsos para essa função.
 
-## Geração de imagem de referência (0.5.2)
+## Geração de imagem de referência (0.5.4)
+
+- O painel do Game Content Studio oferece um seletor entre `ComfyUI local` e `Stability AI`.
+- ComfyUI é o provedor padrão. O DevForge verifica o servidor local em `http://127.0.0.1:8188` e o checkpoint `v1-5-pruned-emaonly-fp16.safetensors`.
+- Ao gerar, o servidor do DevForge monta um workflow API (checkpoint, prompts positivo/negativo, latent 512×512, KSampler, VAE Decode e Save Image), envia-o ao ComfyUI, acompanha a execução e baixa a imagem final. Não é necessário montar nós manualmente na interface do ComfyUI.
+- Para usar DirectML, mantenha o ComfyUI iniciado com `main.py --directml 0`. A geração local não consome créditos da Stability AI.
+- A Stability AI continua como alternativa opcional em nuvem; só é chamada quando escolhida explicitamente e após confirmação de possível consumo de créditos.
+- Os arquivos de ambos os provedores são salvos em `storage/uploads`, cadastrados como assets na categoria Imagens, guardados na pasta virtual `Referências` e associados ao item. Novas gerações preservam as versões anteriores.
+
+### Configuração local
+
+1. Inicie o ComfyUI DirectML no computador e mantenha o processo aberto.
+2. Confirme que `http://127.0.0.1:8188` abre no navegador.
+3. Confira se o checkpoint existe em `ComfyUI/models/checkpoints/` e se aparece em `Load Checkpoint`.
+4. No DevForge, selecione `Local — ComfyUI / RX 580` no painel de geração.
+
+O endereço, o nome do checkpoint e o tempo máximo podem ser alterados no `.env` usando `COMFYUI_BASE_URL`, `COMFYUI_CHECKPOINT_NAME` e `COMFYUI_GENERATION_TIMEOUT_MS`. Os valores padrão atendem à instalação local descrita neste guia.
 
 - Disponível na ficha detalhada de cada item já salvo.
 - Usa a ficha (nome, tipo, categoria, descrição, materiais, cores e aparência) para montar um prompt de render isolado de asset 3D.
-- O provedor integrado é o Stability AI Stable Image Core; o botão só fica disponível quando `STABILITY_API_KEY` estiver configurada no `.env` local.
-- Cada geração exige confirmação, pois consome créditos da conta Stability AI.
+- A alternativa em nuvem é Stability AI Stable Image Core; o botão só fica disponível quando `STABILITY_API_KEY` estiver configurada no `.env` local.
+- Cada geração na nuvem exige confirmação, pois pode consumir créditos da conta Stability AI.
 - A imagem gerada é salva em `storage/uploads`, cadastrada como asset na categoria Imagens, guardada na pasta virtual `Referências` e associada ao item.
 - Se já houver uma imagem de referência, a geração cria uma nova versão do mesmo asset, preservando versões anteriores.
 - A API key não é exposta ao navegador nem armazenada no banco de dados. `.env` é ignorado pelo Git.
@@ -69,10 +85,9 @@ O Asset Manager também oferece navegação pelas pastas virtuais dos arquivos. 
 
 ### Configuração
 
-1. Crie/obtenha uma chave na plataforma da Stability AI.
-2. Na pasta principal do DevForge, copie `.env.example` para `.env` (não substitua um `.env` já existente; apenas acrescente as novas variáveis).
-3. Preencha `STABILITY_API_KEY=sua_chave` no arquivo local `.env`.
-4. Reinicie o DevForge. A ficha do item mostrará o status do serviço.
+1. Para geração local, inicie o ComfyUI DirectML e mantenha a janela aberta; a integração padrão usa `http://127.0.0.1:8188`.
+2. Para geração em nuvem, crie uma chave na plataforma da Stability AI e preencha `STABILITY_API_KEY=sua_chave` no `.env` local.
+3. Reinicie o DevForge após alterar `.env`. O painel mostrará o estado de conexão dos provedores.
 
 ## Próximas etapas planejadas
 

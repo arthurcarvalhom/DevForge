@@ -1,3 +1,11 @@
+# 0.5.4 — 08/12/2026
+
+- Integrada a geração local de imagens pelo ComfyUI, com workflow montado e enviado automaticamente pelo DevForge.
+- Adicionado seletor explícito entre ComfyUI local (DirectML) e Stability AI em nuvem; a geração local é a opção padrão e não consome créditos da API.
+- O DevForge verifica a conexão com o ComfyUI e a presença do checkpoint configurado antes de habilitar a geração.
+- As imagens retornadas pelo ComfyUI são salvas no Asset Manager, associadas ao item e mantêm o histórico de versões.
+- A Stability AI continua disponível como alternativa opcional, com confirmação explícita antes de qualquer solicitação que possa consumir créditos.
+
 ## 0.5.3 — 08/12/2026
 
 - Adicionada ação "Excluir projeto" na página de Projetos e nos cards da Visão geral.

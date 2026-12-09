@@ -339,7 +339,7 @@
 .image-generation-workbench-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:13px}
 .image-generation-workbench-heading h2{font:600 17px var(--display);margin:4px 0 4px;letter-spacing:-.35px}
 .image-generation-workbench-heading p{margin:0;color:#989fb1;font-size:10px;line-height:1.55}
-.image-generation-workbench-controls{display:grid;grid-template-columns:minmax(180px,.85fr) minmax(220px,1.5fr) auto;align-items:end;gap:12px}
+.image-generation-workbench-controls{display:grid;grid-template-columns:minmax(170px,.85fr) minmax(170px,.9fr) minmax(220px,1.5fr) auto;align-items:end;gap:12px}
 .image-generation-workbench-controls .field-label{margin:0}
 .image-generation-workbench-controls select,.image-generation-workbench-controls textarea{width:100%;background:#151821;border:1px solid #363c50;border-radius:8px;color:#e3e6ef;padding:9px 10px;font:inherit;font-size:10px}
 .image-generation-workbench-controls select{min-height:39px}
@@ -350,3 +350,8 @@
 .content-reference-provider.is-ready{border-color:#386e5b;color:#9cdbbd}
 @media(max-width:900px){.image-generation-workbench-controls{grid-template-columns:1fr 1fr}.image-generation-workbench-controls .button{grid-column:1/-1}}
 @media(max-width:600px){.image-generation-workbench{padding:13px}.image-generation-workbench-heading{flex-direction:column}.image-generation-workbench-controls{grid-template-columns:1fr}}
+
+
+/* 0.5.4 — seletor explícito entre geração local e nuvem */
+.image-provider-choice{width:100%;min-height:39px;background:#151821;border:1px solid #363c50;border-radius:8px;color:#e3e6ef;padding:9px 10px;font:inherit;font-size:10px}
+.content-reference-generator .image-provider-choice{margin-top:6px}
