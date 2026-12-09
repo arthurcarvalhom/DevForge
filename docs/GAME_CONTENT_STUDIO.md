@@ -1,4 +1,11 @@
-# Game Content Studio — versão 0.5.25
+# Game Content Studio — versão 0.5.26
+
+## Empunhadura, pares e espinhos de ferro (0.5.26)
+
+- A espada exige uma empunhadura cilíndrica de couro, visível e separada da lâmina, entre a guarda e o pomo. A expressão negativa que mencionava espada sem punho foi removida.
+- A composição final varia por subtipo. Luvas, adagas, pernas e botas são descritas como pares; a instrução anterior de um único equipamento não pode mais reduzir o par a uma peça.
+- Luvas com “espinho”/“espinhoso” no nome ou descrição recebem espinhos curtos de ferro nos nós dos dedos, dorso e punhos, preservando a leitura dos cinco dedos.
+- Sem aumento de resolução ou novos modelos.
 
 ## Material de ferro e espada sem cruzamento (0.5.25)
 

@@ -1,3 +1,10 @@
+# 0.5.26 — 09/12/2026
+
+- Corrigida a instrução final genérica de “um único equipamento”, que podia contradizer a composição de pares. Luvas, adagas, pernas e botas agora são descritas como conjuntos com duas peças visíveis.
+- Itens de luva com indicação de “espinhos” no nome ou descrição recebem espinhos curtos de ferro presos às placas dos nós dos dedos, dorso e punhos; os espinhos não devem cobrir os dedos.
+- Espada: reforçada a empunhadura cilíndrica de couro como parte separada e obrigatória entre a guarda e o pomo, com proporção de cabo explícita. Removida a expressão negativa “sword blade without hilt”.
+- Sem aumento de resolução, novos modelos ou dependências.
+
 # 0.5.25 — 09/12/2026
 
 - Luvas: prioridade explícita para ferro/aço em cinza frio e gunmetal, removendo ouro, dourado, latão, bronze e cobre da geração desse subtipo, inclusive quando citados nos detalhes decorativos.

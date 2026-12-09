@@ -22,7 +22,7 @@ loadEnv(path.join(ROOT, '.env'));
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
-const APP_VERSION = '0.5.25';
+const APP_VERSION = '0.5.26';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -186,7 +186,7 @@ const GAME_CONTENT_FOLDER_SUBTYPES = {
 
 const GAME_CONTENT_REFERENCE_SHAPES = {
   sword: {
-    identity: 'ONE SINGLE conventional medieval SWORD, shown alone. Its full silhouette is one straight continuous blade on a single horizontal axis, with one sharp point, a short straight crossguard perpendicular to the blade, one centered handgrip aligned with the blade axis, and one pommel. The long exposed steel blade is the dominant part. The crossguard is the only perpendicular crosspiece. The blade, guard, grip and pommel are connected in the normal order and form one unmistakable sword.',
+    identity: 'ONE complete medieval longsword with a clearly visible HILT as well as its blade. It has one long straight steel blade, one crossguard, one separate hand-sized grip wrapped in dark black or charcoal leather, and one distinct metal pommel at the end of the grip. The grip is a real cylindrical handle, visibly separate from the blade, long enough for a hand to hold, and must not be replaced by more blade. The full sword is connected in this order: blade, crossguard, leather grip, pommel. The blade is about three quarters of the total length; the complete hilt occupies the remaining quarter.',
     exclusions: 'pistol, handgun, revolver, gun, firearm, rifle, shotgun, submachine gun, bow, staff, spear, axe, mace, dagger, knife, scabbard, sheath, sword case, shield, banner, decorative panel, ornamental column, futuristic hybrid weapon, mechanical weapon, second sword, paired swords, dual swords, crossed swords, crossed blades, crisscrossed swords, X-shaped weapon, X-shaped blade arrangement'
   },
   greatsword: {
@@ -250,7 +250,7 @@ const GAME_CONTENT_REFERENCE_SHAPES = {
 
 
 const GAME_CONTENT_REFERENCE_VIEWS = {
-  sword: 'STRICT SIDE PROFILE, LANDSCAPE: exactly one sword, completely horizontal and straight from LEFT to RIGHT. The pointed blade tip is at the far LEFT. One single long, straight, uninterrupted steel blade runs along one horizontal centerline to the guard. At the guard, one short crossguard extends vertically up and down, perpendicular to the blade. A single short wrapped handgrip continues straight along the SAME horizontal centerline to one pommel at the far RIGHT. This is one ordinary sword, not two swords and not a crossed or X-shaped arrangement. No second blade, no diagonal blade, no perspective rotation, no upright object.',
+  sword: 'STRICT SIDE PROFILE, LANDSCAPE: exactly one complete sword lying horizontally from LEFT to RIGHT. Pointed steel blade at the far LEFT, then a clearly visible crossguard, then a separate dark leather-wrapped grip of hand-holding length, then a distinct pommel at the far RIGHT. The grip must be visible as its own short cylindrical section between guard and pommel; it is not part of the blade. Keep blade and grip on one straight horizontal centerline. One sword only; the guard may cross the blade at a right angle, but no second blade, no crossed swords, no X shape, no diagonal view.',
   greatsword: 'LOCKED VIEW: strict flat side profile of the entire greatsword, horizontal left-to-right, blade tip LEFT and long handle/pommel RIGHT, camera perpendicular to the broad blade face, straight level axis, almost orthographic. No diagonal tilt, no dramatic rotation, no foreshortening.',
   daggers: 'LOCKED VIEW: show exactly two separate daggers side by side, parallel and horizontal, both tips pointing LEFT and both handles on the RIGHT, equal scale and fully visible, flat side profiles, camera perpendicular to the blades. No crossed blades, no diagonal placement, no perspective distortion.',
   bow: 'LOCKED VIEW: one bow standing perfectly upright, top limb up and lower limb down, bowstring clearly visible connecting both tips, front view with a nearly orthographic camera. No diagonal tilt, no extreme perspective.',
@@ -1007,10 +1007,18 @@ async function handleApi(req, res, url) {
       };
       const countExclusions = pairCountExclusions[item.subtype] ||
         'multiple objects, duplicate item, extra copies of the selected object, unrelated props';
+      const isSpikedGauntlet = item.subtype === 'gloves' &&
+        /espinh|spik|thorn/i.test([item.name, item.description, visual.details].filter(Boolean).join(' '));
+      const equipmentComposition = {
+        daggers: 'exactly two daggers displayed together as one matching pair',
+        gloves: 'exactly two complete armored gloves, left and right, displayed together as one matching pair and one equipment set',
+        legs: 'exactly two leg armor pieces displayed together as one matching pair',
+        boots: 'exactly two boots displayed together as one matching pair'
+      }[item.subtype] || 'one single complete equipment object';
       const negativePrompt = [
         'paper, sheet of paper, parchment, blueprint, sketch, drawing, illustration, poster, frame, border, card, packaging, product box, background scenery, environment, landscape, battlefield, desert, sand, dirt, grass, rocks, floor, ground plane, table, pedestal, horizon, sky, room, architecture, cast shadow, long shadow, reflection on background, textured backdrop, gradient background, cluttered background, cropped object, cut off, human, person, character holding weapon, mannequin, collage, grid, multiple panels, text, logo, watermark, blurry, low detail, plastic look, toy look, dynamic action pose, dutch angle, extreme perspective, foreshortening, diagonal tilt',
         countExclusions,
-        item.subtype === 'sword' ? 'vertical sword, upright sword, sword scabbard, sword sheath, sword case, sword blade without hilt, two blades, crossed blades, X-shaped swords' : '',
+        item.subtype === 'sword' ? 'vertical sword, upright sword, sword scabbard, sword sheath, sword case, two blades, crossed blades, X-shaped swords' : '',
         item.subtype === 'gloves' ? 'gold, golden, gold-colored metal, gilded metal, gold plating, brass, bronze, copper, yellow metal, bare skin, exposed human skin, human arms, human forearms, extra hands, extra arms, floating hands' : 'separate human hands, fingers, arms',
         shape.exclusions
       ].filter(Boolean).join(', ');
@@ -1020,6 +1028,8 @@ async function handleApi(req, res, url) {
         referenceView,
         item.subtype === 'gloves' ? 'PAIR SCALE LOCK: render both gloves at identical scale, equal detail and equal distance from the camera. Never make one glove a close-up and the other a miniature.' : '',
         item.subtype === 'gloves' ? 'IRON MATERIAL LOCK: the entire armored glove pair must be made from realistic forged iron and steel, with cold neutral silver-gray highlights and dark gunmetal recesses. Use matte brushed steel and dark iron; no yellow hue, no gold, no gilding, no brass, no bronze and no copper. All plates, rivets and ornaments remain iron or steel.' : '',
+        isSpikedGauntlet ? 'SPIKED IRON GAUNTLET DETAIL: clearly visible short, solid, conical forged-iron spikes protrude outward from the knuckle plates and back-of-hand armor on BOTH gloves. Add a few smaller iron spikes along the wrist cuffs. The spikes must be attached to the armor plates, with visible metal bases, and must not replace or hide the five fingers. Use dark iron spikes with steel-gray edges; no gold.' : '',
+        item.subtype === 'sword' ? 'SWORD HILT VISIBILITY LOCK: show the separate leather-wrapped handle between crossguard and pommel. The handle is a visible cylindrical handgrip, not another blade; leave a clear visual boundary between blade, guard, grip and pommel.' : '',
         item.subtype === 'sword' ? 'SWORD SILHOUETTE LOCK: one single horizontal sword on one straight axis, with one blade, one perpendicular crossguard, one aligned grip and one pommel. The overall sword must never form an X or cross another blade.' : '',
         'Create a clean isolated game-asset reference, not an action scene or concept-art composition.',
         cleanText(visual.materials, 160),
@@ -1028,9 +1038,10 @@ async function handleApi(req, res, url) {
         cleanText(item.description, 220),
         extraPrompt,
         item.subtype === 'gloves' ? 'FINAL MATERIAL OVERRIDE: ignore any decorative wording that asks for gold, brass or bronze. Use iron and steel only, in neutral silver-gray and dark gunmetal tones.' : '',
-        item.subtype === 'sword' ? 'FINAL GEOMETRY OVERRIDE: exactly one straight horizontal sword, one blade only. Keep the blade, crossguard, grip and pommel aligned in the same order; never cross blades or make an X.' : '',
-        'FINAL CHECK: keep the selected equipment category and its view. Show the entire object with all main structural parts attached, distinct and fully inside the frame. Design notes may add surface decoration but must not replace or remove the basic construction of the object.',
-        'one single premium fantasy game equipment asset only, no scene and no presentation board, complete object fully visible, centered with wide clear margins, object occupies about 70 percent of the frame, isolated catalog cutout, uniform solid chroma green background (#00FF00), perfectly flat evenly colored background with no texture, gradient, paper, floor or horizon, no cast shadow or reflection outside the object, high-end AAA video game asset render, physically based realistic materials, fine surface microdetail, crisp crafted edges, clean readable silhouette, intricate but coherent design, sharp focus, balanced studio lighting on the object'
+        isSpikedGauntlet ? 'FINAL SPIKE CHECK: the knuckles and backhand of BOTH gloves must visibly carry attached iron spikes. Do not generate plain smooth gauntlets.' : '',
+        item.subtype === 'sword' ? 'FINAL GEOMETRY OVERRIDE: exactly one straight horizontal sword, one blade only. Show the separate leather grip clearly between the crossguard and pommel; it must not disappear or merge into the blade. Never cross blades or make an X.' : '',
+        'FINAL CHECK: keep the selected equipment category and its view. Show every required part fully visible and attached. Design notes may add surface decoration but must not remove the basic construction of the equipment.',
+        equipmentComposition + ', presented as a single clean catalog entry, every required piece fully visible, centered with wide clear margins, set occupies about 70 percent of the frame, no scene and no presentation board, isolated catalog cutout, uniform solid chroma green background (#00FF00), perfectly flat evenly colored background with no texture, gradient, paper, floor or horizon, no cast shadow or reflection outside the equipment, high-end AAA video game asset render, physically based realistic materials, fine surface microdetail, crisp crafted edges, clean readable silhouette, intricate but coherent design, sharp focus, balanced studio lighting on the equipment'
       ].filter(Boolean).join(', ');
       const generated = await generateImageWithComfyUI(localPrompt, negativePrompt, item.name, item.subtype);
       const imageBuffer = generated.imageBuffer;
