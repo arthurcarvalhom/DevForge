@@ -1,4 +1,12 @@
-# Game Content Studio — versão 0.5.17
+# Game Content Studio — versão 0.5.18
+
+## Correspondência física da referência (0.5.18)
+
+- Cada subtipo recebe uma instrução anatômica obrigatória: espadas com lâmina, guarda, cabo e pomo; arco com haste curva e corda; lança com haste e ponta; armaduras com a forma da peça correspondente.
+- O nome do item é tratado como título do equipamento. O nome e a decoração não podem substituir a categoria física selecionada.
+- Cada subtipo tem exclusões explícitas de formatos incompatíveis. Para espadas, a geração exclui pistolas, armas de fogo e componentes como cano, gatilho, carregador e empunhadura de pistola.
+- Os campos visuais e a orientação adicional continuam sendo considerados, mas a silhueta da categoria cadastrada tem prioridade.
+
 
 ## Qualidade da imagem de referência (0.5.17)
 

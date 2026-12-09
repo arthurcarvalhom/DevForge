@@ -22,7 +22,7 @@ loadEnv(path.join(ROOT, '.env'));
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
-const APP_VERSION = '0.5.17';
+const APP_VERSION = '0.5.18';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -181,6 +181,70 @@ const GAME_CONTENT_FOLDER_SUBTYPES = {
   sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados',
   spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais',
   gloves: 'Luvas', legs: 'Calças', boots: 'Botas', shield: 'Escudos', other: 'Outros'
+};
+
+
+const GAME_CONTENT_REFERENCE_SHAPES = {
+  sword: {
+    identity: 'ONE medieval fantasy SWORD. It must have a clearly visible long rigid metal blade, a crossguard, a separate handle/grip and a pommel. The blade is the dominant silhouette. A sword is a bladed melee weapon, never a firearm.',
+    exclusions: 'pistol, handgun, revolver, gun, firearm, rifle, shotgun, submachine gun, silencer, suppressor, barrel, muzzle, trigger, trigger guard, magazine, ammunition, pistol grip, stock, sights, laser attachment, scope'
+  },
+  greatsword: {
+    identity: 'ONE oversized TWO-HANDED GREATSWORD. It must have a very long broad metal blade, a large crossguard, a long two-handed grip and a pommel. Its unmistakable silhouette is a huge sword blade, not a gun.',
+    exclusions: 'pistol, handgun, revolver, gun, firearm, rifle, shotgun, submachine gun, silencer, suppressor, barrel, muzzle, trigger, magazine, pistol grip, stock, bow, spear, axe'
+  },
+  daggers: {
+    identity: 'A PAIR OF TWO SHORT DAGGERS, both fully visible. Each dagger must have a short pointed metal blade, a small guard and a compact handle. They are handheld bladed weapons, not guns.',
+    exclusions: 'pistol, handgun, revolver, gun, firearm, rifle, shotgun, silencer, suppressor, barrel, muzzle, trigger, magazine, pistol grip, stock, sword, greatsword, bow'
+  },
+  bow: {
+    identity: 'ONE fantasy ARCHERY BOW. It must have a clearly curved flexible bow stave and a visible taut bowstring connecting both ends. A bow has no barrel, trigger or firearm mechanism.',
+    exclusions: 'pistol, handgun, revolver, gun, firearm, rifle, shotgun, silencer, suppressor, barrel, muzzle, trigger, magazine, pistol grip, stock, crossbow, sword'
+  },
+  staff: {
+    identity: 'ONE long upright MAGIC STAFF, a slender full-length shaft with a distinct magical headpiece or ornament at its top and a terminal end at the bottom. It is a fantasy staff, not a firearm.',
+    exclusions: 'pistol, handgun, revolver, gun, firearm, rifle, shotgun, silencer, suppressor, barrel, muzzle, trigger, magazine, pistol grip, stock, sword, bow'
+  },
+  spear: {
+    identity: 'ONE long POLEARM SPEAR. It must have a long straight shaft and a clearly visible pointed metal spearhead at one end. The shaft and spearhead define its silhouette.',
+    exclusions: 'pistol, handgun, revolver, gun, firearm, rifle, shotgun, silencer, suppressor, barrel, muzzle, trigger, magazine, pistol grip, stock, sword, bow'
+  },
+  axe: {
+    identity: 'ONE fantasy MELEE AXE. It must have a clear axe head with one or two broad cutting blades mounted perpendicular to a long handle. The axe head and handle must both be visible.',
+    exclusions: 'pistol, handgun, revolver, gun, firearm, rifle, shotgun, silencer, suppressor, barrel, muzzle, trigger, magazine, pistol grip, stock, sword, bow'
+  },
+  mace: {
+    identity: 'ONE fantasy MELEE MACE. It must have a solid impact head with distinct flanges, spikes or a reinforced striking surface mounted on a handle. It is not a gun.',
+    exclusions: 'pistol, handgun, revolver, gun, firearm, rifle, shotgun, silencer, suppressor, barrel, muzzle, trigger, magazine, pistol grip, stock, sword, bow'
+  },
+  helmet: {
+    identity: 'ONE piece of fantasy HEAD ARMOR: a single helmet. Show a wearable protective shell with a visible opening, visor or face guard. Do not show a weapon.',
+    exclusions: 'pistol, gun, firearm, rifle, shotgun, sword, blade, bow, spear, axe, shield, full character, mannequin, human head'
+  },
+  chest: {
+    identity: 'ONE piece of fantasy TORSO ARMOR: a single breastplate or cuirass, front-facing, with a clear neck opening, shoulder/side contours and torso-shaped protective plates. Do not show a weapon or a full character.',
+    exclusions: 'pistol, gun, firearm, rifle, shotgun, sword, blade, bow, spear, axe, shield, full character, mannequin, human body'
+  },
+  gloves: {
+    identity: 'ONE PAIR OF fantasy ARMORED GLOVES or gauntlets, left and right together, with clearly separated finger armor and wrist cuffs. Do not show a weapon or a full character.',
+    exclusions: 'pistol, gun, firearm, rifle, shotgun, sword, blade, bow, spear, axe, shield, full character, mannequin, human arms'
+  },
+  legs: {
+    identity: 'ONE matching pair of fantasy LEG ARMOR, with two separate leg guards or greaves, knee protection and shin plates. Do not show a weapon or a full character.',
+    exclusions: 'pistol, gun, firearm, rifle, shotgun, sword, blade, bow, spear, axe, shield, full character, mannequin, human body'
+  },
+  boots: {
+    identity: 'ONE PAIR OF fantasy ARMORED BOOTS, left and right together, each with a distinct foot shape, ankle protection and sole. Do not show a weapon or a full character.',
+    exclusions: 'pistol, gun, firearm, rifle, shotgun, sword, blade, bow, spear, axe, shield, full character, mannequin, human legs'
+  },
+  shield: {
+    identity: 'ONE fantasy DEFENSIVE SHIELD, a broad solid protective plate with a clear outer silhouette, front-facing emblem or surface detail, rim and visible central boss or handle structure. It is not a weapon that fires projectiles.',
+    exclusions: 'pistol, handgun, revolver, gun, firearm, rifle, shotgun, silencer, suppressor, barrel, muzzle, trigger, magazine, sword, bow, spear, axe'
+  },
+  other: {
+    identity: 'ONE single fantasy game equipment object matching the registered item type and description. Its physical design must clearly match the registered category.',
+    exclusions: 'unrelated equipment categories, duplicate items, firearm parts, random props'
+  }
 };
 
 function gameContentFolderPath(type, subtype, name) {
@@ -906,15 +970,22 @@ async function handleApi(req, res, url) {
       const visual = item.visual || {};
       const typeLabel = item.type === 'weapon' ? 'weapon' : 'armor piece';
       const subtypeLabel = GAME_CONTENT_FOLDER_SUBTYPES[item.subtype] || item.subtype;
+      const shape = GAME_CONTENT_REFERENCE_SHAPES[item.subtype] || GAME_CONTENT_REFERENCE_SHAPES.other;
       const extraPrompt = cleanText(body.extraPrompt, 900);
-      const negativePrompt = 'paper, sheet of paper, parchment, blueprint, sketch, drawing, illustration, poster, frame, border, card, packaging, product box, background scenery, environment, landscape, battlefield, desert, sand, dirt, grass, rocks, floor, ground plane, table, pedestal, horizon, sky, room, architecture, props, extra objects, cast shadow, long shadow, reflection on background, textured backdrop, gradient background, cluttered background, multiple objects, duplicate item, cropped object, cut off, human, person, hands, fingers, character holding weapon, mannequin, collage, grid, multiple panels, text, logo, watermark, blurry, low detail, plastic look, toy look';
+      const negativePrompt = [
+        'paper, sheet of paper, parchment, blueprint, sketch, drawing, illustration, poster, frame, border, card, packaging, product box, background scenery, environment, landscape, battlefield, desert, sand, dirt, grass, rocks, floor, ground plane, table, pedestal, horizon, sky, room, architecture, props, extra objects, cast shadow, long shadow, reflection on background, textured backdrop, gradient background, cluttered background, multiple objects, duplicate item, cropped object, cut off, human, person, hands, fingers, character holding weapon, mannequin, collage, grid, multiple panels, text, logo, watermark, blurry, low detail, plastic look, toy look',
+        shape.exclusions
+      ].filter(Boolean).join(', ');
       const localPrompt = [
-        item.name + ', ' + typeLabel + ', ' + subtypeLabel,
+        'Registered equipment name: ' + item.name + '. This name is a fantasy title only; it must not change the physical equipment category.',
+        'Registered equipment type: ' + typeLabel + '. Registered subtype: ' + subtypeLabel + '.',
+        shape.identity,
         cleanText(visual.materials, 160),
         cleanText(visual.colors, 160),
         cleanText(visual.details, 420),
         cleanText(item.description, 260),
         extraPrompt,
+        'ABSOLUTE SHAPE REQUIREMENT: ' + shape.identity + ' The item must remain exactly this equipment category even if its name, description or decorative theme suggests another object. Do not invent, substitute or hybridize its silhouette.',
         'one single premium fantasy game equipment asset only, no scene and no presentation board, complete object fully visible from end to end, perfectly centered with wide clear margins, object occupies about 70 percent of the image, isolated catalog cutout, uniform solid chroma green background (#00FF00), perfectly flat evenly colored background with no texture, gradient, paper, floor or horizon, no cast shadow or reflection outside the object, front three-quarter product view, high-end AAA video game asset render, physically based realistic materials, fine surface microdetail, crisp crafted edges, clean readable silhouette, intricate but coherent design, sharp focus, balanced studio lighting on the object'
       ].filter(Boolean).join(', ');
       const generated = await generateImageWithComfyUI(localPrompt, negativePrompt, item.name);

@@ -1,3 +1,9 @@
+# 0.5.18 — 09/12/2026
+
+- Corrigida a confusão de categoria na geração de referência: cada subtipo agora tem uma descrição física obrigatória e termos de exclusão específicos.
+- O nome do item é tratado como título do equipamento e não pode substituir sua forma física cadastrada. Uma espada exige lâmina, guarda, cabo e pomo; para espadas, pistolas, armas de fogo, canos, gatilhos e carregadores são explicitamente proibidos.
+- Mantidos o fundo chroma uniforme, o recorte transparente, a geração local e os ajustes visuais da versão 0.5.17.
+
 # 0.5.17 — 09/12/2026
 
 - Melhorado o isolamento das imagens de referência: o workflow pede fundo chroma green uniforme e sem papel, textura ou sombras externas; a máscara local aprende a cor do fundo pelas bordas em LAB e inicializa o GrabCut com regiões de fundo/objeto mais precisas.
