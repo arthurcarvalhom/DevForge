@@ -81,28 +81,57 @@ if ($freeGb -lt 3) {
 }
 
 Write-Host "Instalando dependências Python ausentes..." -ForegroundColor Cyan
-$probe = 'import importlib.util; modules = {"omegaconf":"omegaconf", "einops":"einops", "transformers":"transformers", "trimesh":"trimesh", "skimage":"scikit-image", "imageio":"imageio", "huggingface_hub":"huggingface-hub", "PIL":"pillow"}; print(" ".join(package for module, package in modules.items() if importlib.util.find_spec(module) is None))'
-Push-Location $ComfyRoot
+# Run a temporary .py file instead of passing multiline/quoted code through
+# PowerShell's native argument parser (which can split or rewrite Python -c).
+$probePath = Join-Path $env:TEMP ("DevForge-Python-Probe-" + [guid]::NewGuid().ToString("N") + ".py")
+$probeScript = @'
+import importlib.util
+
+modules = {
+    "omegaconf": "omegaconf",
+    "einops": "einops",
+    "transformers": "transformers",
+    "trimesh": "trimesh",
+    "skimage": "scikit-image",
+    "imageio": "imageio",
+    "huggingface_hub": "huggingface-hub",
+    "PIL": "pillow",
+}
+missing = [
+    package
+    for module, package in modules.items()
+    if importlib.util.find_spec(module) is None
+]
+print(" ".join(missing))
+'@
+
 try {
-    $probeOutput = & $python -c $probe
-    $probeExitCode = $LASTEXITCODE
-    if ($probeExitCode -ne 0) {
-        $probeError = ($probeOutput -join "`n")
-        throw "Não consegui verificar as dependências do Python do ComfyUI. Código: $probeExitCode. $probeError"
+    [System.IO.File]::WriteAllText($probePath, $probeScript, (New-Object System.Text.UTF8Encoding($false)))
+    Push-Location $ComfyRoot
+    try {
+        $probeOutput = @(& $python $probePath 2>&1)
+        $probeExitCode = $LASTEXITCODE
+        if ($probeExitCode -ne 0) {
+            $probeError = ($probeOutput | ForEach-Object { [string]$_ }) -join "`n"
+            throw "Não consegui verificar as dependências do Python do ComfyUI. Código: $probeExitCode. $probeError"
+        }
+        $missing = (($probeOutput | ForEach-Object { [string]$_ }) -join " ").Trim()
+        if (-not [string]::IsNullOrWhiteSpace($missing)) {
+            $packages = $missing -split '\s+' | Where-Object { $_ }
+            Write-Host "Instalando somente: $($packages -join ', ')"
+            & $python -m pip install --disable-pip-version-check --upgrade-strategy only-if-needed @packages
+            if ($LASTEXITCODE -ne 0) { throw "Falha ao instalar dependências. O ComfyUI original não foi removido." }
+        }
+        else {
+            Write-Host "As dependências principais já estão instaladas." -ForegroundColor Green
+        }
     }
-    $missing = ($probeOutput -join " ").Trim()
-    if (-not [string]::IsNullOrWhiteSpace($missing)) {
-        $packages = $missing -split '\s+' | Where-Object { $_ }
-        Write-Host "Instalando somente: $($packages -join ', ')"
-        & $python -m pip install --disable-pip-version-check --upgrade-strategy only-if-needed @packages
-        if ($LASTEXITCODE -ne 0) { throw "Falha ao instalar dependências. O ComfyUI original não foi removido." }
-    }
-    else {
-        Write-Host "As dependências principais já estão instaladas." -ForegroundColor Green
+    finally {
+        Pop-Location
     }
 }
 finally {
-    Pop-Location
+    Remove-Item -LiteralPath $probePath -Force -ErrorAction SilentlyContinue
 }
 
 Write-Host "Instalando o nó local TripoSR..." -ForegroundColor Cyan
