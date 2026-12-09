@@ -1,4 +1,9 @@
-# Game Content Studio — versão 0.5.22
+# Game Content Studio — versão 0.5.23
+
+## Correção de inicialização (0.5.23)
+
+- Corrigido o apóstrofo no texto do prompt para o Node.js interpretar o arquivo sem erro de sintaxe.
+- Nenhuma mudança na geração de imagem, no recorte transparente ou nos modelos nesta correção.
 
 ## Silhueta mais simples e preservação de detalhes (0.5.22)
 

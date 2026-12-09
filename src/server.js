@@ -22,7 +22,7 @@ loadEnv(path.join(ROOT, '.env'));
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
-const APP_VERSION = '0.5.22';
+const APP_VERSION = '0.5.23';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -1009,7 +1009,7 @@ async function handleApi(req, res, url) {
         cleanText(visual.details, 360),
         cleanText(item.description, 220),
         extraPrompt,
-        'FINAL CHECK: keep the selected equipment category and its view. Show the entire object with all main structural parts attached, distinct and fully inside the frame. Design notes may add surface decoration but must not replace or remove the object's basic construction.',
+        'FINAL CHECK: keep the selected equipment category and its view. Show the entire object with all main structural parts attached, distinct and fully inside the frame. Design notes may add surface decoration but must not replace or remove the basic construction of the object.',
         'one single premium fantasy game equipment asset only, no scene and no presentation board, complete object fully visible, centered with wide clear margins, object occupies about 70 percent of the frame, isolated catalog cutout, uniform solid chroma green background (#00FF00), perfectly flat evenly colored background with no texture, gradient, paper, floor or horizon, no cast shadow or reflection outside the object, high-end AAA video game asset render, physically based realistic materials, fine surface microdetail, crisp crafted edges, clean readable silhouette, intricate but coherent design, sharp focus, balanced studio lighting on the object'
       ].filter(Boolean).join(', ');
       const generated = await generateImageWithComfyUI(localPrompt, negativePrompt, item.name);

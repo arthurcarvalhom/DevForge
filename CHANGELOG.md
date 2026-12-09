@@ -1,3 +1,8 @@
+# 0.5.23 — 09/12/2026
+
+- Corrigido um apóstrofo não escapado no texto do prompt da geração de referências, que causava `SyntaxError` e impedia a inicialização do servidor Node.js.
+- Mantidas as alterações de geração e segmentação da versão 0.5.22; sem mudanças em modelos, dependências ou dados locais.
+
 # 0.5.22 — 09/12/2026
 
 - Simplificado o prompt de espada para recuperar a leitura de uma espada medieval convencional: lâmina longa, guarda, empunhadura de couro separada e pomo. Mantida a vista horizontal com ponta à esquerda.
