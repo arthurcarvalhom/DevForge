@@ -1,3 +1,9 @@
+## Selagem final de microporos na espada (0.5.47)
+
+- Acrescentado fechamento morfológico 3×3 após os fechamentos horizontal 5×15 e vertical 9×3 para fechar os últimos microporos e pequenas rachaduras diagonais na máscara alfa.
+- A intervenção é pequena e limitada à máscara; mantém a silhueta, o cabo, o perfil interpolado da lâmina, o preenchimento de furos e a remoção do fundo.
+- Prompt e parâmetros de geração permanecem iguais aos da versão 0.5.46. O separador genérico e o fluxo das luvas não mudam.
+
 ## Acabamento da máscara alfa da espada (0.5.46)
 
 - Depois de remover o fundo e reconstruir a faixa da lâmina, a máscara recebe fechamento morfológico horizontal 5×15 e vertical 9×3 para fechar pequenos cortes que ainda geravam transparência interna.
@@ -86,7 +92,7 @@
 
 - Ajustados os índices de saída dos nós CLIPTextEncode usados pelo KSampler. O restante do fluxo, a imagem-base, a intensidade de alteração e os prompts de outras categorias permanecem inalterados.
 
-# Game Content Studio — versão 0.5.46
+# Game Content Studio — versão 0.5.47
 
 ## Geração de espada por imagem-base (0.5.33)
 

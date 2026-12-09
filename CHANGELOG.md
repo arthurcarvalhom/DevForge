@@ -1,3 +1,10 @@
+# 0.5.47 — 09/12/2026
+
+- Adicionado fechamento morfológico final 3×3 na máscara alfa especializada da espada para selar microporos e pequenas rachaduras diagonais residuais de 1–2 pixels.
+- O ajuste atua apenas na máscara após os fechamentos horizontal e vertical já existentes e antes do preenchimento de furos internos.
+- Prompt, denoise 0,42, CFG 5,2, 22 passos, resolução 640×384, preservação do cabo e algoritmo de outras categorias não foram alterados.
+- Nenhuma alteração nas luvas.
+
 # 0.5.46 — 09/12/2026
 
 - Refinada a máscara alfa da espada com dois fechamentos direcionais: 5×15 para falhas horizontais da lâmina e 9×3 para pequenas interrupções verticais. A operação ocorre depois da separação do fundo e antes da criação do alpha final.
