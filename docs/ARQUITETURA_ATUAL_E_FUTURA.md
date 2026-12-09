@@ -190,7 +190,6 @@ O gerador do Game Content Studio oferece modo baseado em descrição e modo de i
 
 A grade do Game Content Studio exibe metadados essenciais e abre uma janela de detalhes por item. A janela separa a imagem de referência da prévia de modelo 3D real associada. GLB/glTF são mostrados com model-viewer; outros formatos permanecem associados e podem ser abertos no Asset Manager. Geração de imagens de referência e geração de malhas 3D permanecem dependentes de integração futura com provedores compatíveis.
 
+## Geração totalmente local (0.5.6)
 
-## Provedor de imagem de referência (0.5.2)
-
-O servidor pode chamar `POST https://api.stability.ai/v2beta/stable-image/generate/core` com `multipart/form-data` e resposta binária `image/*`. A chave vem de `STABILITY_API_KEY` no `.env`, nunca do cliente nem do banco local. O endpoint `GET /api/image-generation/status` informa somente se a chave está configurada. `POST /api/game-content/:id/generate-reference` recebe instruções adicionais opcionais e compõe o prompt com os dados estruturados do item; após resposta válida, salva PNG/JPG/WEBP em storage e cria/atualiza um asset de referência associado. A regeneração acrescenta uma versão ao asset de imagem existente. O botão pede confirmação antes da chamada porque a API usa créditos por geração. A implementação usa o endpoint Core documentado e não gera arquivos 3D.
+A rota de geração de referência chama somente o ComfyUI local. As opções e chamadas para serviços de geração em nuvem foram removidas da interface e do backend; variáveis de chave de API não são lidas. O endpoint de status informa a conexão local e a disponibilidade do checkpoint. A geração de modelo 3D permanece separada da geração da imagem, mas sua integração local ainda não está habilitada: o endpoint responde com estado explícito de preparação e não encaminha arquivos para serviços externos.
