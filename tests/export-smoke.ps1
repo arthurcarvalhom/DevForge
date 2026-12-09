@@ -72,7 +72,7 @@ try {
   Assert-True ([bool]$modelAsset.id) 'O upload do modelo falhou.'
   Assert-True ([bool]$imageAsset.id) 'O upload da imagem falhou.'
 
-  $versionHeaders = @{ 'x-file-name' = 'smoke-model-v2.glb'; 'x-version-note' = 'Versão atual de teste' }
+  $versionHeaders = @{ 'x-file-name' = 'smoke-model-v2.glb'; 'x-version-note' = 'Versao atual de teste' }
   $versionResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/assets/' + $modelAsset.id + '/versions') -Headers $versionHeaders -ContentType 'model/gltf-binary' -InFile $modelV2Path
   Assert-True ([int]$versionResult.asset.currentVersion -eq 2) 'A segunda versão não ficou ativa.'
 
