@@ -1,3 +1,9 @@
+# 0.5.14 — 09/12/2026
+
+- Corrigido o erro de sintaxe do instalador 3D: removido o bloco duplicado que permanecia após o encerramento correto do script.
+- Mantida a verificação segura das dependências por lista de permissões, sem alterar a configuração PyTorch/DirectML.
+- Atualizadas a versão da aplicação, a documentação e as chaves de cache.
+
 # 0.5.13 — 09/12/2026
 
 - Corrigido o instalador para aceitar somente os nomes de pacotes explicitamente permitidos e ignorar saídas inesperadas, como `-`, antes de chamar o pip.
