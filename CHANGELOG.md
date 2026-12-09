@@ -1,3 +1,10 @@
+# 0.5.28 — 09/12/2026
+
+- Reduzido drasticamente o texto enviado para espada e luva espinhosa: esses subtipos passam a usar prompts positivos e negativos compactos, priorizando a silhueta e as peças essenciais no início do texto.
+- Espada: exatamente uma lâmina longa de aço, guarda perpendicular, empunhadura de couro e pomo, na horizontal e conectados. A saída contendo só lâmina, só cabo ou lâminas cruzadas é excluída.
+- Luva de Ferro Espinhoso: exatamente duas manoplas completas em ferro/aço cinza-prateado, cada uma com dedos articulados, punho medieval simples e espinhos físicos nos nós dos dedos e dorso. Tecido colorido, borracha preta, relógio, neon e componentes eletrônicos são excluídos.
+- Os prompts genéricos dos demais subtipos, a resolução, os modelos locais e o recorte transparente não foram alterados.
+
 # 0.5.27 — 09/12/2026
 
 - Espada: reforçada a lâmina longa de aço como 70–75% do comprimento total, com o cabo completo ocupando os 25–28% restantes. Incluídas exclusões para saídas contendo somente o cabo/guarnição e uma verificação final para exigir lâmina e cabo juntos.

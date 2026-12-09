@@ -1,4 +1,4 @@
-# DevForge — Preview 0.5.27
+# DevForge — Preview 0.5.28
 
 Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio** e a integração local com o ATLAS. O Game Content Studio pode gerar rascunhos de armas e armaduras por descrição ou ideia aleatória, mantendo conversas de geração separadas da conversa geral do assistente. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração das imagens de referência usa o ComfyUI local. A reconstrução 3D oferece dois motores locais: Modelado (ONNX/DirectML) e o TripoSR integrado ao ComfyUI. O Modelado usa a mesma família TripoSR com um runtime separado e não chama serviços em nuvem pelo DevForge.
 
@@ -12,6 +12,11 @@ Protótipo local de um workspace para desenvolvedores de jogos. A página inicia
 6. Para encerrar, clique duas vezes em `ENCERRAR_DEVFORGE.bat`.
 
 O encerrador valida os processos e para somente o servidor DevForge e a instância do ComfyUI iniciada pelo próprio DevForge; instâncias do ComfyUI abertas manualmente, o ATLAS e outros processos Node.js não são encerrados. Os registros e logs ficam na pasta local `data/`. Não é necessário executar `npm install`.
+
+## Novidades 0.5.28
+- Espada e luva espinhosa usam prompts compactos específicos para evitar que instruções longas diluam ou sejam cortadas pelo checkpoint local.
+- Espada descreve uma única lâmina longa, guarda, empunhadura e pomo em ordem; a luva exige duas manoplas completas de ferro cinza-prateado, com espinhos em ambas e sem tecido, relógio ou neon.
+- Outros subtipos continuam usando o prompt geral anterior. Não foram adicionados modelos nem aumentada a resolução.
 
 ## Novidades 0.5.27
 - Espada: prioriza a lâmina longa como 70–75% do comprimento e o conjunto do cabo (guarda, empunhadura de couro e pomo) como o restante; também exclui o resultado contendo só o cabo.

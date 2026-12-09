@@ -1,4 +1,11 @@
-# Game Content Studio — versão 0.5.27
+# Game Content Studio — versão 0.5.28
+
+## Prompts compactos para espada e luvas (0.5.28)
+
+- Espada e luva espinhosa usam prompts compactos específicos em vez do bloco longo de instruções. O objetivo é manter as instruções principais dentro do contexto do codificador CLIP do checkpoint local.
+- Espada: lâmina longa e reta, guarda perpendicular, empunhadura de couro e pomo, uma única peça horizontal.
+- Luvas: duas manoplas completas de ferro/aço cinza-prateado, dedos articulados, punho medieval simples e espinhos físicos em ambas. São excluídos tecido colorido, relógio, neon e eletrônicos.
+- Outros subtipos continuam com o fluxo anterior. Sem novo modelo, dependência ou aumento de resolução.
 
 ## Lâmina completa e luvas sem elementos tecnológicos (0.5.27)
 

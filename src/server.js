@@ -22,7 +22,7 @@ loadEnv(path.join(ROOT, '.env'));
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
-const APP_VERSION = '0.5.27';
+const APP_VERSION = '0.5.28';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -1015,14 +1015,15 @@ async function handleApi(req, res, url) {
         legs: 'exactly two leg armor pieces displayed together as one matching pair',
         boots: 'exactly two boots displayed together as one matching pair'
       }[item.subtype] || 'one single complete equipment object';
-      const negativePrompt = [
+      const detailedNegativePrompt = [
         'paper, sheet of paper, parchment, blueprint, sketch, drawing, illustration, poster, frame, border, card, packaging, product box, background scenery, environment, landscape, battlefield, desert, sand, dirt, grass, rocks, floor, ground plane, table, pedestal, horizon, sky, room, architecture, cast shadow, long shadow, reflection on background, textured backdrop, gradient background, cluttered background, cropped object, cut off, human, person, character holding weapon, mannequin, collage, grid, multiple panels, text, logo, watermark, blurry, low detail, plastic look, toy look, dynamic action pose, dutch angle, extreme perspective, foreshortening, diagonal tilt',
         countExclusions,
         item.subtype === 'sword' ? 'vertical sword, upright sword, sword scabbard, sword sheath, sword case, two blades, crossed blades, X-shaped swords' : '',
         item.subtype === 'gloves' ? 'gold, golden, gold-colored metal, gilded metal, gold plating, brass, bronze, copper, yellow metal, all-black armor, black rubber, black plastic, matte black nonmetal material, neon, glowing wrist, LED, luminous strip, light-up bracelet, smartwatch, digital watch, watch face, screen, display, electronic device, circuit board, futuristic wrist gadget, bracelet, bare skin, exposed human skin, human arms, human forearms, extra hands, extra arms, floating hands, smooth plain gauntlets, missing spikes, spike-free gloves' : 'separate human hands, fingers, arms',
         shape.exclusions
       ].filter(Boolean).join(', ');
-      const localPrompt = [
+
+      const detailedLocalPrompt = [
         'Registered equipment type: ' + typeLabel + '. Registered subtype: ' + subtypeLabel + '.',
         shape.identity,
         referenceView,
@@ -1044,6 +1045,20 @@ async function handleApi(req, res, url) {
         'FINAL CHECK: keep the selected equipment category and its view. Show every required part fully visible and attached. Design notes may add surface decoration but must not remove the basic construction of the equipment.',
         equipmentComposition + ', presented as a single clean catalog entry, every required piece fully visible, centered with wide clear margins, set occupies about 70 percent of the frame, no scene and no presentation board, isolated catalog cutout, uniform solid chroma green background (#00FF00), perfectly flat evenly colored background with no texture, gradient, paper, floor or horizon, no cast shadow or reflection outside the equipment, high-end AAA video game asset render, physically based realistic materials, fine surface microdetail, crisp crafted edges, clean readable silhouette, intricate but coherent design, sharp focus, balanced studio lighting on the equipment'
       ].filter(Boolean).join(', ');
+
+      // These two equipment types use deliberately short prompts. The base diffusion
+      // checkpoint may truncate long CLIP text; category geometry and required parts
+      // must therefore appear first and fit inside a compact description.
+      let localPrompt = detailedLocalPrompt;
+      let negativePrompt = detailedNegativePrompt;
+
+      if (item.subtype === 'sword') {
+        localPrompt = 'One complete medieval longsword, horizontal side profile, entire weapon visible. One long straight pointed steel blade occupying about three quarters of the total length. At the blade base, one simple crossguard perpendicular to the blade. Behind the guard, one short separate dark leather-wrapped handgrip, followed by one small metal pommel. All four parts connected in this exact order. Single traditional sword, neutral steel finish, isolated centered catalog product reference.';
+        negativePrompt = 'two swords, extra blade, crossed blades, X-shaped weapon, dagger, knife, scabbard, sheath, hilt alone, handle alone, blade alone, missing blade, missing handle, gun, pistol, cropped object, upright sword, diagonal sword, dramatic perspective, ornament, banner, decorative panel';
+      } else if (isSpikedGauntlet) {
+        localPrompt = 'Exactly two complete matching medieval spiked iron gauntlets, left and right, side by side, equal size. Each is a full armored glove from wrist cuff to fingertips, with one thumb and four articulated metal fingers. Medium silver-gray forged iron and steel plates with clear metallic highlights. Three short solid iron spikes on the knuckles and backhand of EACH glove. Simple layered medieval metal wrist cuffs. No fabric, no electronics. Isolated centered catalog product reference.';
+        negativePrompt = 'one glove, third glove, extra gloves, fabric glove, cloth wristband, orange fabric, red fabric, black rubber, black plastic, smartwatch, wristwatch, watch face, screen, display, neon, LED, glowing strip, electronic device, gold, brass, bronze, copper, bare hands, human skin, human arms, detached pieces, floating parts, missing fingers, smooth gauntlets, missing spikes, cropped glove';
+      }
       const generated = await generateImageWithComfyUI(localPrompt, negativePrompt, item.name, item.subtype);
       const imageBuffer = generated.imageBuffer;
       const contentType = generated.contentType;
