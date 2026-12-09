@@ -117,10 +117,26 @@ try {
             throw "Não consegui verificar as dependências do Python do ComfyUI. Código: $probeExitCode. $probeError"
         }
         $missing = (($probeOutput | ForEach-Object { [string]$_ }) -join " ").Trim()
-        # Ignore accidental separator/output lines; only install valid package specifiers.
-        $packages = @(
-            $missing -split '\s+' |
-            Where-Object { $_ -match '^[A-Za-z0-9][A-Za-z0-9._-]*(?:[<>=!~].*)?
+        # Accept only package names explicitly declared by this installer.
+        $allowedPackages = @(
+            "omegaconf",
+            "einops",
+            "transformers",
+            "trimesh",
+            "scikit-image",
+            "imageio",
+            "huggingface-hub",
+            "pillow",
+            "opencv-python-headless==4.10.0.84"
+        )
+        $probeTokens = $missing -split '\s+'
+        $packages = @($probeTokens | Where-Object { $allowedPackages -contains $_ })
+        $unexpected = @($probeTokens | Where-Object { $_ -and ($allowedPackages -notcontains $_) })
+        if ($unexpected.Count -gt 0) {
+            Write-Warning "A verificação retornou texto inesperado, que foi ignorado: $($unexpected -join ', ')"
+        }
+        if ($packages.Count -gt 0) {
+            Write-Host "Instalando somente: $($packages -join ', ')"
             & $python -m pip install --disable-pip-version-check --upgrade-strategy only-if-needed @packages
             if ($LASTEXITCODE -ne 0) { throw "Falha ao instalar dependências. O ComfyUI original não foi removido." }
         }
