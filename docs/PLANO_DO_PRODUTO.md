@@ -60,7 +60,7 @@ Empresas maiores entram como público futuro, depois que projetos, permissões, 
 
 **Primeira versão local (0.5.49):** o Export Center gera um ZIP com manifesto JSON, CSV do Game Content e arquivos binários do projeto. A exportação inclui a versão atual dos assets por padrão e pode incluir o histórico completo.
 
-**Preset Unreal Engine 5 (0.5.50):** o ZIP também inclui CSV para DataTable, estrutura C++ derivada de `FTableRowBase`, mapa dos assets e instruções. A associação automática dos arquivos a UAssets e a integração por plugin continuam planejadas.
+**Preset Unreal Engine 5 (0.5.50–0.5.51):** o ZIP inclui CSV para DataTable, estrutura C++ derivada de `FTableRowBase`, mapa de assets e plugin importador. O script instala o plugin, importa meshes/texturas compatíveis e associa referências soft na DataTable. A criação de Blueprints e lógica de gameplay continua planejada.
 
 ### 5. Team / Enterprise — etapa futura
 

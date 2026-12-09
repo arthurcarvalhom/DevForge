@@ -1,3 +1,10 @@
+# 0.5.51 — 09/12/2026
+
+- Adicionado importador para Unreal Engine 5.6 ao pacote ZIP: script Python, plugin C++ e estrutura de DataTable com referencias soft para modelos e texturas.
+- O script instala o plugin no projeto, habilita Python Editor Script, Editor Scripting Utilities e Interchange, importa GLB/FBX/OBJ e imagens compativeis e cria/atualiza a DataTable.
+- Referencias reais sao preenchidas quando o importador reconhece o mesh ou a textura; os IDs originais do DevForge continuam preservados.
+- Adicionados testes estaticos e de transformacao CSV com Unreal simulado. A execucao dentro do Unreal Editor ainda precisa ser validada no projeto local.
+
 # 0.5.50 — 09/12/2026
 
 - Adicionado preset Unreal Engine 5 ao ZIP do Export Center: CSV para DataTable, estrutura C++ `FDevForgeGameContentRow`, mapa CSV de assets e guia de importação.

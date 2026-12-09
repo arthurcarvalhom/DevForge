@@ -1,0 +1,18 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "1.0.0",
+  "FriendlyName": "DevForge Importer",
+  "Description": "Row types and import support for DevForge project packages.",
+  "Category": "Other",
+  "CanContainContent": false,
+  "IsBetaVersion": false,
+  "EnabledByDefault": true,
+  "Modules": [
+    {
+      "Name": "DevForgeImporter",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ]
+}

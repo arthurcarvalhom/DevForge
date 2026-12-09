@@ -27,7 +27,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
 const MAX_PROJECT_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
-const APP_VERSION = '0.5.50';
+const APP_VERSION = '0.5.51';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -528,7 +528,8 @@ function buildUnrealGameContentCsv(items) {
     'PhysicalResistance', 'MagicResistance', 'CriticalChance',
     'RequiredLevel', 'RequiredStrength', 'RequiredDexterity', 'RequiredIntelligence',
     'Materials', 'Colors', 'VisualDetails',
-    'ModelAssetId', 'ImageAssetId', 'GenerationBaseImageAssetId', 'AssetFolder'
+    'ModelAssetId', 'ImageAssetId', 'GenerationBaseImageAssetId', 'AssetFolder',
+    'ModelAsset', 'ImageAsset', 'GenerationBaseImageAsset'
   ];
   const rows = items.map(item => {
     const stats = item.stats || {};
@@ -546,7 +547,8 @@ function buildUnrealGameContentCsv(items) {
       visual.materials || '', visual.colors || '', visual.details || '',
       item.linkedAssetId || '', item.linkedImageAssetId || '',
       item.generationBaseImageAssetId || '',
-      item.folderPath || gameContentFolderPath(item.type, item.subtype, item.name)
+      item.folderPath || gameContentFolderPath(item.type, item.subtype, item.name),
+      '', '', ''
     ];
   });
   return '\uFEFF' + [headers, ...rows].map(row => row.map(unrealCsvCell).join(',')).join('\r\n');
@@ -581,8 +583,10 @@ function buildUnrealGameContentRowHeader() {
     '#include "Engine/DataTable.h"',
     '#include "FDevForgeGameContentRow.generated.h"',
     '',
+    'class UTexture2D;',
+    '',
     'USTRUCT(BlueprintType)',
-    'struct FDevForgeGameContentRow : public FTableRowBase',
+    'struct DEVFORGEIMPORTER_API FDevForgeGameContentRow : public FTableRowBase',
     '{',
     '    GENERATED_BODY()',
     '',
@@ -614,6 +618,10 @@ function buildUnrealGameContentRowHeader() {
     '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") FString ImageAssetId;',
     '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") FString GenerationBaseImageAssetId;',
     '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge") FString AssetFolder;',
+    '',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge|Assets") TSoftObjectPtr<UObject> ModelAsset;',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge|Assets") TSoftObjectPtr<UTexture2D> ImageAsset;',
+    '    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "DevForge|Assets") TSoftObjectPtr<UTexture2D> GenerationBaseImageAsset;',
     '};',
     ''
   ].join('\r\n');
@@ -621,41 +629,42 @@ function buildUnrealGameContentRowHeader() {
 
 function buildUnrealImportReadme() {
   return [
-    'DEVFORGE — PRESET DE IMPORTAÇÃO PARA UNREAL ENGINE 5',
+    'DEVFORGE — IMPORTADOR PARA UNREAL ENGINE 5.6',
     '',
-    'CONTEÚDO',
-    '- GameContent.csv: tabela CSV para importar como DataTable.',
-    '- FDevForgeGameContentRow.h: estrutura C++ correspondente às colunas da tabela.',
-    '- AssetMapping.csv: relação entre IDs do DevForge, arquivos exportados e versões.',
+    'CONTEUDO',
+    '- GameContent.csv: dados dos itens para a DataTable.',
+    '- FDevForgeGameContentRow.h: estrutura C++ com estatisticas, IDs e referencias soft.',
+    '- AssetMapping.csv: IDs, versoes e caminhos relativos dos arquivos exportados.',
+    '- ImportDevForgePackage.py: script que instala o plugin e executa a importacao.',
+    '- plugin/DevForgeImporter/: plugin C++ com o tipo de linha da DataTable.',
     '',
-    'PASSO 1 — ADICIONAR A ESTRUTURA C++',
-    '1. Feche o Unreal Editor.',
-    '2. Copie FDevForgeGameContentRow.h para Source/<SeuModulo>/Public/ no projeto Unreal.',
-    '3. Compile o projeto C++ e abra novamente o Unreal Editor.',
-    '4. A estrutura FDevForgeGameContentRow deverá aparecer na lista de tipos de linha.',
+    'PREPARACAO',
+    '1. Extraia o ZIP inteiro em uma pasta. Nao separe unreal/ da pasta assets/.',
+    '2. Abra o projeto C++ no Unreal Engine 5.6.',
+    '3. Se Execute Python Script nao aparecer no menu File, habilite Python Editor Script Plugin em Edit > Plugins > Scripting e reinicie o Editor.',
+    '4. No menu File, escolha Execute Python Script e selecione unreal/ImportDevForgePackage.py.'
+    '5. Na primeira execucao, o script copia o plugin e habilita as dependencias necessarias no .uproject.',
+    '6. Feche e abra novamente o projeto. Aceite a compilacao do plugin DevForgeImporter.',
+    '7. Execute o mesmo script novamente pelo menu File > Execute Python Script.',
     '',
-    'PASSO 2 — IMPORTAR A DATATABLE',
-    '1. No Content Browser, navegue até a pasta onde deseja guardar os dados.',
-    '2. Clique em Import e selecione GameContent.csv.',
-    '3. Escolha DataTable e use FDevForgeGameContentRow como Row Type.',
-    '4. Abra a tabela e confira as linhas importadas.',
+    'RESULTADO',
+    '- Modelos (GLB, FBX e OBJ) e imagens (PNG, JPG, JPEG, TGA e BMP) sao importados para /Game/DevForge/Assets/.',
+    '- O script cria ou atualiza /Game/DevForge/Data/DT_DevForgeGameContent.',
+    '- ModelAsset, ImageAsset e GenerationBaseImageAsset recebem referencias soft quando o asset correspondente e importado.',
+    '- IDs originais do DevForge permanecem nas colunas ModelAssetId, ImageAssetId e GenerationBaseImageAssetId.',
+    '- O CSV resolvido fica em Saved/DevForgeImport/GameContent_Resolved.csv.',
     '',
-    'CUIDADOS IMPORTANTES',
-    '- A primeira coluna Name cria o identificador de cada linha e termina com parte do ID estável do DevForge.',
-    '- Os cabeçalhos correspondem às propriedades UPROPERTY do header C++.',
-    '- Campos numéricos opcionais são exportados como zero.',
-    '- ModelAssetId e ImageAssetId são IDs do DevForge, não referências automáticas a UObjects nem caminhos /Game/.',
-    '- Use AssetMapping.csv para localizar os arquivos e importar os modelos/imagens ao Content Browser.',
-    '- A ligação automática a Static Mesh, Texture ou Soft Object exigirá um futuro importador/plugin da Unreal.',
-    '- AssetFolder é o caminho virtual do DevForge, não um diretório /Game/ criado automaticamente.',
-    '- Balanceamento, inventário, equipagem e fórmulas de gameplay continuam sob responsabilidade do jogo.',
+    'CUIDADOS',
+    '- O script nao apaga nem substitui assets existentes. Ao repetir a importacao, reutiliza meshes e texturas encontrados nas pastas por ID.',
+    '- Arquivos nao suportados pelo importador desta versao sao ignorados; consulte os avisos no Output Log.',
+    '- GLB usa o Interchange. Os plugins InterchangeEditor e InterchangeFramework sao habilitados pelo script.',
+    '- A importacao cria os dados e as referencias; nao cria Blueprint de item, inventario, equipagem ou logica de gameplay.',
+    '- O script atualiza uma copia de backup do .uproject antes de habilitar plugins.',
     '',
-    'VERSÃO DO FORMATO: 1',
-    'FLUXO: DataTable com FTableRowBase.',
+    'VERSAO DO FORMATO: 2',
     ''
   ].join('\r\n');
 }
-
 function contentTypeFor(fileName, fallback = 'application/octet-stream') {
   return MIME_TYPES[path.extname(fileName).toLowerCase()] || fallback;
 }
@@ -1334,6 +1343,17 @@ async function handleApi(req, res, url) {
         fsp.writeFile(path.join(unrealDirectory, 'FDevForgeGameContentRow.h'), buildUnrealGameContentRowHeader(), 'utf8'),
         fsp.writeFile(path.join(unrealDirectory, 'README-IMPORT.txt'), buildUnrealImportReadme(), 'utf8')
       ]);
+
+      const unrealToolsDirectory = path.join(ROOT, 'Tools', 'Unreal');
+      await fsp.copyFile(
+        path.join(unrealToolsDirectory, 'ImportDevForgePackage.py'),
+        path.join(unrealDirectory, 'ImportDevForgePackage.py')
+      );
+      await fsp.cp(
+        path.join(unrealToolsDirectory, 'DevForgeImporter'),
+        path.join(unrealDirectory, 'plugin', 'DevForgeImporter'),
+        { recursive: true }
+      );
 
       await fsp.writeFile(
         path.join(packageDirectory, 'README.txt'),

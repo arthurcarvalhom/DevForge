@@ -1,34 +1,45 @@
-# Exportação para Unreal Engine 5
+# Exportacao e importacao para Unreal Engine 5.6
 
 ## Arquivos gerados
 
-A pasta `unreal/` dentro do ZIP contém:
+A pasta unreal/ dentro do ZIP contem:
+- GameContent.csv: dados dos itens e colunas de referencias soft.
+- FDevForgeGameContentRow.h: estrutura C++ derivada de FTableRowBase.
+- AssetMapping.csv: IDs, versoes e caminhos relativos dos arquivos exportados.
+- ImportDevForgePackage.py: instalador e importador automatizado.
+- plugin/DevForgeImporter/: plugin C++ que fornece o tipo de linha.
 
-- `GameContent.csv`: CSV para importar como DataTable.
-- `FDevForgeGameContentRow.h`: estrutura C++ correspondente às colunas.
-- `AssetMapping.csv`: IDs, versões e caminhos relativos dos arquivos exportados.
-- `README-IMPORT.txt`: instruções de importação.
+## Fluxo de importacao
 
-## Modelo da DataTable
+1. Extraia o ZIP inteiro. Preserve a relacao entre unreal/ e assets/.
+2. Abra o projeto C++ no Unreal Engine 5.6.
+3. Caso Execute Python Script nao apareca no menu File, habilite Python Editor Script Plugin em Edit > Plugins > Scripting e reinicie o Editor. O proprio script nao pode habilitar o recurso que o executa.
+4. No menu File, escolha Execute Python Script e selecione unreal/ImportDevForgePackage.py.
+5. Na primeira execucao, o script copia o plugin para Plugins/DevForgeImporter e habilita no .uproject as dependencias necessarias.
+6. Feche e abra novamente o projeto. Aceite a compilacao do plugin.
+7. Execute o mesmo script uma segunda vez. Os arquivos compativeis serao importados e a DataTable sera criada/atualizada.
 
-A primeira coluna é `Name`, usada como identificador da linha. As demais colunas têm os mesmos nomes das propriedades UPROPERTY de `FDevForgeGameContentRow`, que deriva de `FTableRowBase`.
+O script usa as APIs oficiais do Unreal Python para tarefas de importacao, criacao de assets e preenchimento de DataTable por CSV. Os plugins Python Editor Script, Editor Scripting Utilities e Interchange sao habilitados no projeto pelo proprio script.
 
-## Importação inicial
+## Resultado no Content Browser
 
-1. Feche o Unreal Editor.
-2. Copie `FDevForgeGameContentRow.h` para `Source/<SeuModulo>/Public/`.
-3. Compile o projeto C++ e abra novamente o editor.
-4. Importe `GameContent.csv` pelo Content Browser como DataTable.
-5. Selecione `FDevForgeGameContentRow` como Row Type.
+- Modelos GLB, FBX e OBJ: /Game/DevForge/Assets/Models/.
+- Imagens PNG, JPG, JPEG, TGA e BMP: /Game/DevForge/Assets/Images/.
+- DataTable: /Game/DevForge/Data/DT_DevForgeGameContent.
+- CSV de origem com referencias resolvidas: Saved/DevForgeImport/GameContent_Resolved.csv.
 
-## Limites
+A estrutura tem os campos ModelAsset (TSoftObjectPtr<UObject>), ImageAsset e GenerationBaseImageAsset (TSoftObjectPtr<UTexture2D>). O script preenche esses campos com os caminhos dos assets importados e mantem tambem os IDs de origem.
 
-- O CSV cria dados de DataTable; não cria Blueprint, Item Definition, Actor, inventário ou lógica de gameplay.
-- `ModelAssetId` e `ImageAssetId` são IDs do DevForge, não caminhos `/Game/` e não criam referências a Static Mesh/Texture automaticamente.
-- Use `AssetMapping.csv` e a pasta `assets/` para importar arquivos ao Content Browser e localizar seus IDs.
-- A associação a referências UAsset, a importação automática e o plugin para Unreal são próximas etapas.
-- Campos de requisitos opcionais são exportados como zero.
+## Seguranca e limites
 
-## Compatibilidade
+- O script faz backup do .uproject antes de alterar a lista de plugins.
+- Um plugin ja existente nao e sobrescrito. O script interrompe a instalacao se encontrar uma pasta de plugin incompleta.
+- Os assets nao sao apagados nem substituidos; ao repetir a importacao, meshes/texturas existentes nas pastas identificadas por ID sao reutilizados.
+- Arquivos sem suporte nesta versao sao ignorados e informados no Output Log.
+- O suporte GLB usa o Interchange. Modelos com dependencias externas no formato .gltf nao sao importados automaticamente nesta versao.
+- A DataTable nao cria automaticamente Blueprints, atores, inventario, equipagem ou logica de jogo.
+- A API Python do Unreal e experimental e so roda dentro do Editor.
 
-O formato segue o fluxo DataTable documentado pela Epic: linha derivada de `FTableRowBase`, cabeçalhos que correspondem às propriedades da struct e primeira coluna chamada `Name`.
+## Formato DataTable
+
+A primeira coluna e Name, usada como identificador de cada linha. Os demais cabecalhos correspondem as propriedades UPROPERTY da estrutura C++. O fluxo e compativel com DataTables baseadas em FTableRowBase.

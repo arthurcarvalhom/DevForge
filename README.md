@@ -1,4 +1,4 @@
-# DevForge — Preview 0.5.50
+# DevForge — Preview 0.5.51
 
 Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio**, o **Export Center** e a integração local com o ATLAS. O Game Content Studio pode gerar rascunhos de armas e armaduras por descrição ou ideia aleatória, mantendo conversas de geração separadas da conversa geral do assistente. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração das imagens de referência usa o ComfyUI local. A reconstrução 3D oferece dois motores locais: Modelado (ONNX/DirectML) e o TripoSR integrado ao ComfyUI. O Modelado usa a mesma família TripoSR com um runtime separado e não chama serviços em nuvem pelo DevForge.
 
@@ -12,6 +12,12 @@ Protótipo local de um workspace para desenvolvedores de jogos. A página inicia
 6. Para encerrar, clique duas vezes em `ENCERRAR_DEVFORGE.bat`.
 
 O encerrador valida os processos e para somente o servidor DevForge e a instância do ComfyUI iniciada pelo próprio DevForge; instâncias do ComfyUI abertas manualmente, o ATLAS e outros processos Node.js não são encerrados. Os registros e logs ficam na pasta local `data/`. Não é necessário executar `npm install`.
+
+## Novidades 0.5.51
+- O ZIP do Export Center agora inclui o importador Unreal 5.6 e o plugin C++ DevForgeImporter.
+- Antes da primeira execucao, habilite Python Editor Script Plugin em Edit > Plugins > Scripting caso Execute Python Script nao apareca no menu File.
+- O script habilita dependencias, instala o plugin, importa modelos/imagens compativeis e cria/atualiza a DataTable.
+- A DataTable recebe referencias soft para modelos e texturas importados e preserva os IDs originais do DevForge.
 
 ## Novidades 0.5.50
 - O Export Center inclui um preset Unreal Engine 5 com `unreal/GameContent.csv` para DataTable, `FDevForgeGameContentRow.h`, `AssetMapping.csv` e instruções.

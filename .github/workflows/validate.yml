@@ -18,6 +18,13 @@ jobs:
         run: node --check src/server.js
       - name: Validate workspace syntax
         run: node --check public/app.js
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate Unreal importer Python syntax
+        run: python -m py_compile Tools/Unreal/ImportDevForgePackage.py tests/unreal-importer-smoke.py
+      - name: Test Unreal CSV reference resolution
+        run: python tests/unreal-importer-smoke.py
       - name: Run project export integration test
         shell: pwsh
         run: ./tests/export-smoke.ps1

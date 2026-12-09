@@ -129,10 +129,32 @@ try {
   $unrealHeaderPath = Join-Path $unrealFolder 'FDevForgeGameContentRow.h'
   $unrealMapPath = Join-Path $unrealFolder 'AssetMapping.csv'
   $unrealGuidePath = Join-Path $unrealFolder 'README-IMPORT.txt'
+  $unrealImporterPath = Join-Path $unrealFolder 'ImportDevForgePackage.py'
+  $pluginRoot = Join-Path $unrealFolder 'plugin\DevForgeImporter'
+  $pluginDescriptorPath = Join-Path $pluginRoot 'DevForgeImporter.uplugin'
+  $pluginHeaderPath = Join-Path $pluginRoot 'Source\DevForgeImporter\Public\FDevForgeGameContentRow.h'
   Assert-True (Test-Path $unrealCsvPath) 'O preset Unreal não incluiu GameContent.csv.'
   Assert-True (Test-Path $unrealHeaderPath) 'O preset Unreal não incluiu o header C++.'
   Assert-True (Test-Path $unrealMapPath) 'O preset Unreal não incluiu o mapa dos assets.'
   Assert-True (Test-Path $unrealGuidePath) 'O preset Unreal não incluiu as instruções.'
+  Assert-True (Test-Path $unrealImporterPath) 'O preset Unreal não incluiu o importador Python.'
+  Assert-True (Test-Path $pluginDescriptorPath) 'O preset Unreal não incluiu o plugin C++.'
+  Assert-True (Test-Path $pluginHeaderPath) 'O plugin Unreal não incluiu a estrutura C++ da DataTable.'
+
+  $pluginDescriptor = Get-Content $pluginDescriptorPath -Raw | ConvertFrom-Json
+  Assert-True ($pluginDescriptor.Modules[0].Name -eq 'DevForgeImporter') 'O plugin Unreal está com módulo incorreto.'
+  $pluginHeader = Get-Content $pluginHeaderPath -Raw
+  Assert-True ($pluginHeader.Contains('TSoftObjectPtr<UObject> ModelAsset')) 'A estrutura não declara a referência soft do modelo.'
+  Assert-True ($pluginHeader.Contains('TSoftObjectPtr<UTexture2D> ImageAsset')) 'A estrutura não declara a referência soft da imagem.'
+  $unrealHeader = Get-Content $unrealHeaderPath -Raw
+  Assert-True ($unrealHeader.Contains('FTableRowBase')) 'O header exportado não deriva de FTableRowBase.'
+  Assert-True ($unrealHeader.Contains('TSoftObjectPtr<UObject> ModelAsset')) 'O header exportado não declara a referência soft do modelo.'
+  $normalizedPluginHeader = $pluginHeader.Replace(([string][char]13 + [string][char]10), [string][char]10)
+  $normalizedExportHeader = $unrealHeader.Replace(([string][char]13 + [string][char]10), [string][char]10)
+  Assert-True ($normalizedPluginHeader -eq $normalizedExportHeader) 'O header do plugin difere do header exportado.'
+  $importerSource = Get-Content $unrealImporterPath -Raw
+  Assert-True ($importerSource.Contains('fill_from_csv_file')) 'O importador não cria/preenche a DataTable.'
+  Assert-True ($importerSource.Contains('import_asset_tasks')) 'O importador não usa tarefas de importação de assets.'
 
   $unrealRows = @(Import-Csv -Path $unrealCsvPath -Delimiter ',' -Encoding utf8)
   Assert-True ($unrealRows.Count -eq 1) 'O CSV da Unreal não tem uma linha por item.'
@@ -141,9 +163,11 @@ try {
   Assert-True ([double]::Parse($unrealRows[0].Damage, [Globalization.CultureInfo]::InvariantCulture) -eq 42) 'O dano não foi exportado corretamente.'
   Assert-True ($unrealRows[0].ModelAssetId -eq $modelAsset.id) 'O CSV da Unreal perdeu o ID do modelo.'
   Assert-True ($unrealRows[0].ImageAssetId -eq $imageAsset.id) 'O CSV da Unreal perdeu o ID da imagem.'
+  Assert-True ($unrealRows[0].PSObject.Properties.Name -contains 'ModelAsset') 'O CSV da Unreal nao incluiu ModelAsset.'
+  Assert-True ($unrealRows[0].PSObject.Properties.Name -contains 'GenerationBaseImageAsset') 'O CSV da Unreal nao incluiu GenerationBaseImageAsset.'
 
   $unrealHeader = Get-Content $unrealHeaderPath -Raw
-  Assert-True ($unrealHeader.Contains('struct FDevForgeGameContentRow : public FTableRowBase')) 'O header Unreal não deriva de FTableRowBase.'
+  Assert-True ($unrealHeader.Contains('struct DEVFORGEIMPORTER_API FDevForgeGameContentRow : public FTableRowBase')) 'O header Unreal não deriva de FTableRowBase.'
   Assert-True ($unrealHeader.Contains('float Damage')) 'O header Unreal não declara o campo Damage.'
   Assert-True ($unrealHeader.Contains('FString ModelAssetId')) 'O header Unreal não declara o campo ModelAssetId.'
 
