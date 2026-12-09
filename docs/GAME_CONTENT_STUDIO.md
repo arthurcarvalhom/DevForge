@@ -64,7 +64,7 @@ O Asset Manager também oferece navegação pelas pastas virtuais dos arquivos. 
 - O workflow inicial usa resolução geométrica 128 e blocos menores para reduzir a pressão de memória. A qualidade e a velocidade dependem do DirectML e da memória disponível.
 - O GLB é salvo como asset separado em `Modelo 3D`, associado a `linkedAssetId`, com histórico de versões e referência de origem. A imagem original permanece intacta.
 - O nó comunitário TripoSR e os pesos do modelo são instalados localmente. O modelo TripoSR é publicado sob licença MIT; o nó ComfyUI utilizado possui licença GPL-3.0.
-- A primeira reconstrução pode baixar pesos auxiliares públicos do DINO ViT-B/16 pelo Hugging Face. Isso é download de modelos, não uma chamada de API de geração.
+- A primeira reconstrução pode baixar o arquivo público de configuração do DINO ViT-B/16 pelo Hugging Face; os pesos do modelo TripoSR estão no arquivo `model.ckpt` já instalado. Isso é download de arquivos públicos, não uma chamada de API de geração.
 
 ### Instalação do gerador 3D
 
