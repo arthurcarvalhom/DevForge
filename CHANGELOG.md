@@ -1,3 +1,7 @@
+# 0.5.35 — 09/12/2026
+
+- Corrigida a normalização do nome de arquivo temporário usado pelo workflow img2img. Nenhuma mudança nos prompts, na composição ou no fluxo das luvas.
+
 # 0.5.34 — 09/12/2026
 
 - Corrigidos os índices de saída dos nós CLIPTextEncode no workflow img2img para espada. O condicionamento positivo e negativo agora chega corretamente ao KSampler.

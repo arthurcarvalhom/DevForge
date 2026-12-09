@@ -22,7 +22,7 @@ loadEnv(path.join(ROOT, '.env'));
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
-const APP_VERSION = '0.5.34';
+const APP_VERSION = '0.5.35';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -812,7 +812,7 @@ async function uploadImageToComfyUI(imageBuffer, fileName, mimeType) {
 
 function buildComfyUIImageToImageWorkflow(prompt, negativePrompt, itemName, sourceImage) {
   const seed = Math.floor(Math.random() * 4294967295);
-  const filePrefix = 'DevForge/' + safeFileName(itemName).replace(/\\s+/g, '_');
+  const filePrefix = 'DevForge/' + safeFileName(itemName).replace(/\s+/g, '_');
   const sourceName = [sourceImage.subfolder, sourceImage.name].filter(Boolean).join('/');
   return {
     '1': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: COMFYUI_CHECKPOINT_NAME } },

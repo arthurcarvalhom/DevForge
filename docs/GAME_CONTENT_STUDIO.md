@@ -1,8 +1,12 @@
+## Ajuste de arquivo temporário (0.5.35)
+
+- Corrigida a normalização de espaços no nome de arquivo enviado ao ComfyUI no fluxo img2img.
+
 ## Correção do workflow img2img (0.5.34)
 
 - Ajustados os índices de saída dos nós CLIPTextEncode usados pelo KSampler. O restante do fluxo, a imagem-base, a intensidade de alteração e os prompts de outras categorias permanecem inalterados.
 
-# Game Content Studio — versão 0.5.34
+# Game Content Studio — versão 0.5.35
 
 ## Geração de espada por imagem-base (0.5.33)
 
