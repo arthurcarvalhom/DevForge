@@ -1,6 +1,6 @@
-# DevForge — Preview 0.5.5
+# DevForge — Preview 0.5.6
 
-Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio** e a integração local com o ATLAS. O Game Content Studio pode gerar rascunhos de armas e armaduras por descrição ou ideia aleatória, mantendo conversas de geração separadas da conversa geral do assistente. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração de referências usa o ComfyUI local por padrão, com Stability AI opcional.
+Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio** e a integração local com o ATLAS. O Game Content Studio pode gerar rascunhos de armas e armaduras por descrição ou ideia aleatória, mantendo conversas de geração separadas da conversa geral do assistente. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração de referências usa exclusivamente o ComfyUI local. A geração 3D local está em preparação; o DevForge não depende de APIs pagas.
 
 ## Executar no Windows
 
@@ -12,17 +12,12 @@ Protótipo local de um workspace para desenvolvedores de jogos. A página inicia
 
 O encerrador valida o caminho do processo e para somente o servidor iniciado pelo próprio DevForge; ele não encerra o ATLAS nem outros processos Node.js. Os registros e logs ficam na pasta local `data/`. Não é necessário executar `npm install`.
 
-## Novidades 0.5.5
+## Novidades 0.5.6
 
-- Os controles de imagem de referência e modelo 3D foram separados. Gerar o modelo 3D usa a imagem de referência já salva, sem alterá-la.
-- Stable Fast 3D e SPAR3D podem gerar um GLB a partir da imagem; o arquivo é salvo como asset 3D vinculado, com histórico de versões.
-- A geração em nuvem usa `COMFY_API_KEY`; a antiga `STABILITY_API_KEY` é mantida apenas como compatibilidade de migração.
-- O status do ComfyUI diferencia servidor fechado e checkpoint ausente; o checkpoint pode ser detectado automaticamente.
-
-- O DevForge monta e envia automaticamente workflows ao ComfyUI local para gerar imagens com a GPU DirectML configurada no computador.
-- A opção local é o padrão e não consome créditos por imagem. A Stability AI permanece como alternativa em nuvem, selecionada explicitamente e com confirmação de uso de créditos.
-- As imagens retornadas são salvas como assets do projeto e associadas ao item do Game Content Studio, preservando versões anteriores.
-- O painel verifica se o ComfyUI está ativo e se o checkpoint configurado está disponível.
+- Removidas da interface e do backend todas as opções e chamadas de geração por APIs de terceiros.
+- A geração de imagens de referência usa somente o ComfyUI local, sem chave de API e sem créditos.
+- A integração 3D local continua em preparação e não chama serviços externos.
+- A referência aprovada será a entrada do futuro gerador 3D local; imagem e modelo continuam sendo assets separados.
 
 ## Novidades 0.5.3
 
@@ -163,6 +158,6 @@ O servidor escuta somente em `127.0.0.1`. Esta versão é um protótipo local de
 - [Histórico de versões](CHANGELOG.md)
 
 
-## Geração de imagem de referência (0.5.4)
+## Geração local de referência e preparação do 3D (0.5.6)
 
-A geração da imagem de referência permite escolher ComfyUI local ou Stable Image Core em nuvem. Separadamente, o botão de modelo 3D envia a imagem de referência salva para Stable Fast 3D ou SPAR3D e recebe um GLB. A imagem original não é substituída. A API em nuvem usa `COMFY_API_KEY` e `COMFY_API_BASE_URL`; `STABILITY_API_KEY` é mantida temporariamente como chave legada durante a migração. As gerações 3D em nuvem podem consumir créditos e sempre pedem confirmação.
+A imagem de referência é gerada exclusivamente no ComfyUI local, usando a GPU DirectML disponível no computador. Não há seletor de provedor em nuvem nem chaves de API. A geração 3D é uma etapa separada: a referência salva será a entrada do gerador 3D local quando a integração compatível com este computador estiver pronta. Até lá, o botão informa que a função está em preparação e nenhuma chamada externa é feita.
