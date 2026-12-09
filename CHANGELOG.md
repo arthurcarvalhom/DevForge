@@ -1,3 +1,9 @@
+# 0.5.31 — 09/12/2026
+
+- Espada: reforçado o cabo como uma empunhadura cilíndrica revestida por tiras de couro escuro enroladas em espiral, com textura fosca, visualmente distinta do aço polido da lâmina, guarda e pomo.
+- Simplificado o acabamento da espada com proporções clássicas, fuller discreto e decoração contida. Incluídas exclusões para empunhadura de metal sem revestimento.
+- Prompt das luvas de ferro e espinhos não foi alterado.
+
 # 0.5.30 — 09/12/2026
 
 - Espada: removida a contradição que excluía genericamente objetos/tiras de couro, o que também podia inibir a empunhadura revestida. O punho é solicitado como peça grossa, visível, com cerca de 20% do comprimento, entre guarda e pomo.

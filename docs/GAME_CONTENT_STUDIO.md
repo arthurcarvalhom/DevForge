@@ -1,4 +1,10 @@
-# Game Content Studio — versão 0.5.30
+# Game Content Studio — versão 0.5.31
+
+## Empunhadura de couro e acabamento clássico (0.5.31)
+
+- Cabo da espada pedido como cilindro revestido por tiras de couro escuro em espiral, com textura fosca e contraste com o aço polido da lâmina, guarda e pomo.
+- A espada usa proporções clássicas, decoração discreta e fuller sutil; são excluídas empunhaduras de metal sem revestimento.
+- O prompt das luvas de ferro espinhoso permanece inalterado.
 
 ## Correção da empunhadura da espada (0.5.30)
 
