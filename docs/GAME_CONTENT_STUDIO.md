@@ -1,6 +1,15 @@
-# Game Content Studio — versão 0.5.14
+# Game Content Studio — versão 0.5.15
 
 O módulo cadastra dados de gameplay sem misturá-los aos arquivos do Asset Manager.
+
+## Reconstrução 3D local (0.5.15)
+
+- A imagem de referência continua sendo gerada e aprovada pelo ComfyUI. Ela é a entrada dos motores 3D e não é substituída pelo GLB.
+- **Modelado local — ONNX/DirectML:** opção recomendada quando instalado. O DevForge chama `%LOCALAPPDATA%\\Programs\\Modelado\\modelado-cli.exe` por linha de comando. O instalador fica em `INSTALAR_MODELADO_3D.bat`; o primeiro uso baixa aproximadamente 1 GB de modelos para uso local.
+- **ComfyUI local — TripoSR:** alternativa já existente, mantida para comparar resultados.
+- O Modelado executa a reconstrução TripoSR convertida para ONNX, com DirectML quando disponível e CPU como alternativa. Não é um modelo de IA diferente do TripoSR; a diferença principal é o runtime e a configuração da reconstrução.
+- O DevForge chama somente o comando local `object` do Modelado. Não chama os comandos `cloud`, não utiliza chaves/API e não envia a referência a serviços externos.
+- Os arquivos intermediários são criados em uma pasta temporária e removidos ao final. O GLB é versionado e salvo separadamente no Asset Manager.
 
 ## Disponível nesta versão
 
