@@ -1,3 +1,10 @@
+# 0.5.48 — 09/12/2026
+
+- Corrigida a regressão do fechamento 3×3 global da 0.5.47: o reparo 3×3 agora é aplicado somente à faixa geométrica estimada da lâmina, sem modificar guarda, cabo, pomo ou fundo externo.
+- O perfil da lâmina usa uma faixa de amostragem vertical mais precisa (±7,5% da altura), aceita colunas com dois pixels reconhecidos, usa percentis 5/95 e suavização de 5 amostras para recuperar pequenas falhas sem incorporar fragmentos distantes.
+- O alpha mantém antialiasing externo, mas todos os pixels reconhecidos como parte da espada são forçados a opacidade total, evitando transparência parcial sobre os metais.
+- Mantidos prompt, denoise 0,42, CFG 5,2, 22 passos e resolução 640×384. O separador genérico e a configuração das luvas não foram alterados.
+
 # 0.5.47 — 09/12/2026
 
 - Adicionado fechamento morfológico final 3×3 na máscara alfa especializada da espada para selar microporos e pequenas rachaduras diagonais residuais de 1–2 pixels.

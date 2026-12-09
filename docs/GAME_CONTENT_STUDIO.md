@@ -1,3 +1,10 @@
+## Correção final e localizada da máscara da espada (0.5.48)
+
+- O fechamento 3×3 que havia sido aplicado ao objeto inteiro na 0.5.47 foi removido. Ele agora atua apenas na região geométrica da lâmina entre a ponta e a guarda.
+- O perfil é estimado numa faixa de ±7,5% da altura, aceita colunas com pelo menos dois pixels reconhecidos, usa percentis 5/95 e suavização de cinco amostras. Isso reconstrói falhas curtas sem usar fragmentos de fundo afastados como bordas.
+- A máscara continua preservando o cabo, a guarda e o pomo; pixels selecionados como espada ficam totalmente opacos. O suavizado é mantido somente fora da seleção.
+- Prompt, denoise 0,42, CFG 5,2, 22 passos e 640×384 são preservados. O separador genérico e o fluxo das luvas permanecem iguais.
+
 ## Selagem final de microporos na espada (0.5.47)
 
 - Acrescentado fechamento morfológico 3×3 após os fechamentos horizontal 5×15 e vertical 9×3 para fechar os últimos microporos e pequenas rachaduras diagonais na máscara alfa.
@@ -92,7 +99,7 @@
 
 - Ajustados os índices de saída dos nós CLIPTextEncode usados pelo KSampler. O restante do fluxo, a imagem-base, a intensidade de alteração e os prompts de outras categorias permanecem inalterados.
 
-# Game Content Studio — versão 0.5.47
+# Game Content Studio — versão 0.5.48
 
 ## Geração de espada por imagem-base (0.5.33)
 

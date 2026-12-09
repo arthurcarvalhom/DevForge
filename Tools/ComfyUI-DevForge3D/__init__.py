@@ -294,8 +294,9 @@ class DevForgeIsolateSword(DevForgeIsolateObject):
         # transparent notches; interpolate the upper/lower blade edges across
         # short missing runs, stopping before the crossguard.
         if guard_peak >= max(20, int(height * 0.10)):
-            blade_y_top = max(0, center_y - int(height * 0.10))
-            blade_y_bottom = min(height, center_y + int(height * 0.10))
+            # Keep profile fitting close to the blade; avoid nearby background fragments.
+            blade_y_top = max(0, center_y - int(height * 0.075))
+            blade_y_bottom = min(height, center_y + int(height * 0.075) + 1)
             blade_object_y, blade_object_x = np.where(
                 foreground[blade_y_top:blade_y_bottom, :] > 0
             )
@@ -311,12 +312,12 @@ class DevForgeIsolateSword(DevForgeIsolateObject):
                     sample_bottom = []
                     for column in range(blade_roi.shape[1]):
                         rows = np.flatnonzero(blade_roi[:, column])
-                        if rows.size >= 3:
+                        if rows.size >= 2:
                             sample_x.append(column)
-                            sample_top.append(float(np.percentile(rows, 10)))
-                            sample_bottom.append(float(np.percentile(rows, 90)))
+                            sample_top.append(float(np.percentile(rows, 5)))
+                            sample_bottom.append(float(np.percentile(rows, 95)))
 
-                    min_samples = max(12, int(blade_roi.shape[1] * 0.18))
+                    min_samples = max(10, int(blade_roi.shape[1] * 0.12))
                     if len(sample_x) >= min_samples:
                         all_x = np.arange(blade_roi.shape[1], dtype=np.float32)
                         top_profile = np.interp(all_x, sample_x, sample_top)
@@ -324,14 +325,14 @@ class DevForgeIsolateSword(DevForgeIsolateObject):
 
                         # Smooth only the estimated edge profile. This bridges
                         # clear holes without making the blade silhouette jagged.
-                        smooth_kernel = np.ones(9, dtype=np.float32) / 9.0
+                        smooth_kernel = np.ones(5, dtype=np.float32) / 5.0
                         top_profile = np.convolve(
-                            np.pad(top_profile, (4, 4), mode="edge"),
+                            np.pad(top_profile, (2, 2), mode="edge"),
                             smooth_kernel,
                             mode="valid",
                         )
                         bottom_profile = np.convolve(
-                            np.pad(bottom_profile, (4, 4), mode="edge"),
+                            np.pad(bottom_profile, (2, 2), mode="edge"),
                             smooth_kernel,
                             mode="valid",
                         )
@@ -346,6 +347,20 @@ class DevForgeIsolateSword(DevForgeIsolateObject):
                                 blade_left + column,
                             ] = 1
 
+                    # Seal tiny gaps only inside the measured blade corridor.
+                    # This does not modify the guard, leather grip, pommel or outer backdrop.
+                    blade_region = foreground[
+                        blade_y_top:blade_y_bottom, blade_left:blade_end
+                    ]
+                    foreground[
+                        blade_y_top:blade_y_bottom, blade_left:blade_end
+                    ] = cv2.morphologyEx(
+                        blade_region,
+                        cv2.MORPH_CLOSE,
+                        np.ones((3, 3), dtype=np.uint8),
+                        iterations=1,
+                    )
+
         # Close small gaps in both directions. The blade is a thin horizontal
         # object, so a wider horizontal kernel repairs missing metal strips;
         # a smaller vertical kernel repairs short transparent scratches.
@@ -356,12 +371,6 @@ class DevForgeIsolateSword(DevForgeIsolateObject):
         foreground = cv2.morphologyEx(
             foreground, cv2.MORPH_CLOSE, np.ones((9, 3), dtype=np.uint8), iterations=1
         )
-        # Final gentle 3x3 close seals the last one- or two-pixel pinholes and
-        # diagonal cracks left by metal reflections, with minimal silhouette change.
-        foreground = cv2.morphologyEx(
-            foreground, cv2.MORPH_CLOSE, np.ones((3, 3), dtype=np.uint8), iterations=1
-        )
-
         # Fill enclosed transparent holes inside the weapon silhouette. The
         # outside background is flood-filled from a corner, so only interior
         # gaps in the blade/guard/grip are restored to opaque foreground.
@@ -388,6 +397,8 @@ class DevForgeIsolateSword(DevForgeIsolateObject):
         alpha = cv2.GaussianBlur(
             foreground.astype(np.float32), (3, 3), 0.6
         )
+        # Selected sword pixels stay fully opaque; only the external edge is antialiased.
+        alpha[foreground > 0] = 1.0
         return np.clip(alpha, 0.0, 1.0)
 
     def isolate(self, image, mask=None):
