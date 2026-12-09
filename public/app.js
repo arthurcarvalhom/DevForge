@@ -13,6 +13,9 @@ const state = {
   modelGenerationConfigured: false,
   modelGenerationAvailable: false,
   modelGenerationMessage: '',
+  modeladoGenerationAvailable: false,
+  modeladoGenerationMessage: '',
+  modelGenerationEngineInitialized: false,
   modelGenerationBusy: false,
   referenceImageGenerationRequestId: 0,
   contentAiSessionKey: '',
@@ -392,24 +395,38 @@ function syncReferenceImageProviderControls() {
 function syncModelGenerationControls() {
   const button = $('#game-content-model-generate');
   const status = $('#game-content-model-status');
-  if (!button || !status) return;
+  const engine = $('#game-content-model-engine');
+  if (!button || !status || !engine) return;
   const itemId = $('#game-content-detail-edit')?.dataset.contentEdit;
   const item = state.gameContent.find(entry => entry.id === itemId);
   const hasReference = Boolean(item?.linkedImageAssetId);
-  state.modelGenerationConfigured = state.modelGenerationAvailable === true;
+  const selectedEngine = engine.value === 'comfyui' ? 'comfyui' : 'modelado';
+  const selectedAvailable = selectedEngine === 'modelado'
+    ? state.modeladoGenerationAvailable
+    : state.modelGenerationAvailable;
+  const selectedMessage = selectedEngine === 'modelado'
+    ? state.modeladoGenerationMessage
+    : state.modelGenerationMessage;
+  state.modelGenerationConfigured = selectedAvailable === true;
   button.disabled = !state.modelGenerationConfigured || !hasReference || state.modelGenerationBusy || state.referenceImageGenerationBusy;
   const provider = $('#game-content-model-provider');
   if (provider) {
-    provider.textContent = state.modelGenerationConfigured ? 'COMFYUI LOCAL · TRIPOSR PRONTO' : 'COMFYUI LOCAL · 3D NÃO INSTALADO';
-    provider.classList.toggle('is-ready', state.modelGenerationConfigured);
+    provider.textContent = selectedEngine === 'modelado'
+      ? (selectedAvailable ? 'MODELADO LOCAL · DIRECTML PRONTO' : 'MODELADO LOCAL · NÃO INSTALADO')
+      : (selectedAvailable ? 'COMFYUI LOCAL · TRIPOSR PRONTO' : 'COMFYUI LOCAL · 3D NÃO INSTALADO');
+    provider.classList.toggle('is-ready', selectedAvailable === true);
   }
   if (state.modelGenerationBusy) return;
   if (!hasReference) {
-    status.textContent = 'Gere ou associe primeiro uma imagem de referência. Ela será a entrada do TripoSR local.';
-  } else if (!state.modelGenerationConfigured) {
-    status.textContent = state.modelGenerationMessage || 'Execute INSTALAR_3D_LOCAL.bat, reinicie o ComfyUI e o DevForge para habilitar o TripoSR local.';
+    status.textContent = 'Gere e aprove primeiro uma imagem no ComfyUI. O motor 3D selecionado receberá essa imagem sem alterá-la.';
+  } else if (!selectedAvailable) {
+    status.textContent = selectedMessage || (selectedEngine === 'modelado'
+      ? 'Instale o Modelado com INSTALAR_MODELADO_3D.bat para habilitar a reconstrução 3D independente.'
+      : 'O TripoSR do ComfyUI não está pronto. Confira a instalação local do gerador 3D.');
   } else {
-    status.textContent = 'Pronto. O TripoSR vai reconstruir um modelo 3D a partir da imagem de referência aprovada, usando o ComfyUI local.';
+    status.textContent = selectedEngine === 'modelado'
+      ? 'Pronto. O Modelado receberá a referência aprovada e criará um GLB local via ONNX/DirectML. Na primeira execução, os modelos serão baixados.'
+      : 'Pronto. O TripoSR do ComfyUI receberá a referência aprovada e criará um GLB local.';
   }
 }
 
@@ -422,6 +439,13 @@ async function refreshReferenceImageProviderStatus() {
     state.referenceImageLocalCheckpointAvailable = result.local?.checkpointAvailable ?? null;
     state.modelGenerationAvailable = result.modelGeneration?.available === true;
     state.modelGenerationMessage = result.modelGeneration?.message || 'O TripoSR local ainda não está disponível.';
+    state.modeladoGenerationAvailable = result.modeladoGeneration?.available === true;
+    state.modeladoGenerationMessage = result.modeladoGeneration?.message || 'O Modelado local ainda não está disponível.';
+    const engine = $('#game-content-model-engine');
+    if (engine && !state.modelGenerationEngineInitialized) {
+      engine.value = state.modeladoGenerationAvailable ? 'modelado' : 'comfyui';
+      state.modelGenerationEngineInitialized = true;
+    }
     syncReferenceImageProviderControls();
 
     let message;
@@ -443,7 +467,9 @@ async function refreshReferenceImageProviderStatus() {
     state.referenceImageLocalConnected = false;
     state.referenceImageLocalCheckpointAvailable = null;
     state.modelGenerationAvailable = false;
-    state.modelGenerationMessage = 'Não foi possível verificar o gerador 3D local.';
+    state.modelGenerationMessage = 'Não foi possível verificar o TripoSR do ComfyUI.';
+    state.modeladoGenerationAvailable = false;
+    state.modeladoGenerationMessage = 'Não foi possível verificar o Modelado local.';
     syncReferenceImageProviderControls();
     const message = 'Não foi possível consultar o ComfyUI local. Confira se o DevForge está aberto e tente novamente.';
     if (detailStatus) detailStatus.textContent = message;
@@ -512,10 +538,14 @@ async function generateGameContentModel(itemId) {
     return;
   }
   if (state.modelGenerationBusy || state.referenceImageGenerationBusy) return;
-  if (!state.modelGenerationAvailable) {
+  const engine = $('#game-content-model-engine')?.value === 'comfyui' ? 'comfyui' : 'modelado';
+  const available = engine === 'modelado' ? state.modeladoGenerationAvailable : state.modelGenerationAvailable;
+  const message = engine === 'modelado' ? state.modeladoGenerationMessage : state.modelGenerationMessage;
+  if (!available) {
     await refreshReferenceImageProviderStatus();
-    if (!state.modelGenerationAvailable) {
-      toast(state.modelGenerationMessage || 'O TripoSR local ainda não está pronto.', 'error');
+    const refreshedAvailable = engine === 'modelado' ? state.modeladoGenerationAvailable : state.modelGenerationAvailable;
+    if (!refreshedAvailable) {
+      toast(message || (engine === 'modelado' ? 'O Modelado local ainda não está pronto.' : 'O TripoSR local ainda não está pronto.'), 'error');
       return;
     }
   }
@@ -525,15 +555,17 @@ async function generateGameContentModel(itemId) {
   state.modelGenerationBusy = true;
   button.disabled = true;
   button.textContent = 'Gerando modelo 3D...';
-  status.textContent = 'Enviando a referência aprovada ao TripoSR no ComfyUI local. Em 8 GB de RAM, o processamento pode demorar; não execute outra geração ao mesmo tempo.';
+  status.textContent = engine === 'modelado'
+    ? 'Enviando a referência aprovada ao Modelado local. O primeiro uso baixa os modelos necessários; feche ATLAS e outros programas pesados.'
+    : 'Enviando a referência aprovada ao TripoSR no ComfyUI local. Em 8 GB de RAM, feche outros programas durante a geração.';
   try {
-    await api('/api/game-content/' + encodeURIComponent(itemId) + '/generate-model', {
+    await api('/api/game-content/' + encodeURIComponent(itemId) + '/generate-model?provider=' + engine, {
       method: 'POST'
     });
     await Promise.all([loadAssets(), loadGameContent()]);
     $('#game-content-detail-modal').close();
     openGameContentDetails(itemId);
-    toast('Modelo 3D local gerado e salvo no Asset Manager. A imagem de referência original foi preservada.');
+    toast((engine === 'modelado' ? 'Modelo 3D gerado pelo Modelado' : 'Modelo 3D gerado pelo ComfyUI/TripoSR') + ' e salvo no Asset Manager. A imagem de referência original foi preservada.');
   } catch (error) {
     status.textContent = error.message;
     toast(error.message, 'error');
@@ -1674,6 +1706,7 @@ function bindEvents() {
   $('#game-content-image-item').addEventListener('change', () => {
     syncReferenceImageProviderControls();
   });
+  $('#game-content-model-engine').addEventListener('change', syncModelGenerationControls);
   $('#game-content-model-generate').addEventListener('click', () => {
     const itemId = $('#game-content-detail-edit').dataset.contentEdit;
     generateGameContentModel(itemId);
