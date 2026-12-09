@@ -1,4 +1,4 @@
-# Game Content Studio — versão 0.5.15
+# Game Content Studio — versão 0.5.16
 
 O módulo cadastra dados de gameplay sem misturá-los aos arquivos do Asset Manager.
 
@@ -11,7 +11,7 @@ O módulo cadastra dados de gameplay sem misturá-los aos arquivos do Asset Mana
 - O DevForge chama somente o comando local `object` do Modelado. Não chama os comandos `cloud`, não utiliza chaves/API e não envia a referência a serviços externos.
 - A medição publicada pelo projeto em outro PC indica aproximadamente 1,8 GB de RAM e 2,5 GB de VRAM no modo DirectML padrão; no modo CPU, cerca de 4,2 GB de RAM. O desempenho e o consumo exatos na RX 580/i7-870 ainda precisam ser testados.
 - Os arquivos intermediários são criados em uma pasta temporária e removidos ao final. O GLB é versionado e salvo separadamente no Asset Manager.
-- Antes da execução Modelado, o DevForge confere se a fila do ComfyUI está vazia e solicita que ele descarregue modelos da memória. Se houver geração 2D em andamento ou pendente, a reconstrução 3D é recusada até a fila ficar livre.
+- Antes da execução Modelado, o DevForge confere se a fila do ComfyUI está vazia, solicita a liberação dos modelos e executa uma prévia temporária de 8×8 pixels para acordar o worker ocioso e garantir que as flags de descarregamento sejam processadas. Se houver geração 2D em andamento ou pendente, a reconstrução 3D é recusada até a fila ficar livre.
 
 ## Disponível nesta versão
 
