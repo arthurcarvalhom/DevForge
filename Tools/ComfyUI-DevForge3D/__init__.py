@@ -174,6 +174,121 @@ class DevForgeIsolateObject:
         )
 
 
+class DevForgeIsolateSword(DevForgeIsolateObject):
+    """Sword-specific cutout that rejects broad studio backdrops and photo masks."""
+
+    @staticmethod
+    def _segment(rgb: np.ndarray) -> np.ndarray:
+        height, width = rgb.shape[:2]
+        if width < 48 or height < 48:
+            raise RuntimeError("A imagem da espada é pequena demais para separar o fundo.")
+
+        rgb8 = np.clip(rgb * 255.0, 0, 255).astype(np.uint8)
+        bgr = cv2.cvtColor(rgb8, cv2.COLOR_RGB2BGR)
+        lab = cv2.cvtColor(rgb8, cv2.COLOR_RGB2LAB).astype(np.float32)
+
+        # Estimate the studio backdrop from the image borders. Treat a close
+        # match as definite background, not probable background: GrabCut must
+        # not be allowed to turn a large dark backdrop into part of the sword.
+        border_size = max(3, int(min(width, height) * 0.045))
+        border_pixels = np.concatenate(
+            (
+                lab[:border_size, :, :].reshape(-1, 3),
+                lab[-border_size:, :, :].reshape(-1, 3),
+                lab[:, :border_size, :].reshape(-1, 3),
+                lab[:, -border_size:, :].reshape(-1, 3),
+            ),
+            axis=0,
+        )
+        background_color = np.median(border_pixels, axis=0)
+        border_variation = np.linalg.norm(border_pixels - background_color, axis=1)
+        color_tolerance = float(
+            np.clip(np.percentile(border_variation, 90) + 20.0, 26.0, 46.0)
+        )
+        background_distance = np.linalg.norm(
+            lab - background_color.reshape(1, 1, 3), axis=2
+        )
+
+        labels = np.full((height, width), cv2.GC_PR_BGD, dtype=np.uint8)
+        labels[background_distance > color_tolerance] = cv2.GC_PR_FGD
+        labels[background_distance <= color_tolerance] = cv2.GC_BGD
+
+        hard_border = max(2, int(min(width, height) * 0.025))
+        labels[:hard_border, :] = cv2.GC_BGD
+        labels[-hard_border:, :] = cv2.GC_BGD
+        labels[:, :hard_border] = cv2.GC_BGD
+        labels[:, -hard_border:] = cv2.GC_BGD
+
+        # This workflow is reserved for a catalog sword: keep GrabCut focused
+        # on the horizontal weapon band so an oval backdrop cannot survive as
+        # a second, oversized foreground object.
+        center_y = height // 2
+        half_band = max(16, int(height * 0.14))
+        labels[:max(0, center_y - half_band), :] = cv2.GC_BGD
+        labels[min(height, center_y + half_band):, :] = cv2.GC_BGD
+
+        # Seed the visible blade/guard/grip pixels along the central line.
+        # Dark leather is retained through its edge contrast and connection
+        # to the brighter blade and guard.
+        seed_half_height = max(3, int(height * 0.045))
+        seed_top = max(0, center_y - seed_half_height)
+        seed_bottom = min(height, center_y + seed_half_height + 1)
+        seed_region = background_distance[seed_top:seed_bottom, :]
+        foreground_seed = seed_region > color_tolerance + 3.0
+        labels[seed_top:seed_bottom, :][foreground_seed] = cv2.GC_FGD
+
+        background_model = np.zeros((1, 65), dtype=np.float64)
+        foreground_model = np.zeros((1, 65), dtype=np.float64)
+        try:
+            cv2.grabCut(
+                bgr,
+                labels,
+                None,
+                background_model,
+                foreground_model,
+                5,
+                cv2.GC_INIT_WITH_MASK,
+            )
+        except cv2.error as error:
+            raise RuntimeError(
+                "Não consegui separar a espada do fundo. A base precisa mostrar uma espada horizontal, centralizada e com contraste em relação ao fundo."
+            ) from error
+
+        foreground = np.where(
+            (labels == cv2.GC_FGD) | (labels == cv2.GC_PR_FGD),
+            1,
+            0,
+        ).astype(np.uint8)
+        foreground = cv2.morphologyEx(
+            foreground, cv2.MORPH_CLOSE, np.ones((3, 3), dtype=np.uint8), iterations=1
+        )
+
+        # A sword is one connected object. Keep its main component and discard
+        # any detached patches of backdrop that resemble foreground.
+        count, components, stats, _ = cv2.connectedComponentsWithStats(
+            foreground, connectivity=8
+        )
+        if count > 1:
+            largest_component = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+            foreground = (components == largest_component).astype(np.uint8)
+
+        coverage = float(foreground.mean())
+        if coverage < 0.004 or coverage > 0.30:
+            raise RuntimeError(
+                "A máscara da espada não ficou confiável (fundo ainda misturado). A geração foi interrompida para evitar outra imagem com o fundo da base."
+            )
+
+        alpha = cv2.GaussianBlur(
+            foreground.astype(np.float32), (3, 3), 0.6
+        )
+        return np.clip(alpha, 0.0, 1.0)
+
+    def isolate(self, image, mask=None):
+        # Ignore an embedded photo mask: a broad opaque backdrop can be stored
+        # in that channel. Re-segment the RGB sword with the strict sword prior.
+        return super().isolate(image[..., :3], mask=None)
+
+
 class DevForgeSaveMeshGLB:
     """Export a TripoSR mesh as a GLB file for DevForge."""
 
@@ -297,10 +412,12 @@ class DevForgeSaveMeshGLB:
 
 NODE_CLASS_MAPPINGS = {
     "DevForgeIsolateObject": DevForgeIsolateObject,
+    "DevForgeIsolateSword": DevForgeIsolateSword,
     "DevForgeSaveMeshGLB": DevForgeSaveMeshGLB,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
     "DevForgeIsolateObject": "DevForge · Isolar objeto (fundo transparente)",
+    "DevForgeIsolateSword": "DevForge · Isolar espada (fundo transparente)",
     "DevForgeSaveMeshGLB": "DevForge · Salvar modelo GLB",
 }

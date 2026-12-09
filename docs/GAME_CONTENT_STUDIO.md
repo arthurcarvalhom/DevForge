@@ -1,3 +1,12 @@
+## Separador específico de espada e bloqueio de máscara contaminada (0.5.43)
+
+- Adicionado DevForgeIsolateSword, separado do algoritmo genérico usado por armaduras e demais itens.
+- A cor estimada do fundo é marcada como fundo definitivo; antes, o GrabCut podia reclassificar uma área de cenário como parte do objeto.
+- A segmentação é restrita à faixa central horizontal esperada da espada, mantém o componente principal e descarta fragmentos desconectados.
+- Máscaras com cobertura superior a 30% são rejeitadas; a geração é interrompida com uma mensagem em vez de produzir outra imagem com o fundo da base.
+- O workflow usa o separador especializado antes da codificação VAE e após a geração. O nó genérico das outras categorias não muda.
+- O inicializador copia a versão atual do nó Python para custom_nodes/ComfyUI-DevForge-TripoSR/devforge_glb.py; o ComfyUI precisa ser reiniciado para carregá-la. Nenhum novo modelo ou pacote Python.
+
 ## Separação do fundo e nova interpretação da espada (0.5.42)
 
 - Antes do img2img, o DevForge usa o nó de isolamento OpenCV/GrabCut que já integra a instalação local para separar a espada da imagem-base.
@@ -57,7 +66,7 @@
 
 - Ajustados os índices de saída dos nós CLIPTextEncode usados pelo KSampler. O restante do fluxo, a imagem-base, a intensidade de alteração e os prompts de outras categorias permanecem inalterados.
 
-# Game Content Studio — versão 0.5.42
+# Game Content Studio — versão 0.5.43
 
 ## Geração de espada por imagem-base (0.5.33)
 

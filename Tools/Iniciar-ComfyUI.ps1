@@ -21,8 +21,32 @@ function Test-ComfyUI {
 
 New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
 
+# Keep the installed DevForge ComfyUI node in sync with this repository.
+# The updated Python node is loaded on the next ComfyUI process start.
+$DevForgeNodeSource = Join-Path $ProjectRoot 'Tools\ComfyUI-DevForge3D\__init__.py'
+$DevForgeNodeFolder = Join-Path $ComfyRoot 'custom_nodes\ComfyUI-DevForge-TripoSR'
+$DevForgeNodeTarget = Join-Path $DevForgeNodeFolder 'devforge_glb.py'
+$DevForgeNodeUpdated = $false
+if ((Test-Path -LiteralPath $DevForgeNodeSource) -and (Test-Path -LiteralPath $DevForgeNodeFolder)) {
+    $sourceHash = (Get-FileHash -LiteralPath $DevForgeNodeSource -Algorithm SHA256).Hash
+    $targetHash = if (Test-Path -LiteralPath $DevForgeNodeTarget) {
+        (Get-FileHash -LiteralPath $DevForgeNodeTarget -Algorithm SHA256).Hash
+    } else {
+        ''
+    }
+    if ($sourceHash -ne $targetHash) {
+        Copy-Item -LiteralPath $DevForgeNodeSource -Destination $DevForgeNodeTarget -Force
+        $DevForgeNodeUpdated = $true
+        Write-Host 'Nó de isolamento de espada atualizado. O ComfyUI precisa reiniciar para carregar a correção.' -ForegroundColor Yellow
+    }
+}
+
 if (Test-ComfyUI) {
-    Write-Host 'ComfyUI já está aberto. Não iniciei outra instância.' -ForegroundColor Green
+    if ($DevForgeNodeUpdated) {
+        Write-Warning 'Feche e reinicie o ComfyUI para ativar o novo separador de espada.'
+    } else {
+        Write-Host 'ComfyUI já está aberto. Não iniciei outra instância.' -ForegroundColor Green
+    }
     return
 }
 

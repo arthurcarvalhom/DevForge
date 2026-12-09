@@ -1,3 +1,12 @@
+# 0.5.43 — 09/12/2026
+
+- Corrigida a falha que deixava fundos escuros/ovais dentro da máscara da espada: pixels próximos da cor de fundo agora são marcados como fundo definitivo, não apenas provável fundo.
+- Adicionado o nó especializado DevForgeIsolateSword, com faixa de busca horizontal, sementes de primeiro plano ao longo da espada e retenção do componente conectado principal.
+- A geração é interrompida caso a máscara cubra mais de 30% da imagem, evitando enviar uma base claramente contaminada ao img2img.
+- O workflow da espada usa o novo nó antes e depois da geração. O separador genérico dos demais itens e o prompt das luvas permanecem inalterados.
+- O inicializador sincroniza o arquivo Python do nó com a instalação local do ComfyUI; o processo do ComfyUI precisa ser reiniciado para carregar a alteração.
+- Nenhum modelo ou pacote Python novo foi adicionado.
+
 # 0.5.42 — 09/12/2026
 
 - Espada: a imagem-base agora passa pelo nó DevForgeIsolateObject antes da codificação VAE. A máscara separa o objeto e o workflow o compõe em uma tela cinza uniforme 640×384 usando os nós nativos EmptyImage e ImageCompositeMasked.

@@ -22,7 +22,7 @@ loadEnv(path.join(ROOT, '.env'));
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
-const APP_VERSION = '0.5.42';
+const APP_VERSION = '0.5.43';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -821,7 +821,7 @@ function buildComfyUIImageToImageWorkflow(prompt, negativePrompt, itemName, sour
     '4': { class_type: 'LoadImage', inputs: { image: sourceName } },
     // Remove the original photo/background before img2img. This reuses the
     // existing DevForge GrabCut node and does not require another model.
-    '5': { class_type: 'DevForgeIsolateObject', inputs: { image: ['4', 0], mask: ['4', 1] } },
+    '5': { class_type: 'DevForgeIsolateSword', inputs: { image: ['4', 0] } },
     // Put only the isolated sword on a flat neutral canvas so the model cannot
     // copy unrelated scenery, paper, shadows or objects from the source photo.
     '6': { class_type: 'EmptyImage', inputs: { width: 640, height: 384, batch_size: 1, color: 8421504 } },
@@ -838,7 +838,7 @@ function buildComfyUIImageToImageWorkflow(prompt, negativePrompt, itemName, sour
       }
     },
     '10': { class_type: 'VAEDecode', inputs: { samples: ['9', 0], vae: ['1', 2] } },
-    '11': { class_type: 'DevForgeIsolateObject', inputs: { image: ['10', 0] } },
+    '11': { class_type: 'DevForgeIsolateSword', inputs: { image: ['10', 0] } },
     '12': { class_type: 'SaveImage', inputs: { filename_prefix: filePrefix, images: ['11', 1] } }
   };
 }

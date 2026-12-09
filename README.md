@@ -1,4 +1,4 @@
-# DevForge — Preview 0.5.42
+# DevForge — Preview 0.5.43
 
 Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio** e a integração local com o ATLAS. O Game Content Studio pode gerar rascunhos de armas e armaduras por descrição ou ideia aleatória, mantendo conversas de geração separadas da conversa geral do assistente. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração das imagens de referência usa o ComfyUI local. A reconstrução 3D oferece dois motores locais: Modelado (ONNX/DirectML) e o TripoSR integrado ao ComfyUI. O Modelado usa a mesma família TripoSR com um runtime separado e não chama serviços em nuvem pelo DevForge.
 
@@ -12,6 +12,12 @@ Protótipo local de um workspace para desenvolvedores de jogos. A página inicia
 6. Para encerrar, clique duas vezes em `ENCERRAR_DEVFORGE.bat`.
 
 O encerrador valida os processos e para somente o servidor DevForge e a instância do ComfyUI iniciada pelo próprio DevForge; instâncias do ComfyUI abertas manualmente, o ATLAS e outros processos Node.js não são encerrados. Os registros e logs ficam na pasta local `data/`. Não é necessário executar `npm install`.
+
+## Novidades 0.5.43
+- Espada: substituído o isolamento genérico por um separador próprio para espadas horizontais. Pixels próximos da cor do fundo agora são marcados como fundo definitivo; a busca fica limitada à faixa central da arma e mantém apenas o componente principal.
+- Se a máscara ainda incluir uma área excessiva, o DevForge interrompe a geração com uma mensagem clara em vez de enviar o fundo misturado ao modelo.
+- O inicializador sincroniza o nó Python atualizado com a instalação local do ComfyUI; é necessário reiniciar o ComfyUI para carregar o novo nó.
+- Nenhum modelo ou pacote Python novo foi adicionado. Luvas e demais itens permanecem no separador genérico.
 
 ## Novidades 0.5.42
 - Espada: a imagem-base é isolada do fundo antes do img2img com o separador OpenCV já incluído no DevForge. O objeto é colocado em um fundo cinza uniforme; cenário, papel, sombras e itens ao redor deixam de entrar diretamente na entrada do modelo.
