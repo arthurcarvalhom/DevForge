@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101218" />
-  <meta name="devforge-version" content="0.5.60" />
+  <meta name="devforge-version" content="0.5.61" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.60" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.60-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.61" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.61-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -32,7 +32,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.60</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.61</span></div>
       </div>
     </aside>
 
@@ -136,12 +136,12 @@
         <div class="toolbar content-toolbar">
           <label class="search-box"><span>⌕</span><input type="search" id="game-content-search" placeholder="Buscar por nome, descrição ou tipo..." /></label>
           <select id="game-content-project-filter" aria-label="Filtrar conteúdo por projeto"><option value="">Todos os projetos</option></select>
-          <select id="game-content-type-filter" aria-label="Filtrar por tipo de conteúdo"><option value="">Armas, armaduras e personagens</option><option value="weapon">Armas</option><option value="armor">Armaduras</option><option value="character">Personagens</option></select>
+          <select id="game-content-type-filter" aria-label="Filtrar por tipo de conteúdo"><option value="">Armas, armaduras e personagens</option><option value="weapon">Armas</option><option value="armor">Armaduras</option><option value="character">Personagens</option><option value="enemy">Inimigos</option></select>
           <select id="game-content-folder-filter" aria-label="Filtrar por pasta"><option value="">Todas as pastas</option></select>
         </div>
         <p class="asset-results-count" id="game-content-count" aria-live="polite">0 itens</p>
         <div class="content-grid" id="game-content-grid"></div>
-        <div class="empty-state hidden" id="game-content-empty"><div class="empty-art">⚔</div><h3 id="game-content-empty-title">Seu catálogo ainda está vazio</h3><p id="game-content-empty-text">Cadastre sua primeira arma, armadura ou personagem para começar a estruturar o conteúdo do jogo.</p><button class="button button-primary" type="button" id="game-content-empty-new">Cadastrar primeiro item</button></div>
+        <div class="empty-state hidden" id="game-content-empty"><div class="empty-art">⚔</div><h3 id="game-content-empty-title">Seu catálogo ainda está vazio</h3><p id="game-content-empty-text">Cadastre sua primeira arma, armadura, personagem ou inimigo para começar a estruturar o conteúdo do jogo.</p><button class="button button-primary" type="button" id="game-content-empty-new">Cadastrar primeiro item</button></div>
       </section>
 
 
@@ -238,7 +238,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.5.60</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.5.61</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -303,7 +303,7 @@
       </div>
       <label class="field-label">Projeto<select id="game-content-project" required></select></label>
       <div class="content-form-row">
-        <label class="field-label">Tipo<select id="game-content-type"><option value="weapon">Arma</option><option value="armor">Armadura</option><option value="character">Personagem</option></select></label>
+        <label class="field-label">Tipo<select id="game-content-type"><option value="weapon">Arma</option><option value="armor">Armadura</option><option value="character">Personagem</option><option value="enemy">Inimigo</option></select></label>
         <label class="field-label">Categoria<select id="game-content-subtype"></select></label>
       </div>
       <div class="content-form-row">
@@ -380,6 +380,19 @@
           <label class="field-label">Inteligência<input id="content-character-intelligence" type="number" min="0" max="9999" step="1" value="10" /></label>
           <label class="field-label">Defesa<input id="content-character-defense" type="number" min="0" max="100000" step="0.1" value="0" /></label>
           <label class="field-label">Velocidade de movimento<input id="content-character-speed" type="number" min="0" max="100" step="0.01" value="1" /></label>
+        </div>
+      </section>
+      <section id="enemy-stat-fields" class="content-stat-fields hidden">
+        <div class="detail-section-heading"><strong>Atributos do inimigo</strong><span>Valores de combate e comportamento</span></div>
+        <div class="content-form-grid">
+          <label class="field-label">Vida<input id="content-enemy-health" type="number" min="0" max="100000" step="1" value="100" /></label>
+          <label class="field-label">Dano<input id="content-enemy-damage" type="number" min="0" max="100000" step="0.1" value="10" /></label>
+          <label class="field-label">Velocidade de ataque<input id="content-enemy-attack-speed" type="number" min="0" max="100" step="0.01" value="1" /></label>
+          <label class="field-label">Defesa<input id="content-enemy-defense" type="number" min="0" max="100000" step="0.1" value="0" /></label>
+          <label class="field-label">Velocidade de movimento<input id="content-enemy-speed" type="number" min="0" max="100" step="0.01" value="1" /></label>
+          <label class="field-label">Alcance de detecção<input id="content-enemy-detection-range" type="number" min="0" max="100000" step="0.1" value="1000" /></label>
+          <label class="field-label">Alcance de ataque<input id="content-enemy-attack-range" type="number" min="0" max="100000" step="0.1" value="150" /></label>
+          <label class="field-label">Recompensa de XP<input id="content-enemy-xp" type="number" min="0" max="10000000" step="1" value="0" /></label>
         </div>
       </section>
       <p class="content-form-note">O modelo 3D é uma referência ao arquivo do Asset Manager. A exportação estruturada para Unreal Engine e Unity será adicionada em uma etapa futura.</p>
@@ -465,6 +478,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.60-ui" defer></script>
+  <script src="/app.js?v=0.5.61-ui" defer></script>
 </body>
 </html>

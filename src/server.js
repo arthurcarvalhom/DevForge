@@ -28,7 +28,7 @@ const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
 const MAX_PROJECT_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_BACKUP_ARCHIVE_BYTES = MAX_PROJECT_EXPORT_BYTES + 32 * 1024 * 1024;
-const APP_VERSION = '0.5.59';
+const APP_VERSION = '0.5.61';
 let activeApiRequests = 0;
 let backupRestoreLock = false;
 let backupRestoreDrain = null;
@@ -185,12 +185,13 @@ function safeFolderSegment(value) {
   return safe.slice(0, 80) || 'Sem nome';
 }
 
-const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens' };
+const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos' };
 const GAME_CONTENT_FOLDER_SUBTYPES = {
   sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados',
   spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais',
   gloves: 'Luvas', legs: 'Calças', boots: 'Botas', shield: 'Escudos',
   playable: 'Jogáveis', npc: 'NPCs', companion: 'Companheiros', merchant: 'Comerciantes', villager: 'Habitantes',
+  beast: 'Feras', undead: 'Mortos-vivos', humanoid: 'Humanoides', demon: 'Demônios', boss: 'Chefes', construct: 'Construtos',
   other: 'Outros'
 };
 
@@ -291,12 +292,14 @@ function gameContentFolderPath(type, subtype, name) {
 const GAME_CONTENT_SUBTYPES = {
   weapon: ['sword', 'greatsword', 'daggers', 'bow', 'staff', 'spear', 'axe', 'mace', 'other'],
   armor: ['helmet', 'chest', 'gloves', 'legs', 'boots', 'shield', 'other'],
-  character: ['playable', 'npc', 'companion', 'merchant', 'villager', 'other']
+  character: ['playable', 'npc', 'companion', 'merchant', 'villager', 'other'],
+  enemy: ['beast', 'undead', 'humanoid', 'demon', 'boss', 'construct', 'other']
 };
 const GAME_CONTENT_STAT_LIMITS = {
   weapon: { damage: 100000, attackSpeed: 100, range: 100000, weight: 100000, criticalChance: 100 },
   armor: { defense: 100000, weight: 100000, physicalResistance: 100, magicResistance: 100 },
-  character: { health: 100000, stamina: 100000, strength: 9999, dexterity: 9999, intelligence: 9999, defense: 100000, movementSpeed: 100 }
+  character: { health: 100000, stamina: 100000, strength: 9999, dexterity: 9999, intelligence: 9999, defense: 100000, movementSpeed: 100 },
+  enemy: { enemyHealth: 100000, enemyDamage: 100000, enemyAttackSpeed: 100, enemyDefense: 100000, enemyMovementSpeed: 100, detectionRange: 100000, attackRange: 100000, xpReward: 10000000 }
 };
 const GAME_CONTENT_RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
 const GAME_CONTENT_MODEL_EXTENSIONS = new Set(['glb', 'gltf', 'fbx', 'obj', 'stl', 'dae', 'blend', 'usd', 'usdz']);
@@ -308,7 +311,7 @@ function buildGameContentRecord(body, store, existing = null) {
   }
   const type = cleanText(body.type ?? existing?.type, 20);
   if (!Object.hasOwn(GAME_CONTENT_SUBTYPES, type)) {
-    throw Object.assign(new Error('Escolha se o conteúdo é uma arma, armadura ou personagem.'), { statusCode: 400 });
+    throw Object.assign(new Error('Escolha se o conteúdo é uma arma, armadura, personagem ou inimigo.'), { statusCode: 400 });
   }
 
   const projectId = cleanText(body.projectId ?? existing?.projectId, 64);
@@ -491,6 +494,7 @@ function buildGameContentExportCsv(items) {
     'dano', 'velocidade_ataque', 'alcance', 'defesa', 'peso',
     'resistencia_fisica', 'resistencia_magica', 'chance_critica',
     'vida_maxima', 'stamina_maxima', 'forca', 'destreza', 'inteligencia', 'velocidade_movimento',
+    'vida_inimigo', 'dano_inimigo', 'velocidade_ataque_inimigo', 'defesa_inimigo', 'velocidade_movimento_inimigo', 'alcance_deteccao', 'alcance_ataque', 'recompensa_xp',
     'nivel_requerido', 'forca_requerida', 'destreza_requerida', 'inteligencia_requerida',
     'materiais', 'cores', 'detalhes_visuais',
     'asset_modelo_id', 'asset_imagem_id', 'imagem_base_id',
@@ -505,6 +509,7 @@ function buildGameContentExportCsv(items) {
       stats.damage, stats.attackSpeed, stats.range, stats.defense, stats.weight,
       stats.physicalResistance, stats.magicResistance, stats.criticalChance,
       stats.health, stats.stamina, stats.strength, stats.dexterity, stats.intelligence, stats.movementSpeed,
+      stats.enemyHealth, stats.enemyDamage, stats.enemyAttackSpeed, stats.enemyDefense, stats.enemyMovementSpeed, stats.detectionRange, stats.attackRange, stats.xpReward,
       requirements.level, requirements.strength, requirements.dexterity, requirements.intelligence,
       visual.materials, visual.colors, visual.details,
       item.linkedAssetId, item.linkedImageAssetId, item.generationBaseImageAssetId,
@@ -2252,7 +2257,8 @@ async function handleApi(req, res, url) {
 
       const visual = item.visual || {};
       const isCharacter = item.type === 'character';
-      const typeLabel = item.type === 'weapon' ? 'weapon' : (isCharacter ? 'character' : 'armor piece');
+      const isEnemy = item.type === 'enemy';
+      const typeLabel = item.type === 'weapon' ? 'weapon' : (isCharacter ? 'character' : (isEnemy ? 'enemy' : 'armor piece'));
       const subtypeLabel = GAME_CONTENT_FOLDER_SUBTYPES[item.subtype] || item.subtype;
       const shape = GAME_CONTENT_REFERENCE_SHAPES[item.subtype] || GAME_CONTENT_REFERENCE_SHAPES.other;
       const referenceView = GAME_CONTENT_REFERENCE_VIEWS[item.subtype] || GAME_CONTENT_REFERENCE_VIEWS.other;
@@ -2326,6 +2332,23 @@ async function handleApi(req, res, url) {
           'Isolated single character, centered, full body with generous empty margins, plain uniform neutral-gray studio background, no scene, no props and no presentation board.'
         ].filter(Boolean).join(' ');
         negativePrompt = 'multiple characters, crowd, group, duplicate person, extra head, extra face, extra arms, extra legs, extra hands, missing limbs, fused limbs, disconnected body parts, malformed anatomy, missing fingers, more than five fingers, cropped head, cropped hands, cropped feet, cut off legs, floating body parts, action scene, dramatic pose, extreme perspective, dutch angle, close-up portrait, chibi, cartoon, anime, toy, plastic, low detail, blurry, paper, parchment, blueprint, poster, frame, border, text, logo, watermark, scenery, landscape, room, battlefield, furniture, pedestal, table, floor texture, strong cast shadow';
+      }
+
+      if (isEnemy) {
+        const enemyDesignNotes = [
+          cleanText(visual.materials, 90), cleanText(visual.colors, 70),
+          cleanText(visual.details, 180), cleanText(item.description, 180), cleanText(extraPrompt, 140)
+        ].filter(Boolean).join('; ');
+        localPrompt = [
+          'Create ONE original high-quality fantasy video game ENEMY CREATURE as a complete full-body 3D asset reference.',
+          'Show exactly one enemy in a neutral readable idle pose, facing the camera with a slight three-quarter turn. Keep its entire silhouette visible from head to feet, with every limb and major body part inside the frame.',
+          'Build a distinctive creature anatomy and silhouette that clearly matches the selected enemy category. It must read as a hostile game enemy, not a friendly civilian, player hero, animal photograph or equipment prop.',
+          'Enemy category: ' + subtypeLabel + '. Enemy concept: ' + cleanText(item.name, 100) + '.', enemyDesignNotes,
+          'Use believable anatomy for the creature type, connected limbs, coherent joints, grounded feet and game-ready proportions. For humanoid enemies, retain a readable humanoid body plan; for beasts and monsters, use anatomy appropriate to the creature.',
+          'Render as a realistic AAA fantasy game enemy with physically based materials, restrained highlights, detailed surface textures and carefully crafted forms. Avoid plastic, toy-like or overly glossy materials.',
+          'Isolated single enemy reference, centered, full body with generous margins, plain uniform neutral-gray studio background, no scene, no props, no text and no presentation board.'
+        ].filter(Boolean).join(' ');
+        negativePrompt = 'multiple enemies, crowd, group, duplicate creature, extra heads, extra faces, extra arms, extra legs, extra hands, missing limbs, fused limbs, detached body parts, malformed anatomy, floating limbs, cropped head, cropped hands, cropped feet, cut off body, close-up portrait, extreme perspective, dutch angle, dynamic attack scene, battle scene, player character, friendly civilian, mannequin, weapon-only object, armor-only object, paper, parchment, blueprint, poster, frame, border, text, logo, watermark, scenery, landscape, room, furniture, pedestal, table, floor texture, strong cast shadow, cartoon, anime, chibi, toy, plastic, low detail, blurry';
       }
 
       if (item.subtype === 'sword') {

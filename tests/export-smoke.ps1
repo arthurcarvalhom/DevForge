@@ -70,6 +70,7 @@ try {
     }
   }
   Assert-True $ready 'O servidor de teste não ficou pronto.'
+  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.61') 'A API não informou a versão 0.5.61.'
 
   $projectJson = @{ name = 'Export Smoke'; description = 'Projeto temporário para validar o ZIP.' } | ConvertTo-Json -Compress
   $projectResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/projects') -ContentType 'application/json' -Body $projectJson
@@ -451,7 +452,74 @@ try {
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $characterDuplicate.item.id) | Out-Null
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $characterResult.item.id) | Out-Null
 
-  Write-Host 'PASS: personagens, atributos próprios, limites, CSV, duplicação independente, restauração de backup, rejeição de ZIP adulterado, metadados PNG/GLB, SHA-256, integridade, ZIP, binários, vínculos e histórico validados.'
+
+  $enemyObject = @{
+    projectId = $projectId
+    type = 'enemy'
+    subtype = 'demon'
+    name = 'Arauto das Cinzas'
+    description = 'Demônio de elite de teste.'
+    rarity = 'epic'
+    stats = @{ enemyHealth = 3400; enemyDamage = 85; enemyAttackSpeed = 0.8; enemyDefense = 42; enemyMovementSpeed = 1.25; detectionRange = 1800; attackRange = 250; xpReward = 320 }
+    visual = @{ materials = 'Pele rochosa e placas de obsidiana'; colors = 'Carvão e vermelho'; details = 'Chifres curvos e marcas incandescentes.' }
+    requirements = @{ level = $null; strength = $null; dexterity = $null; intelligence = $null }
+  }
+  $enemyJson = $enemyObject | ConvertTo-Json -Depth 8 -Compress
+  $enemyResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $enemyJson
+  Assert-True ($enemyResult.item.type -eq 'enemy') 'A API não aceitou o tipo Inimigo.'
+  Assert-True ($enemyResult.item.subtype -eq 'demon') 'A API não preservou a categoria Demônio.'
+  Assert-True ($enemyResult.item.folderPath -like 'Itens do Jogo/Inimigos/Demônios/*') 'O inimigo não recebeu pasta própria.'
+  Assert-True ([int]$enemyResult.item.stats.enemyHealth -eq 3400) 'A vida do inimigo não foi salva.'
+  Assert-True ([int]$enemyResult.item.stats.enemyDamage -eq 85) 'O dano do inimigo não foi salvo.'
+  Assert-True ([double]$enemyResult.item.stats.enemyMovementSpeed -eq 1.25) 'A velocidade do inimigo não foi salva.'
+  Assert-True ([int]$enemyResult.item.stats.detectionRange -eq 1800) 'O alcance de detecção não foi salvo.'
+  Assert-True ([int]$enemyResult.item.stats.attackRange -eq 250) 'O alcance de ataque não foi salvo.'
+  Assert-True ([int]$enemyResult.item.stats.xpReward -eq 320) 'A recompensa de XP não foi salva.'
+
+  $invalidEnemy = $enemyObject.Clone()
+  $invalidEnemy.name = 'Inimigo com atributo inválido'
+  $invalidEnemy.stats = @{ enemyHealth = 100001 }
+  $invalidEnemyJson = $invalidEnemy | ConvertTo-Json -Depth 8 -Compress
+  $invalidEnemyRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $invalidEnemyJson -ErrorAction Stop | Out-Null
+  } catch {
+    $invalidEnemyRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'Vida do inimigo acima do limite deveria retornar HTTP 400.'
+  }
+  Assert-True $invalidEnemyRejected 'A API aceitou vida de inimigo acima do limite.'
+
+  $enemyExportZip = Join-Path $testRoot 'enemy-export.zip'
+  Invoke-WebRequest -UseBasicParsing -Uri ($baseUrl + '/api/projects/' + $projectId + '/export') -OutFile $enemyExportZip | Out-Null
+  $enemyExportFolder = Join-Path $testRoot 'enemy-export'
+  [System.IO.Compression.ZipFile]::ExtractToDirectory($enemyExportZip, $enemyExportFolder)
+  $enemyCsvRows = @(Import-Csv -Path (Join-Path $enemyExportFolder 'game-content.csv') -Delimiter ';' -Encoding utf8)
+  $enemyCsvRow = @($enemyCsvRows | Where-Object { $_.id -eq $enemyResult.item.id })[0]
+  Assert-True ([bool]$enemyCsvRow) 'A exportação CSV não incluiu o inimigo.'
+  Assert-True ($enemyCsvRow.tipo -eq 'enemy') 'O CSV não identificou o tipo como enemy.'
+  Assert-True ([int]$enemyCsvRow.vida_inimigo -eq 3400) 'O CSV não exportou a vida do inimigo.'
+  Assert-True ([int]$enemyCsvRow.dano_inimigo -eq 85) 'O CSV não exportou o dano do inimigo.'
+  Assert-True ([int]$enemyCsvRow.alcance_deteccao -eq 1800) 'O CSV não exportou detecção.'
+  Assert-True ([int]$enemyCsvRow.alcance_ataque -eq 250) 'O CSV não exportou alcance de ataque.'
+  Assert-True ([int]$enemyCsvRow.recompensa_xp -eq 320) 'O CSV não exportou recompensa de XP.'
+  $enemyUnrealRows = @(Import-Csv -Path (Join-Path $enemyExportFolder 'unreal\GameContent.csv') -Delimiter ',' -Encoding utf8)
+  Assert-True ($enemyUnrealRows.Count -eq 1) 'O preset Unreal recebeu inimigo antes da fase final.'
+  Assert-True ($enemyUnrealRows[0].DevForgeId -eq $itemResult.item.id) 'O preset Unreal deixou de exportar a arma suportada.'
+
+  $enemyDuplicate = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content/' + $enemyResult.item.id + '/duplicate')
+  Assert-True ($enemyDuplicate.item.type -eq 'enemy') 'A duplicação não preservou o tipo Inimigo.'
+  Assert-True ([int]$enemyDuplicate.item.stats.enemyHealth -eq 3400) 'A duplicação não preservou atributos do inimigo.'
+  $enemyCloneUpdate = @{ stats = @{ enemyHealth = 999 } } | ConvertTo-Json -Depth 5 -Compress
+  Invoke-RestMethod -Method Patch -Uri ($baseUrl + '/api/game-content/' + $enemyDuplicate.item.id) -ContentType 'application/json' -Body $enemyCloneUpdate | Out-Null
+  $enemyItemsAfterEdit = Invoke-RestMethod -Uri ($baseUrl + '/api/game-content')
+  $originalEnemyAfterEdit = @($enemyItemsAfterEdit.items | Where-Object { $_.id -eq $enemyResult.item.id })[0]
+  $enemyCloneAfterEdit = @($enemyItemsAfterEdit.items | Where-Object { $_.id -eq $enemyDuplicate.item.id })[0]
+  Assert-True ([int]$originalEnemyAfterEdit.stats.enemyHealth -eq 3400) 'Editar a cópia alterou a vida original.'
+  Assert-True ([int]$enemyCloneAfterEdit.stats.enemyHealth -eq 999) 'A vida da cópia não foi atualizada.'
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $enemyDuplicate.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $enemyResult.item.id) | Out-Null
+
+  Write-Host 'PASS: personagens e inimigos, atributos, limites, CSV, duplicação independente, preset Unreal, backups, metadados, integridade e histórico validados.'
 } finally {
   if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
   $env:HOST = $oldHost

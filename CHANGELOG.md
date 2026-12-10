@@ -1,3 +1,11 @@
+# 0.5.61 — 10/12/2026
+
+- O Game Content Studio agora cadastra inimigos e criaturas, com categorias de feras, mortos-vivos, humanoides, demônios, chefes e construtos.
+- Inimigos têm atributos próprios de vida, dano, velocidade de ataque, defesa, movimento, detecção, alcance de ataque e recompensa de XP, validados pela API.
+- Fichas, filtros, pastas virtuais, sugestões do ATLAS, geração local de imagem de referência e CSV reconhecem o tipo Inimigo.
+- O preset Unreal continua exportando apenas armas e armaduras; novos tipos seguem reservados para a fase final de integração.
+- O teste Windows verifica cadastro, limites, pastas, CSV, duplicação independente e preservação do preset Unreal.
+
 # 0.5.60 — 09/12/2026
 
 - O Game Content Studio agora cadastra personagens jogáveis, NPCs, companheiros, comerciantes e habitantes, além de armas e armaduras.
