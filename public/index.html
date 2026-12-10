@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101218" />
-  <meta name="devforge-version" content="0.5.65" />
+  <meta name="devforge-version" content="0.5.66" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.65" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.65-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.66" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.66-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -107,7 +107,7 @@
 
       <section class="view" id="view-content">
         <div class="page-heading compact-heading">
-          <div><div class="eyebrow">DADOS DO JOGO</div><h1>Game Content Studio</h1><p>Cadastre armas, armaduras e personagens com atributos de gameplay separados dos arquivos 3D.</p></div>
+          <div><div class="eyebrow">DADOS DO JOGO</div><h1>Game Content Studio</h1><p>Cadastre equipamentos, personagens, inimigos, itens, missões, habilidades e receitas com dados estruturados separados dos arquivos 3D.</p></div>
           <button class="button button-primary" id="game-content-new">＋ Novo item</button>
         </div>
 
@@ -136,12 +136,12 @@
         <div class="toolbar content-toolbar">
           <label class="search-box"><span>⌕</span><input type="search" id="game-content-search" placeholder="Buscar por nome, descrição ou tipo..." /></label>
           <select id="game-content-project-filter" aria-label="Filtrar conteúdo por projeto"><option value="">Todos os projetos</option></select>
-          <select id="game-content-type-filter" aria-label="Filtrar por tipo de conteúdo"><option value="">Todos os tipos de conteúdo</option><option value="weapon">Armas</option><option value="armor">Armaduras</option><option value="character">Personagens</option><option value="enemy">Inimigos</option><option value="skill">Habilidades / efeitos</option><option value="quest">Missões</option><option value="item">Itens</option></select>
+          <select id="game-content-type-filter" aria-label="Filtrar por tipo de conteúdo"><option value="">Todos os tipos de conteúdo</option><option value="weapon">Armas</option><option value="armor">Armaduras</option><option value="character">Personagens</option><option value="enemy">Inimigos</option><option value="skill">Habilidades / efeitos</option><option value="quest">Missões</option><option value="item">Itens</option><option value="recipe">Receitas</option></select>
           <select id="game-content-folder-filter" aria-label="Filtrar por pasta"><option value="">Todas as pastas</option></select>
         </div>
         <p class="asset-results-count" id="game-content-count" aria-live="polite">0 itens</p>
         <div class="content-grid" id="game-content-grid"></div>
-        <div class="empty-state hidden" id="game-content-empty"><div class="empty-art">⚔</div><h3 id="game-content-empty-title">Seu catálogo ainda está vazio</h3><p id="game-content-empty-text">Cadastre armas, armaduras, personagens, inimigos, itens e materiais para começar a estruturar o conteúdo do jogo.</p><button class="button button-primary" type="button" id="game-content-empty-new">Cadastrar primeiro item</button></div>
+        <div class="empty-state hidden" id="game-content-empty"><div class="empty-art">⚔</div><h3 id="game-content-empty-title">Seu catálogo ainda está vazio</h3><p id="game-content-empty-text">Cadastre armas, armaduras, personagens, inimigos, habilidades, missões, itens e receitas para estruturar o conteúdo do jogo.</p><button class="button button-primary" type="button" id="game-content-empty-new">Cadastrar primeiro item</button></div>
       </section>
 
 
@@ -303,7 +303,7 @@
       </div>
       <label class="field-label">Projeto<select id="game-content-project" required></select></label>
       <div class="content-form-row">
-        <label class="field-label">Tipo<select id="game-content-type"><option value="weapon">Arma</option><option value="armor">Armadura</option><option value="character">Personagem</option><option value="enemy">Inimigo</option><option value="skill">Habilidade / efeito</option><option value="quest">Missão</option><option value="item">Item</option></select></label>
+        <label class="field-label">Tipo<select id="game-content-type"><option value="weapon">Arma</option><option value="armor">Armadura</option><option value="character">Personagem</option><option value="enemy">Inimigo</option><option value="skill">Habilidade / efeito</option><option value="quest">Missão</option><option value="item">Item</option><option value="recipe">Receita de fabricação</option></select></label>
         <label class="field-label">Categoria<select id="game-content-subtype"></select></label>
       </div>
       <div class="content-form-row">
@@ -424,6 +424,26 @@
           <label class="field-label">Intervalo entre pulsos (segundos)<input id="content-skill-tick-interval" type="number" min="0" max="3600" step="0.1" value="0" /></label>
           <label class="field-label">Acúmulos máximos<input id="content-skill-max-stacks" type="number" min="0" max="1000" step="1" value="1" /></label>
         </div>
+      </section>
+      <section id="recipe-data-fields" class="content-stat-fields hidden">
+        <div class="detail-section-heading"><strong>Receita de fabricação</strong><span>Materiais e resultados vinculados ao catálogo</span></div>
+        <div class="content-form-grid">
+          <label class="field-label">Estação de fabricação <span class="optional">(opcional)</span><input id="content-recipe-station" maxlength="100" placeholder="Ex.: Forja, bancada de alquimia, fogueira" /></label>
+          <label class="field-label">Habilidade exigida <span class="optional">(opcional)</span><select id="content-recipe-required-skill"><option value="">Nenhuma habilidade exigida</option></select></label>
+          <label class="field-label">Nível mínimo<input id="content-recipe-required-level" type="number" min="0" max="9999" step="1" value="0" /></label>
+          <label class="field-label">Tempo de fabricação (segundos)<input id="content-recipe-time" type="number" min="0" max="86400" step="0.1" value="0" /></label>
+        </div>
+        <div class="recipe-form-group">
+          <div class="detail-section-heading"><strong>Ingredientes necessários</strong><span>Até 20 materiais</span></div>
+          <div id="content-recipe-ingredients" class="recipe-item-list"></div>
+          <button class="button button-secondary" id="content-recipe-ingredient-add" type="button">Adicionar ingrediente</button>
+        </div>
+        <div class="recipe-form-group">
+          <div class="detail-section-heading"><strong>Resultados produzidos</strong><span>Até 10 itens por fabricação</span></div>
+          <div id="content-recipe-outputs" class="recipe-item-list"></div>
+          <button class="button button-secondary" id="content-recipe-output-add" type="button">Adicionar resultado</button>
+        </div>
+        <p class="content-model-help">Todos os ingredientes e resultados devem existir como Itens no mesmo projeto. Esta ficha organiza os dados; o consumo automático do inventário e a execução da fabricação no jogo serão integrados em etapa posterior.</p>
       </section>
       <section id="quest-data-fields" class="content-stat-fields hidden">
         <div class="detail-section-heading"><strong>Estrutura da missão</strong><span>Objetivos, progressão e recompensas</span></div>

@@ -465,3 +465,18 @@
 .enemy-loot-row select{width:100%;min-width:0}
 .enemy-loot-row{grid-template-columns:minmax(180px,2fr) repeat(3,minmax(78px,.72fr)) auto}
 @media(max-width:720px){.enemy-loot-row{grid-template-columns:repeat(2,minmax(0,1fr))}.enemy-loot-row .field-label:first-child{grid-column:1/-1}.enemy-loot-row button{grid-column:1/-1}}
+
+
+/* Game Content Studio 0.5.66 — receitas */
+.recipe-form-group{margin-top:16px;padding-top:13px;border-top:1px solid #303748}
+.recipe-item-list{display:grid;gap:8px;margin:10px 0}
+.recipe-item-row{display:grid;grid-template-columns:minmax(180px,2fr) minmax(90px,.7fr) auto;align-items:end;gap:8px;padding:10px;border:1px solid #30384a;border-radius:9px;background:#171c26}
+.recipe-item-row .field-label{min-width:0}
+.recipe-item-row select,.recipe-item-row input{width:100%;min-width:0}
+.recipe-item-remove{white-space:nowrap}
+.content-detail-recipe-group{margin-top:12px;padding-top:10px;border-top:1px solid #303748}
+.content-detail-recipe-group>strong{display:block;margin-bottom:7px;color:#d8ddeb;font-size:10px}
+.content-detail-recipe-group ul{display:grid;gap:5px;margin:0;padding:0;list-style:none}
+.content-detail-recipe-group li{display:flex;justify-content:space-between;gap:12px;padding:6px 8px;border:1px solid #303748;border-radius:7px;background:#202633;color:#c4cada;font-size:10px}
+.content-detail-recipe-group li span{color:#a99cf0;font-weight:700;white-space:nowrap}
+@media(max-width:720px){.recipe-item-row{grid-template-columns:repeat(2,minmax(0,1fr))}.recipe-item-row .field-label:first-child{grid-column:1/-1}.recipe-item-row button{grid-column:1/-1}}
