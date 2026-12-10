@@ -642,6 +642,20 @@ try {
     projectId = $projectId; type = 'skill'; subtype = 'passive'; name = 'Metalurgia Básica';
   } | ConvertTo-Json -Depth 8 -Compress)
 
+  $recipeObject = @{
+    projectId = $projectId; type = 'recipe'; subtype = 'smithing'; name = 'Fundir Barra de Ferro';
+    description = 'Receita de teste da ferraria.';
+    recipeData = @{
+      ingredients = @(@{ itemId = $recipeIngredient.item.id; quantity = 3 }, @{ itemId = $recipeSecondIngredient.item.id; quantity = 1 });
+      outputs = @(@{ itemId = $recipeOutput.item.id; quantity = 1 });
+      station = 'Forja'; requiredSkillId = $recipeSkill.item.id; minLevel = 5; craftingTimeSeconds = 4.5
+    }
+  }
+  $recipeResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body ($recipeObject | ConvertTo-Json -Depth 8 -Compress)
+  Assert-True ($recipeResult.item.type -eq 'recipe' -and $recipeResult.item.subtype -eq 'smithing') 'A API não cadastrou o novo tipo Receita.'
+  Assert-True ($recipeResult.item.recipeData.ingredients.Count -eq 2 -and $recipeResult.item.recipeData.outputs[0].itemId -eq $recipeOutput.item.id) 'A receita não preservou materiais e resultados vinculados.'
+  Assert-True ($recipeResult.item.recipeData.station -eq 'Forja' -and $recipeResult.item.recipeData.requiredSkillId -eq $recipeSkill.item.id -and [double]$recipeResult.item.recipeData.craftingTimeSeconds -eq 4.5) 'A receita não salvou estação, habilidade ou tempo.'
+
   $inventoryUrl = $baseUrl + '/api/projects/' + $projectId + '/inventory'
   $adjustUrl = $baseUrl + '/api/projects/' + $projectId + '/inventory/adjust'
   $craftUrl = $baseUrl + '/api/projects/' + $projectId + '/craft'
@@ -678,19 +692,6 @@ try {
   Invoke-RestMethod -Method Post -Uri $adjustUrl -ContentType 'application/json' -Body (@{ itemId = $recipeSecondIngredient.item.id; delta = -3 } | ConvertTo-Json -Compress) | Out-Null
   Invoke-RestMethod -Method Post -Uri $adjustUrl -ContentType 'application/json' -Body (@{ itemId = $recipeOutput.item.id; delta = -2 } | ConvertTo-Json -Compress) | Out-Null
 
-  $recipeObject = @{
-    projectId = $projectId; type = 'recipe'; subtype = 'smithing'; name = 'Fundir Barra de Ferro';
-    description = 'Receita de teste da ferraria.';
-    recipeData = @{
-      ingredients = @(@{ itemId = $recipeIngredient.item.id; quantity = 3 }, @{ itemId = $recipeSecondIngredient.item.id; quantity = 1 });
-      outputs = @(@{ itemId = $recipeOutput.item.id; quantity = 1 });
-      station = 'Forja'; requiredSkillId = $recipeSkill.item.id; minLevel = 5; craftingTimeSeconds = 4.5
-    }
-  }
-  $recipeResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body ($recipeObject | ConvertTo-Json -Depth 8 -Compress)
-  Assert-True ($recipeResult.item.type -eq 'recipe' -and $recipeResult.item.subtype -eq 'smithing') 'A API não cadastrou o novo tipo Receita.'
-  Assert-True ($recipeResult.item.recipeData.ingredients.Count -eq 2 -and $recipeResult.item.recipeData.outputs[0].itemId -eq $recipeOutput.item.id) 'A receita não preservou materiais e resultados vinculados.'
-  Assert-True ($recipeResult.item.recipeData.station -eq 'Forja' -and $recipeResult.item.recipeData.requiredSkillId -eq $recipeSkill.item.id -and [double]$recipeResult.item.recipeData.craftingTimeSeconds -eq 4.5) 'A receita não salvou estação, habilidade ou tempo.'
 
   $invalidRecipe = $recipeObject.Clone()
   $invalidRecipe.name = 'Receita com material inválido'
