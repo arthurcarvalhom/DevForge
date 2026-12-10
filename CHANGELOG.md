@@ -1,3 +1,11 @@
+# 0.5.73 — 10/12/2026
+
+- Adiciona diálogos e entradas de lore como tipos próprios do Game Content Studio, com categorias e formulários estruturados.
+- Integra sugestões revisáveis do ATLAS, busca, visualização, duplicação e edição dos dados narrativos.
+- Valida limites de texto e listas, preserva PATCH parcial e exporta os novos campos no CSV geral.
+- Bloqueia geração automática de referência visual para conteúdo narrativo e mantém esses registros fora do preset Unreal.
+- Acrescenta testes de integração para persistência, validação de listas, exportação e duplicação independente.
+
 # 0.5.72 — 10/12/2026
 
 - Adicionados atributos secundários derivados e retornados pela API do perfil: vida máxima, stamina máxima, defesa, mana, ataque físico, poder mágico e chance crítica.
