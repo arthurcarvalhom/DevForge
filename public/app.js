@@ -1354,6 +1354,38 @@ function populateAssetFolderFilter(hiddenAssetIds = new Set()) {
   select.value = previous;
 }
 
+async function runAssetIntegrityCheck() {
+  const button = $('#asset-integrity-check');
+  const result = $('#asset-integrity-result');
+  const projectId = $('#asset-project-filter').value;
+  button.disabled = true;
+  button.textContent = 'Verificando arquivos...';
+  result.className = 'asset-integrity-result';
+  result.textContent = 'Conferindo os arquivos e versões cadastrados. Isso não altera nenhum arquivo.';
+  try {
+    const query = projectId ? '?projectId=' + encodeURIComponent(projectId) : '';
+    const report = await api('/api/assets/integrity' + query);
+    const { assetsChecked, filesChecked, issueCount, healthy } = report.summary;
+    if (healthy) {
+      result.classList.add('is-healthy');
+      result.textContent = `Verificação concluída: ${assetsChecked} assets e ${filesChecked} arquivos conferidos. Nenhum problema encontrado.`;
+    } else {
+      result.classList.add('has-issues');
+      const details = report.issues.slice(0, 5).map(issue =>
+        `${issue.assetName} (v${issue.version}): ${issue.message}`
+      ).join(' • ');
+      const remainder = issueCount > 5 ? ` • e mais ${issueCount - 5} problema(s)` : '';
+      result.textContent = `Encontrados ${issueCount} problema(s) em ${filesChecked} arquivos. ${details}${remainder}`;
+    }
+  } catch (error) {
+    result.classList.add('has-issues');
+    result.textContent = 'Não foi possível verificar a biblioteca: ' + error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Verificar integridade dos arquivos';
+  }
+}
+
 function renderAssets() {
   const query = $('#asset-search').value.trim().toLowerCase();
   const projectId = $('#asset-project-filter').value;
@@ -1988,6 +2020,7 @@ function bindEvents() {
   $('#project-form').addEventListener('submit', createProject);
   $('#upload-asset-top').addEventListener('click', openUploadModal);
   $('#upload-form').addEventListener('submit', uploadAsset);
+  $('#asset-integrity-check').addEventListener('click', runAssetIntegrityCheck);
   $('#asset-search').addEventListener('input', renderAssets);
   $('#asset-project-filter').addEventListener('change', () => {
     state.assetFolderFilter = '';

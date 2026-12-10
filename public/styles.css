@@ -417,3 +417,10 @@
 @media(max-width:600px){.export-panel,.export-info-panel{padding:15px}.export-summary-grid strong{font-size:14px}.export-panel-heading{align-items:center}}
 
 #restore-version[hidden]{display:none!important}
+
+.asset-integrity-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+.asset-integrity-tools .button{white-space:nowrap}
+.asset-integrity-result{margin:0;color:#8993a8;font-size:10px;line-height:1.6}
+.asset-integrity-result.is-healthy{color:#8bd6ad}
+.asset-integrity-result.has-issues{color:#f0b879}
+.asset-integrity-tools button:disabled{opacity:.6;cursor:wait}

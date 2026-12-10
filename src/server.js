@@ -27,7 +27,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
 const MAX_PROJECT_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
-const APP_VERSION = '0.5.52';
+const APP_VERSION = '0.5.53';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -2050,6 +2050,40 @@ async function handleApi(req, res, url) {
     syncGameContentAssetFolders(store, null, item);
     await writeStore(store);
     return sendJson(res, 200, { ok: true, id: item.id });
+  }
+
+  if (pathname === '/api/assets/integrity' && req.method === 'GET') {
+    const store = await readStore();
+    const projectId = url.searchParams.get('projectId');
+    const assets = projectId ? store.assets.filter(asset => asset.projectId === projectId) : store.assets;
+    const issues = [];
+    let checkedFiles = 0;
+    for (const asset of assets) {
+      for (const version of getAssetVersions(asset)) {
+        checkedFiles += 1;
+        const storedName = version.storageName || asset.storageName;
+        const label = version.name || version.originalName || asset.name || 'Arquivo sem nome';
+        if (!storedName) {
+          issues.push({ type: 'missing-file', assetId: asset.id, assetName: label, version: version.version, message: 'A versão não possui um arquivo associado.' });
+          continue;
+        }
+        const filePath = path.join(STORAGE_DIR, path.basename(storedName));
+        try {
+          const stat = await fsp.stat(filePath);
+          if (!stat.isFile()) throw new Error('not a file');
+          const expectedSize = Number(version.size) || 0;
+          if (expectedSize > 0 && stat.size !== expectedSize) {
+            issues.push({ type: 'size-mismatch', assetId: asset.id, assetName: label, version: version.version, message: `Tamanho divergente: cadastro ${expectedSize} bytes; arquivo ${stat.size} bytes.` });
+          }
+        } catch {
+          issues.push({ type: 'missing-file', assetId: asset.id, assetName: label, version: version.version, message: 'Arquivo não encontrado no armazenamento.' });
+        }
+      }
+    }
+    return sendJson(res, 200, {
+      summary: { assetsChecked: assets.length, filesChecked: checkedFiles, issueCount: issues.length, healthy: issues.length === 0 },
+      issues
+    });
   }
 
   if (pathname === '/api/assets' && req.method === 'GET') {

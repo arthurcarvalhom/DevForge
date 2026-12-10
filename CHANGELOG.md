@@ -1,3 +1,9 @@
+# 0.5.53 — 09/12/2026
+
+- Adicionada auditoria de integridade do Asset Manager para verificar a existência e o tamanho de cada versão armazenada.
+- A verificação pode abranger toda a biblioteca ou somente o projeto selecionado; o relatório identifica o asset, a versão e o tipo do problema.
+- A auditoria é somente leitura e não altera nem remove arquivos. O teste de integração simula um arquivo ausente e confirma sua detecção.
+
 # 0.5.52 — 10/12/2026
 
 - Adicionada restauração segura de versões do Asset Manager: a versão escolhida é copiada para um novo arquivo e registrada como nova versão atual, sem sobrescrever nem apagar o histórico.

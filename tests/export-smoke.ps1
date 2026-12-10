@@ -218,7 +218,18 @@ try {
     Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'A restauração da versão já ativa deveria retornar HTTP 409.'
   }
 
-  Write-Host 'PASS: ZIP, manifesto, CSV, binários, vínculos, histórico e preset Unreal DataTable validados.'
+  $integrity = Invoke-RestMethod -Uri ($baseUrl + '/api/assets/integrity?projectId=' + $projectId)
+  Assert-True ([bool]$integrity.summary.healthy) 'A auditoria sinalizou problema em arquivos íntegros.'
+  Assert-True ([int]$integrity.summary.assetsChecked -eq 2) 'A auditoria não contou os dois assets do projeto.'
+  Assert-True ([int]$integrity.summary.filesChecked -eq 4) 'A auditoria não verificou todas as versões dos assets.'
+  Assert-True ([int]$integrity.summary.issueCount -eq 0) 'A auditoria encontrou problemas inesperados.'
+  $missingVersionPath = Join-Path $storageRoot $modelAsset.versions[0].storageName
+  Remove-Item $missingVersionPath -Force
+  $integrityAfterRemoval = Invoke-RestMethod -Uri ($baseUrl + '/api/assets/integrity?projectId=' + $projectId)
+  Assert-True ([int]$integrityAfterRemoval.summary.issueCount -eq 1) 'A auditoria não detectou o arquivo ausente.'
+  Assert-True ($integrityAfterRemoval.issues[0].type -eq 'missing-file') 'A auditoria classificou incorretamente o arquivo ausente.'
+
+  Write-Host 'PASS: integridade dos arquivos, ZIP, manifesto, CSV, binários, vínculos, histórico e preset Unreal DataTable validados.'
 } finally {
   if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
   $env:HOST = $oldHost
