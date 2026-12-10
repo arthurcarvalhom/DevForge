@@ -1,3 +1,64 @@
+## Carteira de moedas por projeto (0.5.75)
+
+- Cada projeto possui uma carteira persistente independente, separada do estoque de itens. O saldo é um inteiro não negativo, limitado a 999.999.999 moedas.
+- Ao receber XP pela conclusão de uma missão, o sistema credita também o campo `currencyReward` da missão, junto com os itens vinculados e o registro de conclusão, na mesma gravação.
+- Missões não repetíveis não podem pagar moedas duas vezes; missões repetíveis pagam a cada conclusão registrada.
+- `GET /api/projects/:projectId/inventory` retorna `currencyBalance` e `currencyHistory`, além do estoque e histórico de fabricação.
+- `POST /api/projects/:projectId/inventory/currency/adjust` aceita `delta` inteiro positivo ou negativo (até 999.999 por operação) e uma observação opcional. O saldo nunca pode ficar negativo.
+- A interface permite visualizar o saldo e as movimentações recentes e fazer ajustes manuais para testes.
+- Projetos existentes ou backups anteriores não precisam de migração: a carteira ausente é interpretada como saldo zero. A exclusão do projeto também remove sua carteira.
+
+## Recompensas de missão vinculadas (0.5.74)
+
+- Cada missão pode apontar para até 20 registros do tipo Item do mesmo projeto, com quantidade inteira entre 1 e 9.999.
+- Ao receber a recompensa de XP da missão no Inventário, os itens vinculados são adicionados ao estoque automaticamente. A entrega e a conclusão da missão são persistidas junto com o XP.
+- Missões não repetíveis entregam os itens uma única vez; missões repetíveis entregam os itens a cada conclusão registrada.
+- A API agrega linhas repetidas do mesmo item, valida o limite de estoque e impede a conclusão parcial quando a recompensa não é válida.
+- Renomear um item atualiza as fichas de missão; itens vinculados ou ainda presentes no inventário não podem ser removidos, convertidos ou transferidos para outro projeto. Zere o estoque e remova vínculos antes de excluir ou transferir.
+- Os vínculos estruturados são exportados em `itens_recompensa_missao` no CSV geral e continuam fora do preset Unreal até a etapa final.
+
+## Diálogos e lore (0.5.73)
+
+- Diálogos: saudações, falas de missão, comércio, combate, despedidas, falas ambientais e escolhas; cada ficha registra falante, texto, tom, gatilho, condições e respostas.
+- Lore: mundo, história, locais, facções, culturas, artefatos, lendas e documentos; cada ficha registra autor/origem, época, local, conteúdo e termos relacionados.
+- Os dois tipos aceitam busca, categorias, edição, duplicação, sugestões revisáveis do ATLAS e exportação no CSV geral.
+- Não recebem modelo 3D nem geração automática de imagem de referência. Imagens de apoio podem ser associadas pelo Asset Manager.
+- Permanecem fora do preset Unreal até a etapa final de integração.
+
+## Inventário e fabricação (0.5.67)
+
+- Cada projeto possui um inventário persistente separado, indexado pelo ID dos itens do catálogo.
+- `GET /api/projects/:projectId/inventory` consulta as quantidades atuais, detalhes básicos dos itens e histórico recente de fabricação.
+- `POST /api/projects/:projectId/inventory/adjust` recebe `itemId` e `delta` inteiro positivo ou negativo para adicionar/retirar estoque. Não permite quantidade negativa nem itens de outro projeto.
+- `POST /api/projects/:projectId/craft` recebe `recipeId` e `quantity` (1 a 999). A API confere os ingredientes, consome as quantidades necessárias e entrega os resultados da receita; a operação só é persistida se todas as validações passarem.
+- O histórico mantém até 500 operações, incluindo receita, lote, materiais consumidos, resultados e data. O inventário agrega unidades por item; o limite de pilha é metadado para a futura interface de inventário.
+- Nesta etapa não há personagem ativo: nível mínimo, habilidade exigida, estação e duração ainda não bloqueiam a chamada de fabricação. Esses requisitos serão conectados quando existir perfil/progressão de personagem e execução de crafting no jogo.
+
+## Receitas de fabricação (0.5.66)
+
+- `recipe` é um tipo próprio do Game Content Studio, com categorias de ferraria, alquimia, culinária, refinamento e encantamento.
+- Cada receita exige ao menos um ingrediente e um resultado. São aceitos até 20 ingredientes e 10 resultados; cada linha referencia um registro `item` do mesmo projeto e guarda quantidade inteira de 1 a 9.999.
+- A ficha também registra estação de fabricação, habilidade exigida (referência opcional a uma `skill` do mesmo projeto), nível mínimo e tempo em segundos.
+- O servidor sincroniza os nomes de ingredientes/resultados e da habilidade quando os registros vinculados são renomeados. Referências em uso impedem exclusão, troca de tipo ou mudança de projeto.
+- O CSV geral exporta listas de ingredientes e resultados em JSON, IDs, estação, habilidade, nível e tempo. Duplicar uma receita cria uma ficha independente sem alterar os itens referenciados.
+- Esta versão estrutura e exporta dados; ainda não consome itens do inventário nem executa a fabricação dentro do jogo. O preset Unreal segue limitado a armas e armaduras.
+
+## Itens do catálogo e loot referenciado (0.5.65)
+
+- O tipo `item` reúne minérios, madeira, pedra, couro, ervas, gemas, essências, materiais processados, poções, alimentos, pergaminhos, itens de missão, moedas e outros itens.
+- Cada ficha registra se pode ser empilhada, o limite por pilha, peso por unidade e valores de compra/venda.
+- Drops novos usam `itemId` para referenciar uma ficha `item` do mesmo projeto. O servidor confere tipo e projeto, sincroniza o nome quando o item é renomeado e bloqueia exclusão, mudança de projeto ou conversão de tipo enquanto houver inimigos usando a referência.
+- Drops legados com apenas `name` continuam válidos até serem vinculados manualmente.
+- O CSV geral inclui `itemData` em colunas próprias e mantém `itemId` dentro do JSON da tabela de loot. O preset Unreal continua sem exportar itens nesta etapa.
+
+## Tabela de loot por inimigo (0.5.64)
+
+- Cada ficha de inimigo pode armazenar até 20 drops, cada um com nome, chance percentual e quantidades mínima e máxima.
+- O servidor normaliza os registros e valida chance de 0 a 100%, quantidades inteiras de 1 a 9.999 e quantidade máxima maior ou igual à mínima.
+- Registros antigos sem `enemyData` continuam válidos. A duplicação cria uma tabela independente e o CSV geral inclui a estrutura dos drops.
+- Os nomes são descrições textuais; vínculo por ID a itens, materiais ou receitas será tratado em uma etapa própria do catálogo.
+- O preset Unreal permanece inalterado nesta etapa.
+
 ## Correção final e localizada da máscara da espada (0.5.48)
 
 - O fechamento 3×3 que havia sido aplicado ao objeto inteiro na 0.5.47 foi removido. Ele agora atua apenas na região geométrica da lâmina entre a ponta e a guarda.

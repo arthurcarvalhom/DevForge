@@ -1,6 +1,63 @@
-# DevForge — Preview 0.5.63
+# DevForge — Preview 0.5.75
 
-Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio**, o **Export Center** e a integração local com o ATLAS. O Game Content Studio cadastra armas, armaduras, personagens, inimigos, habilidades/efeitos e missões, com fichas específicas por tipo e sugestões por descrição ou ideia aleatória. As sugestões são revisadas antes de salvar. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração das imagens de referência usa o ComfyUI local. A reconstrução 3D oferece dois motores locais: Modelado (ONNX/DirectML) e o TripoSR integrado ao ComfyUI. O Modelado usa a mesma família TripoSR com um runtime separado e não chama serviços em nuvem pelo DevForge.
+Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio**, o **Export Center** e a integração local com o ATLAS. O Game Content Studio cadastra armas, armaduras, personagens, inimigos, habilidades/efeitos, missões com recompensas de itens e moedas vinculadas ao inventário, carteira de moedas por projeto, itens/materiais, receitas, diálogos e lore. Itens possuem dados de empilhamento e economia; loot e receitas podem apontar para registros reais do catálogo por ID. As sugestões são revisadas antes de salvar. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração das imagens de referência usa o ComfyUI local. A reconstrução 3D oferece dois motores locais: Modelado (ONNX/DirectML) e o TripoSR integrado ao ComfyUI. O Modelado usa a mesma família TripoSR com um runtime separado e não chama serviços em nuvem pelo DevForge.
+
+## Novidades 0.5.75
+- Carteira persistente de moedas separada do estoque de itens, com saldo e histórico por projeto.
+- Ao concluir uma missão pelo fluxo de XP, as moedas da ficha são creditadas junto com XP e itens, na mesma gravação.
+- O inventário mostra o saldo e as últimas movimentações; ajustes manuais positivos e negativos são validados e não permitem saldo negativo.
+- A carteira é compatível com bancos e backups anteriores, que começam com saldo zero; excluir um projeto também remove sua carteira.
+
+## Novidades 0.5.74
+- Missões aceitam itens de recompensa vinculados ao catálogo por ID e quantidade.
+- Ao receber XP por concluir uma missão, os itens são adicionados ao inventário do projeto na mesma operação.
+- A API valida referências, preserva vínculos em edições parciais, atualiza nomes após renomeação e impede exclusão ou mudança de projeto de itens vinculados ou ainda presentes no inventário.
+- CSV geral inclui os itens de recompensa; o preset Unreal continua sem receber missões antes da etapa final.
+
+## Novidades 0.5.73
+- O Game Content Studio agora cadastra diálogos e entradas de lore com categorias próprias.
+- Diálogos incluem falante, texto, tom, gatilho, condições e escolhas; lore inclui autor, época, local, conteúdo e termos relacionados.
+- O ATLAS gera rascunhos revisáveis; a API valida limites, preserva edições parciais e exporta os campos no CSV.
+- Conteúdo narrativo não recebe geração automática de imagem/modelo 3D e permanece fora do preset Unreal.
+
+## Novidades 0.5.72
+- Atributos secundários calculados a partir dos pontos distribuídos: Força concede vida máxima, defesa e ataque físico; Destreza concede stamina e chance crítica; Inteligência concede mana e poder mágico.
+- Fórmulas iniciais documentadas na interface: +5 vida máxima, +1 defesa e +2 ataque físico por ponto de Força; +3 stamina e +0,5% chance crítica por ponto de Destreza; +5 mana e +2 poder mágico por ponto de Inteligência.
+- Os bônus derivados são retornados pela API do perfil e nunca sobrescrevem a ficha-base do personagem.
+- A interface apresenta os valores secundários atualizados conforme a distribuição de pontos.
+
+## Novidades 0.5.71
+- Cada nível conquistado concede 3 pontos para distribuir entre força, destreza e inteligência.
+- Os pontos distribuídos ficam no perfil e atualizam atributos efetivos sem alterar os valores-base do personagem.
+- Requisitos das habilidades consideram atributos-base somados aos pontos distribuídos.
+- A API valida saldo e limites antes de aceitar a distribuição ou o aprendizado de habilidades.
+- Recompensas de XP concedidas a partir de inimigos e missões cadastrados no projeto.
+- Progressão automática: cada próximo nível exige nível atual × 100 XP, com transporte de excedente.
+- Perfil armazena XP parcial, XP total, histórico recente e missões não repetíveis já recompensadas.
+- Inventário mostra barra de progresso, XP total e histórico, além de um controle para simular recompensas. O endpoint fica preparado para integração com eventos do runtime Unreal.
+- Alterar o nível manualmente continua disponível para testes e reinicia o XP parcial.
+- Perfil de personagem persistente por projeto: personagem jogável ativo, nível atual e habilidades aprendidas.
+- Habilidades só podem ser aprendidas quando nível e atributos efetivos (atributos-base + pontos distribuídos) cumprem seus requisitos.
+- Receitas com nível mínimo ou habilidade exigida bloqueiam a fabricação no servidor quando o perfil não atende aos requisitos; a prévia informa o motivo.
+- O histórico registra personagem e nível usados na fabricação. Personagens e habilidades em uso ficam protegidos contra exclusão ou conversão.
+- O nível também pode ser ajustado manualmente para testes; a progressão por XP e os pontos de atributos são registrados no perfil.
+- Nova janela de Inventário e Fabricação dentro do Game Content Studio.
+- Estoque por projeto com ajustes de quantidade, visão dos itens armazenados e acesso rápido para adicionar/remover unidades.
+- Fabricação em lotes de 1 a 999, prévia de materiais disponíveis e necessários, resultados esperados e histórico recente.
+- A janela usa as APIs de inventário e fabricação já existentes; perfil de personagem, nível e habilidades já são validados; a estação física e o tempo continuam informativos.
+
+## Novidades 0.5.67
+- Inventário persistente por projeto: consulta e ajuste manual de quantidades por item.
+- Fabricação executável por API: verifica estoque, consome ingredientes e adiciona os resultados em uma única operação salva.
+- Quantidade de fabricação em lote (1 a 999), bloqueio de estoque insuficiente, limite de estoque e histórico das últimas 500 operações.
+- Os dados de inventário são migrados de forma compatível em bancos existentes; nenhuma alteração no preset Unreal.
+
+## Novidades 0.5.66
+- Novo tipo Receita, com categorias de ferraria, alquimia, culinária, refinamento e encantamento.
+- Cada receita vincula até 20 ingredientes e 10 resultados a Itens do mesmo projeto, com quantidades individuais.
+- Estação, habilidade exigida, nível mínimo e tempo de fabricação são dados estruturados e validados.
+- Renomear item ou habilidade sincroniza os nomes nas receitas; exclusão, mudança de projeto ou conversão de tipo de referências em uso é bloqueada.
+- O CSV geral exporta ingredientes, resultados e requisitos. O consumo do inventário e a execução da fabricação dentro do jogo continuam para uma etapa posterior; o preset Unreal permanece sem alterações.
 
 ## Executar no Windows
 
@@ -12,6 +69,19 @@ Protótipo local de um workspace para desenvolvedores de jogos. A página inicia
 6. Para encerrar, clique duas vezes em `ENCERRAR_DEVFORGE.bat`.
 
 O encerrador valida os processos e para somente o servidor DevForge e a instância do ComfyUI iniciada pelo próprio DevForge; instâncias do ComfyUI abertas manualmente, o ATLAS e outros processos Node.js não são encerrados. Os registros e logs ficam na pasta local `data/`. Não é necessário executar `npm install`.
+
+## Novidades 0.5.65
+- Novo tipo de conteúdo Item, com categorias de minérios, madeira, pedra, couro, ervas, gemas, essências, materiais processados, consumíveis, itens de missão e moedas.
+- Fichas de item incluem empilhamento, limite por pilha, peso e valores de compra/venda, todos validados pela API.
+- Drops de inimigos podem referenciar itens do mesmo projeto por ID; renomeações atualizam o nome exibido e exclusões/conversões de itens em uso são bloqueadas.
+- Drops antigos sem ID continuam preservados como texto. O CSV geral exporta os dados de item e as referências de loot.
+- O preset Unreal continua restrito a armas e armaduras e não foi expandido nesta etapa.
+
+## Novidades 0.5.64
+- Cada inimigo pode ter uma tabela de até 20 drops, com nome, chance percentual e faixa de quantidade.
+- A API valida a chance entre 0 e 100%, as quantidades inteiras e a relação entre mínimo e máximo; registros antigos continuam compatíveis.
+- A ficha do inimigo exibe a tabela e o CSV geral exporta os drops estruturados. Os nomes dos drops são descrições em texto, ainda sem vínculo por ID a itens do catálogo.
+- O preset Unreal permanece inalterado e continua limitado a armas e armaduras nesta etapa.
 
 ## Novidades 0.5.63
 - O Game Content Studio cadastra missões principais, secundárias, diárias, semanais, contratos, eventos e tutoriais.

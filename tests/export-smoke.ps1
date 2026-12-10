@@ -70,7 +70,15 @@ try {
     }
   }
   Assert-True $ready 'O servidor de teste não ficou pronto.'
-  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.63') 'A API não informou a versão 0.5.63.'
+  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.75') 'A API não informou a versão 0.5.75.'
+  $workspaceHtml = Get-Content (Join-Path $repoRoot 'public\index.html') -Raw
+  $workspaceJs = Get-Content (Join-Path $repoRoot 'public\app.js') -Raw
+  Assert-True ($workspaceHtml.Contains('id="game-content-inventory-open"') -and $workspaceHtml.Contains('id="game-content-inventory-modal"')) 'A janela de inventário não está disponível no Game Content Studio.'
+  Assert-True ($workspaceHtml.Contains('id="inventory-adjust-form"') -and $workspaceHtml.Contains('id="inventory-craft-form"') -and $workspaceHtml.Contains('id="inventory-history"')) 'Os controles de estoque, fabricação ou histórico não foram incluídos.'
+  Assert-True ($workspaceJs.Contains('/inventory/adjust') -and $workspaceJs.Contains('/craft') -and $workspaceJs.Contains('data-inventory-adjust')) 'A interface não está conectada às operações de estoque e fabricação.'
+  Assert-True ($workspaceHtml.Contains('id="inventory-xp-source"') -and $workspaceHtml.Contains('id="inventory-profile-xp-progress"') -and $workspaceHtml.Contains('id="inventory-xp-award"')) 'Os controles visuais de experiência não foram incluídos.'
+  Assert-True ($workspaceJs.Contains('/profile/experience') -and $workspaceJs.Contains('awardInventoryExperience')) 'A interface não está conectada à concessão de experiência.'
+  Assert-True ($workspaceJs.Contains('/profile/attributes') -and $workspaceJs.Contains('allocateProfileAttribute') -and $workspaceHtml.Contains('inventory-profile-attributes')) 'A interface não está conectada à distribuição dos pontos de atributo.'
 
   $projectJson = @{ name = 'Export Smoke'; description = 'Projeto temporário para validar o ZIP.' } | ConvertTo-Json -Compress
   $projectResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/projects') -ContentType 'application/json' -Body $projectJson
@@ -453,6 +461,43 @@ try {
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $characterResult.item.id) | Out-Null
 
 
+  $catalogItemObject = @{
+    projectId = $projectId
+    type = 'item'
+    subtype = 'ore'
+    name = 'Minério de Prata'
+    description = 'Minério raro extraído de veios subterrâneos.'
+    rarity = 'uncommon'
+    itemData = @{ stackable = $true; maxStack = 50; weight = 0.7; buyPrice = 12; sellPrice = 5 }
+    visual = @{ materials = 'Prata mineralizada'; colors = 'Prata e cinza'; details = 'Veios brilhantes em uma pedra irregular.' }
+  }
+  $catalogItemResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body ($catalogItemObject | ConvertTo-Json -Depth 8 -Compress)
+  Assert-True ($catalogItemResult.item.type -eq 'item') 'A API não aceitou o tipo Item.'
+  Assert-True ($catalogItemResult.item.subtype -eq 'ore') 'O cadastro não preservou a categoria Minério.'
+  Assert-True ($catalogItemResult.item.folderPath -like 'Itens do Jogo/Itens/Minérios/*') 'O item não recebeu sua pasta virtual.'
+  Assert-True ([int]$catalogItemResult.item.itemData.maxStack -eq 50) 'O limite de pilha não foi salvo.'
+  Assert-True ([double]$catalogItemResult.item.itemData.weight -eq 0.7) 'O peso do item não foi salvo.'
+  Assert-True ([double]$catalogItemResult.item.itemData.buyPrice -eq 12 -and [double]$catalogItemResult.item.itemData.sellPrice -eq 5) 'Os valores de compra/venda não foram salvos.'
+
+  $secondCatalogItem = $catalogItemObject.Clone()
+  $secondCatalogItem.name = 'Essência Sombria'
+  $secondCatalogItem.subtype = 'essence'
+  $secondCatalogItem.itemData = @{ stackable = $false; maxStack = 20; weight = 0.1; buyPrice = 40; sellPrice = 18 }
+  $secondCatalogItemResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body ($secondCatalogItem | ConvertTo-Json -Depth 8 -Compress)
+  Assert-True ($secondCatalogItemResult.item.itemData.stackable -eq $false -and [int]$secondCatalogItemResult.item.itemData.maxStack -eq 1) 'O item não empilhável não foi normalizado para uma unidade por pilha.'
+
+  $invalidItem = $catalogItemObject.Clone()
+  $invalidItem.name = 'Item com pilha inválida'
+  $invalidItem.itemData = @{ stackable = $true; maxStack = 10000 }
+  $invalidItemRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body ($invalidItem | ConvertTo-Json -Depth 8 -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $invalidItemRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'Limite de pilha acima de 9.999 deveria retornar HTTP 400.'
+  }
+  Assert-True $invalidItemRejected 'A API aceitou limite de pilha inválido.'
+
   $enemyObject = @{
     projectId = $projectId
     type = 'enemy'
@@ -461,6 +506,10 @@ try {
     description = 'Demônio de elite de teste.'
     rarity = 'epic'
     stats = @{ enemyHealth = 3400; enemyDamage = 85; enemyAttackSpeed = 0.8; enemyDefense = 42; enemyMovementSpeed = 1.25; detectionRange = 1800; attackRange = 250; xpReward = 320 }
+    enemyData = @{ lootDrops = @(
+      @{ itemId = $catalogItemResult.item.id; chance = 100; minQuantity = 2; maxQuantity = 4 },
+      @{ name = 'Fragmento legado'; chance = 12.5; minQuantity = 1; maxQuantity = 1 }
+    ) }
     visual = @{ materials = 'Pele rochosa e placas de obsidiana'; colors = 'Carvão e vermelho'; details = 'Chifres curvos e marcas incandescentes.' }
     requirements = @{ level = $null; strength = $null; dexterity = $null; intelligence = $null }
   }
@@ -475,6 +524,24 @@ try {
   Assert-True ([int]$enemyResult.item.stats.detectionRange -eq 1800) 'O alcance de detecção não foi salvo.'
   Assert-True ([int]$enemyResult.item.stats.attackRange -eq 250) 'O alcance de ataque não foi salvo.'
   Assert-True ([int]$enemyResult.item.stats.xpReward -eq 320) 'A recompensa de XP não foi salva.'
+  Assert-True ($enemyResult.item.enemyData.lootDrops.Count -eq 2) 'A tabela de loot não preservou os dois drops.'
+  Assert-True ($enemyResult.item.enemyData.lootDrops[0].itemId -eq $catalogItemResult.item.id) 'O primeiro drop não referencia o ID do item cadastrado.'
+  Assert-True ($enemyResult.item.enemyData.lootDrops[0].name -eq 'Minério de Prata') 'O primeiro drop não herdou o nome do item cadastrado.'
+  $itemDeleteBlocked = $false
+  try {
+    Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $catalogItemResult.item.id) -ErrorAction Stop | Out-Null
+  } catch {
+    $itemDeleteBlocked = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Excluir item usado no loot deveria retornar HTTP 409.'
+  }
+  Assert-True $itemDeleteBlocked 'A API permitiu excluir um item referenciado pelo loot.'
+  Invoke-RestMethod -Method Patch -Uri ($baseUrl + '/api/game-content/' + $catalogItemResult.item.id) -ContentType 'application/json' -Body (@{ name = 'Minério de Prata Refinado' } | ConvertTo-Json -Compress) | Out-Null
+  $renamedEnemyItems = Invoke-RestMethod -Uri ($baseUrl + '/api/game-content')
+  $renamedEnemy = @($renamedEnemyItems.items | Where-Object { $_.id -eq $enemyResult.item.id })[0]
+  Assert-True ($renamedEnemy.enemyData.lootDrops[0].name -eq 'Minério de Prata Refinado') 'Renomear o item não atualizou o nome de referência no loot.'
+  Assert-True ($null -eq $enemyResult.item.enemyData.lootDrops[1].itemId -and $enemyResult.item.enemyData.lootDrops[1].name -eq 'Fragmento legado') 'Um drop legado não foi preservado.'
+  Assert-True ([double]$enemyResult.item.enemyData.lootDrops[1].chance -eq 12.5) 'A chance percentual do segundo drop foi alterada.'
+  Assert-True ([int]$enemyResult.item.enemyData.lootDrops[0].minQuantity -eq 2 -and [int]$enemyResult.item.enemyData.lootDrops[0].maxQuantity -eq 4) 'A faixa de quantidade do primeiro drop foi alterada.'
 
   $invalidEnemy = $enemyObject.Clone()
   $invalidEnemy.name = 'Inimigo com atributo inválido'
@@ -489,6 +556,42 @@ try {
   }
   Assert-True $invalidEnemyRejected 'A API aceitou vida de inimigo acima do limite.'
 
+  $invalidLoot = $enemyObject.Clone()
+  $invalidLoot.name = 'Inimigo com chance de loot inválida'
+  $invalidLoot.enemyData = @{ lootDrops = @(@{ name = 'Drop Inválido'; chance = 100.1; minQuantity = 1; maxQuantity = 1 }) }
+  $invalidLootRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body ($invalidLoot | ConvertTo-Json -Depth 8 -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $invalidLootRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'Chance acima de 100% deveria retornar HTTP 400.'
+  }
+  Assert-True $invalidLootRejected 'A API aceitou chance de drop acima de 100%.'
+
+  $invalidLootReference = $enemyObject.Clone()
+  $invalidLootReference.name = 'Inimigo com referência de loot inválida'
+  $invalidLootReference.enemyData = @{ lootDrops = @(@{ itemId = $itemResult.item.id; chance = 25; minQuantity = 1; maxQuantity = 1 }) }
+  $invalidLootReferenceRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body ($invalidLootReference | ConvertTo-Json -Depth 8 -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $invalidLootReferenceRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'Referência para conteúdo que não é do tipo Item deveria retornar HTTP 400.'
+  }
+  Assert-True $invalidLootReferenceRejected 'A API aceitou referência de loot para uma arma em vez de um Item.'
+
+  $tooManyLoot = $enemyObject.Clone()
+  $tooManyLoot.name = 'Inimigo com drops demais'
+  $tooManyLoot.enemyData = @{ lootDrops = @(1..21 | ForEach-Object { @{ name = "Drop $_"; chance = 10; minQuantity = 1; maxQuantity = 1 } }) }
+  $tooManyLootRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body ($tooManyLoot | ConvertTo-Json -Depth 8 -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $tooManyLootRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'Mais de 20 drops deveriam retornar HTTP 400.'
+  }
+  Assert-True $tooManyLootRejected 'A API aceitou mais de 20 drops.'
+
   $enemyExportZip = Join-Path $testRoot 'enemy-export.zip'
   Invoke-WebRequest -UseBasicParsing -Uri ($baseUrl + '/api/projects/' + $projectId + '/export') -OutFile $enemyExportZip | Out-Null
   $enemyExportFolder = Join-Path $testRoot 'enemy-export'
@@ -502,6 +605,12 @@ try {
   Assert-True ([int]$enemyCsvRow.alcance_deteccao -eq 1800) 'O CSV não exportou detecção.'
   Assert-True ([int]$enemyCsvRow.alcance_ataque -eq 250) 'O CSV não exportou alcance de ataque.'
   Assert-True ([int]$enemyCsvRow.recompensa_xp -eq 320) 'O CSV não exportou recompensa de XP.'
+  Assert-True ($enemyCsvRow.tabela_loot_inimigo -like '*Minério de Prata Refinado*' -and $enemyCsvRow.tabela_loot_inimigo -like '*itemId*') 'O CSV não exportou os nomes e IDs da tabela de loot.'
+  $catalogCsvRows = @(Import-Csv -Path (Join-Path $enemyExportFolder 'game-content.csv') -Delimiter ';' -Encoding utf8)
+  $catalogCsvRow = @($catalogCsvRows | Where-Object { $_.id -eq $catalogItemResult.item.id })[0]
+  Assert-True ([bool]$catalogCsvRow) 'A exportação CSV não incluiu o cadastro de item.'
+  Assert-True ($catalogCsvRow.tipo -eq 'item' -and [int]$catalogCsvRow.item_limite_pilha -eq 50) 'O CSV não exportou tipo e limite de pilha do item.'
+  Assert-True ([double]$catalogCsvRow.item_peso -eq 0.7 -and [double]$catalogCsvRow.item_valor_compra -eq 12) 'O CSV não exportou peso e preço do item.'
   $enemyUnrealRows = @(Import-Csv -Path (Join-Path $enemyExportFolder 'unreal\GameContent.csv') -Delimiter ',' -Encoding utf8)
   Assert-True ($enemyUnrealRows.Count -eq 1) 'O preset Unreal recebeu inimigo antes da fase final.'
   Assert-True ($enemyUnrealRows[0].DevForgeId -eq $itemResult.item.id) 'O preset Unreal deixou de exportar a arma suportada.'
@@ -509,16 +618,270 @@ try {
   $enemyDuplicate = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content/' + $enemyResult.item.id + '/duplicate')
   Assert-True ($enemyDuplicate.item.type -eq 'enemy') 'A duplicação não preservou o tipo Inimigo.'
   Assert-True ([int]$enemyDuplicate.item.stats.enemyHealth -eq 3400) 'A duplicação não preservou atributos do inimigo.'
-  $enemyCloneUpdate = @{ stats = @{ enemyHealth = 999 } } | ConvertTo-Json -Depth 5 -Compress
+  $enemyCloneUpdate = @{ stats = @{ enemyHealth = 999 }; enemyData = @{ lootDrops = @(@{ itemId = $secondCatalogItemResult.item.id; chance = 7.5; minQuantity = 3; maxQuantity = 5 }) } } | ConvertTo-Json -Depth 5 -Compress
   Invoke-RestMethod -Method Patch -Uri ($baseUrl + '/api/game-content/' + $enemyDuplicate.item.id) -ContentType 'application/json' -Body $enemyCloneUpdate | Out-Null
   $enemyItemsAfterEdit = Invoke-RestMethod -Uri ($baseUrl + '/api/game-content')
   $originalEnemyAfterEdit = @($enemyItemsAfterEdit.items | Where-Object { $_.id -eq $enemyResult.item.id })[0]
   $enemyCloneAfterEdit = @($enemyItemsAfterEdit.items | Where-Object { $_.id -eq $enemyDuplicate.item.id })[0]
   Assert-True ([int]$originalEnemyAfterEdit.stats.enemyHealth -eq 3400) 'Editar a cópia alterou a vida original.'
   Assert-True ([int]$enemyCloneAfterEdit.stats.enemyHealth -eq 999) 'A vida da cópia não foi atualizada.'
+  Assert-True ($originalEnemyAfterEdit.enemyData.lootDrops[0].itemId -eq $catalogItemResult.item.id) 'Editar o loot da cópia alterou a referência original.'
+  Assert-True ($enemyCloneAfterEdit.enemyData.lootDrops.Count -eq 1 -and $enemyCloneAfterEdit.enemyData.lootDrops[0].itemId -eq $secondCatalogItemResult.item.id) 'A tabela de loot da cópia não foi atualizada independentemente.'
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $enemyDuplicate.item.id) | Out-Null
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $enemyResult.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $catalogItemResult.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $secondCatalogItemResult.item.id) | Out-Null
 
+
+
+  $recipeIngredient = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body (@{
+    projectId = $projectId; type = 'item'; subtype = 'ore'; name = 'Minério de Ferro';
+    itemData = @{ stackable = $true; maxStack = 99; weight = 0.2; buyPrice = 5; sellPrice = 2 }
+  } | ConvertTo-Json -Depth 8 -Compress)
+  $recipeSecondIngredient = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body (@{
+    projectId = $projectId; type = 'item'; subtype = 'wood'; name = 'Carvão Vegetal';
+    itemData = @{ stackable = $true; maxStack = 99; weight = 0.1; buyPrice = 2; sellPrice = 1 }
+  } | ConvertTo-Json -Depth 8 -Compress)
+  $recipeOutput = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body (@{
+    projectId = $projectId; type = 'item'; subtype = 'crafted_material'; name = 'Barra de Ferro';
+    itemData = @{ stackable = $true; maxStack = 50; weight = 0.5; buyPrice = 12; sellPrice = 8 }
+  } | ConvertTo-Json -Depth 8 -Compress)
+  $recipeSkill = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body (@{
+    projectId = $projectId; type = 'skill'; subtype = 'passive'; name = 'Metalurgia Básica';
+    requirements = @{ level = 2; strength = 8; dexterity = 9; intelligence = $null }
+  } | ConvertTo-Json -Depth 8 -Compress)
+  $profileCharacter = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body (@{
+    projectId = $projectId; type = 'character'; subtype = 'playable'; name = 'Ferreiro de Teste';
+    stats = @{ health = 120; stamina = 100; strength = 10; dexterity = 8; intelligence = 6; defense = 5; movementSpeed = 1 }
+  } | ConvertTo-Json -Depth 8 -Compress)
+  $xpEnemy = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body (@{
+    projectId = $projectId; type = 'enemy'; subtype = 'beast'; name = 'Lobo de Teste';
+    stats = @{ enemyHealth = 80; enemyDamage = 10; enemyAttackSpeed = 1; enemyDefense = 0; enemyMovementSpeed = 1; detectionRange = 500; attackRange = 100; xpReward = 200 }
+  } | ConvertTo-Json -Depth 8 -Compress)
+  $xpQuest = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body (@{
+    projectId = $projectId; type = 'quest'; subtype = 'side'; name = 'Entrega de Teste';
+    questData = @{ objectives = @('Entregar o relatório'); prerequisites = @(); rewards = @(); recommendedLevel = 1; experienceReward = 250; currencyReward = 75; repeatable = $false }
+  } | ConvertTo-Json -Depth 8 -Compress)
+
+  $recipeObject = @{
+    projectId = $projectId; type = 'recipe'; subtype = 'smithing'; name = 'Fundir Barra de Ferro';
+    description = 'Receita de teste da ferraria.';
+    recipeData = @{
+      ingredients = @(@{ itemId = $recipeIngredient.item.id; quantity = 3 }, @{ itemId = $recipeSecondIngredient.item.id; quantity = 1 });
+      outputs = @(@{ itemId = $recipeOutput.item.id; quantity = 1 });
+      station = 'Forja'; requiredSkillId = $recipeSkill.item.id; minLevel = 5; craftingTimeSeconds = 4.5
+    }
+  }
+  $recipeResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body ($recipeObject | ConvertTo-Json -Depth 8 -Compress)
+  Assert-True ($recipeResult.item.type -eq 'recipe' -and $recipeResult.item.subtype -eq 'smithing') 'A API não cadastrou o novo tipo Receita.'
+  Assert-True ($recipeResult.item.recipeData.ingredients.Count -eq 2 -and $recipeResult.item.recipeData.outputs[0].itemId -eq $recipeOutput.item.id) 'A receita não preservou materiais e resultados vinculados.'
+  Assert-True ($recipeResult.item.recipeData.station -eq 'Forja' -and $recipeResult.item.recipeData.requiredSkillId -eq $recipeSkill.item.id -and [double]$recipeResult.item.recipeData.craftingTimeSeconds -eq 4.5) 'A receita não salvou estação, habilidade ou tempo.'
+
+  $profileUrl = $baseUrl + '/api/projects/' + $projectId + '/profile'
+  $emptyProfile = Invoke-RestMethod -Uri $profileUrl
+  Assert-True ($null -eq $emptyProfile.profile) 'Um projeto novo deveria começar sem perfil ativo.'
+  $invalidProfileRejected = $false
+  try {
+    Invoke-RestMethod -Method Put -Uri $profileUrl -ContentType 'application/json' -Body (@{ characterId = $profileCharacter.item.id; level = 1; skillIds = @($recipeSkill.item.id) } | ConvertTo-Json -Depth 8 -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $invalidProfileRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Habilidade acima do nível do perfil deveria retornar HTTP 409.'
+  }
+  Assert-True $invalidProfileRejected 'O perfil aprendeu uma habilidade sem cumprir o nível mínimo.'
+  $profileSaved = Invoke-RestMethod -Method Put -Uri $profileUrl -ContentType 'application/json' -Body (@{ characterId = $profileCharacter.item.id; level = 3; skillIds = @() } | ConvertTo-Json -Depth 8 -Compress)
+  Assert-True ($profileSaved.profile.characterId -eq $profileCharacter.item.id -and $profileSaved.profile.level -eq 3 -and $profileSaved.profile.skillIds.Count -eq 0) 'O perfil não salvou personagem e nível inicial.'
+  $profileRead = Invoke-RestMethod -Uri $profileUrl
+  Assert-True ($profileRead.character.name -eq 'Ferreiro de Teste' -and [int]$profileRead.character.stats.strength -eq 10) 'A consulta do perfil não retornou o personagem e seus atributos-base.'
+  Assert-True ($profileRead.profile.attributePoints -eq 0 -and [int]$profileRead.effectiveStats.dexterity -eq 8) 'O perfil inicial deveria começar sem pontos e usar a destreza-base.'
+  Assert-True ($profileRead.derivedStats.maxHealth -eq 120 -and $profileRead.derivedStats.maxStamina -eq 100 -and $profileRead.derivedStats.defense -eq 5) 'Os atributos secundários iniciais deveriam preservar vida, stamina e defesa-base.'
+  Assert-True ($profileRead.derivedStats.mana -eq 0 -and $profileRead.derivedStats.physicalAttack -eq 0 -and $profileRead.derivedStats.magicPower -eq 0 -and $profileRead.derivedStats.criticalChance -eq 0) 'Um perfil sem pontos distribuídos não deveria receber bônus secundários.'
+  $inventoryUrl = $baseUrl + '/api/projects/' + $projectId + '/inventory'
+  $adjustUrl = $baseUrl + '/api/projects/' + $projectId + '/inventory/adjust'
+  $currencyAdjustUrl = $baseUrl + '/api/projects/' + $projectId + '/inventory/currency/adjust'
+  $craftUrl = $baseUrl + '/api/projects/' + $projectId + '/craft'
+
+  $experienceUrl = $baseUrl + '/api/projects/' + $projectId + '/profile/experience'
+  $questAward = Invoke-RestMethod -Method Post -Uri $experienceUrl -ContentType 'application/json' -Body (@{ sourceType = 'quest'; sourceId = $xpQuest.item.id } | ConvertTo-Json -Compress)
+  Assert-True ($questAward.award.amount -eq 250 -and $questAward.profile.level -eq 3 -and $questAward.profile.experience -eq 250) 'A recompensa da missão não adicionou o XP esperado.'
+  Assert-True ($questAward.currencyReward.amount -eq 75 -and $questAward.currencyReward.balance -eq 75) 'A recompensa da missão não creditou as 75 moedas esperadas.'
+  $walletAfterQuestXp = Invoke-RestMethod -Uri $inventoryUrl
+  Assert-True ($walletAfterQuestXp.currencyBalance -eq 75 -and $walletAfterQuestXp.currencyHistory.Count -eq 1) 'A carteira não persistiu o saldo e o histórico da missão.'
+  $duplicateQuestAwardRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri $experienceUrl -ContentType 'application/json' -Body (@{ sourceType = 'quest'; sourceId = $xpQuest.item.id } | ConvertTo-Json -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $duplicateQuestAwardRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Missão não repetível concluída deveria retornar HTTP 409 na segunda recompensa.'
+  }
+  Assert-True $duplicateQuestAwardRejected 'A missão não repetível concedeu XP mais de uma vez.'
+
+  $currencyCredit = Invoke-RestMethod -Method Post -Uri $currencyAdjustUrl -ContentType 'application/json' -Body (@{ delta = 25; note = 'Crédito de teste' } | ConvertTo-Json -Compress)
+  Assert-True ($currencyCredit.balance -eq 100 -and $currencyCredit.transaction.amount -eq 25) 'O ajuste positivo não adicionou moedas.'
+  $currencyDebit = Invoke-RestMethod -Method Post -Uri $currencyAdjustUrl -ContentType 'application/json' -Body (@{ delta = -10; note = 'Débito de teste' } | ConvertTo-Json -Compress)
+  Assert-True ($currencyDebit.balance -eq 90 -and $currencyDebit.transaction.amount -eq -10) 'O ajuste negativo não retirou moedas.'
+  $walletAfterAdjustments = Invoke-RestMethod -Uri $inventoryUrl
+  Assert-True ($walletAfterAdjustments.currencyBalance -eq 90 -and $walletAfterAdjustments.currencyHistory.Count -eq 3) 'O histórico da carteira não registrou os ajustes manuais.'
+
+  $currencyOverdrawRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri $currencyAdjustUrl -ContentType 'application/json' -Body (@{ delta = -100; note = 'Tentativa de saldo negativo' } | ConvertTo-Json -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $currencyOverdrawRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Retirar mais moedas que o saldo deveria retornar HTTP 409.'
+  }
+  Assert-True $currencyOverdrawRejected 'A carteira permitiu saldo negativo.'
+  $walletAfterOverdraw = Invoke-RestMethod -Uri $inventoryUrl
+  Assert-True ($walletAfterOverdraw.currencyBalance -eq 90) 'Uma retirada inválida alterou o saldo da carteira.'
+  $enemyAwardOne = Invoke-RestMethod -Method Post -Uri $experienceUrl -ContentType 'application/json' -Body (@{ sourceType = 'enemy'; sourceId = $xpEnemy.item.id } | ConvertTo-Json -Compress)
+  Assert-True ($enemyAwardOne.award.amount -eq 200 -and $enemyAwardOne.profile.level -eq 4 -and $enemyAwardOne.profile.experience -eq 150 -and $enemyAwardOne.award.levelsGained -eq 1) 'O primeiro inimigo não fez o personagem avançar ao nível 4 com XP excedente correto.'
+  $enemyAwardTwo = Invoke-RestMethod -Method Post -Uri $experienceUrl -ContentType 'application/json' -Body (@{ sourceType = 'enemy'; sourceId = $xpEnemy.item.id } | ConvertTo-Json -Compress)
+  Assert-True ($enemyAwardTwo.profile.level -eq 4 -and $enemyAwardTwo.profile.experience -eq 350) 'O acúmulo de XP no nível 4 está incorreto.'
+  $enemyAwardThree = Invoke-RestMethod -Method Post -Uri $experienceUrl -ContentType 'application/json' -Body (@{ sourceType = 'enemy'; sourceId = $xpEnemy.item.id } | ConvertTo-Json -Compress)
+  Assert-True ($enemyAwardThree.profile.level -eq 5 -and $enemyAwardThree.profile.experience -eq 150 -and $enemyAwardThree.award.levelsGained -eq 1) 'O personagem não evoluiu automaticamente ao nível 5.'
+  $profileAfterExperience = Invoke-RestMethod -Uri $profileUrl
+  Assert-True ($profileAfterExperience.profile.totalExperience -eq 850 -and $profileAfterExperience.profile.experienceHistory.Count -eq 4 -and $profileAfterExperience.profile.completedQuestIds.Count -eq 1) 'O total de XP, histórico ou registro de missão concluída não foi salvo.'
+  Assert-True ($profileAfterExperience.profile.level -eq 5 -and $profileAfterExperience.profile.attributePoints -eq 6) 'Cada nível conquistado deveria conceder 3 pontos de atributo.'
+  $attributesUrl = $baseUrl + '/api/projects/' + $projectId + '/profile/attributes'
+  $excessAttributePointsRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri $attributesUrl -ContentType 'application/json' -Body (@{ attribute = 'dexterity'; points = 7 } | ConvertTo-Json -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $excessAttributePointsRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Distribuir mais pontos do que o saldo deveria retornar HTTP 409.'
+  }
+  Assert-True $excessAttributePointsRejected 'A API permitiu gastar pontos que o personagem não possui.'
+  $attributeAllocation = Invoke-RestMethod -Method Post -Uri $attributesUrl -ContentType 'application/json' -Body (@{ attribute = 'dexterity'; points = 1 } | ConvertTo-Json -Compress)
+  Assert-True ($attributeAllocation.profile.attributePoints -eq 5 -and $attributeAllocation.profile.allocatedAttributes.dexterity -eq 1 -and $attributeAllocation.effectiveStats.dexterity -eq 9) 'A distribuição de destreza não atualizou pontos disponíveis e atributo efetivo.'
+  $strengthAllocation = Invoke-RestMethod -Method Post -Uri $attributesUrl -ContentType 'application/json' -Body (@{ attribute = 'strength'; points = 2 } | ConvertTo-Json -Compress)
+  $intelligenceAllocation = Invoke-RestMethod -Method Post -Uri $attributesUrl -ContentType 'application/json' -Body (@{ attribute = 'intelligence'; points = 1 } | ConvertTo-Json -Compress)
+  $derived = $intelligenceAllocation.derivedStats
+  Assert-True ($intelligenceAllocation.profile.attributePoints -eq 2 -and $derived.maxHealth -eq 130 -and $derived.maxStamina -eq 103 -and $derived.defense -eq 7) 'Força e destreza não calcularam vida máxima, stamina e defesa corretamente.'
+  Assert-True ($derived.mana -eq 5 -and $derived.physicalAttack -eq 4 -and $derived.magicPower -eq 2 -and [double]$derived.criticalChance -eq 0.5) 'Os bônus de mana, ataque físico, poder mágico ou chance crítica estão incorretos.'
+  Assert-True ([int]$intelligenceAllocation.character.stats.health -eq 120 -and [int]$intelligenceAllocation.character.stats.stamina -eq 100 -and [int]$intelligenceAllocation.character.stats.defense -eq 5 -and [int]$intelligenceAllocation.character.stats.strength -eq 10) 'A distribuição alterou indevidamente os atributos-base do personagem.'
+  $profileLearnedSkill = Invoke-RestMethod -Method Put -Uri $profileUrl -ContentType 'application/json' -Body (@{ characterId = $profileCharacter.item.id; level = 5; skillIds = @($recipeSkill.item.id) } | ConvertTo-Json -Depth 8 -Compress)
+  Assert-True ($profileLearnedSkill.profile.skillIds.Count -eq 1 -and $profileLearnedSkill.effectiveStats.dexterity -eq 9) 'O perfil não liberou a habilidade após distribuir o atributo exigido.'
+
+
+  $stockIron = Invoke-RestMethod -Method Post -Uri $adjustUrl -ContentType 'application/json' -Body (@{ itemId = $recipeIngredient.item.id; delta = 10 } | ConvertTo-Json -Compress)
+  $stockCoal = Invoke-RestMethod -Method Post -Uri $adjustUrl -ContentType 'application/json' -Body (@{ itemId = $recipeSecondIngredient.item.id; delta = 5 } | ConvertTo-Json -Compress)
+  Assert-True ($stockIron.quantity -eq 10 -and $stockCoal.quantity -eq 5) 'O ajuste de estoque não atualizou as quantidades.'
+  $inventoryBeforeCraft = Invoke-RestMethod -Uri $inventoryUrl
+  Assert-True ($inventoryBeforeCraft.items.Count -eq 2) 'A consulta de inventário não listou os itens adicionados.'
+  Invoke-RestMethod -Method Put -Uri $profileUrl -ContentType 'application/json' -Body (@{ characterId = $profileCharacter.item.id; level = 5; skillIds = @($recipeSkill.item.id) } | ConvertTo-Json -Depth 8 -Compress) | Out-Null
+  $insufficientCraftRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri $craftUrl -ContentType 'application/json' -Body (@{ recipeId = $recipeResult.item.id; quantity = 4 } | ConvertTo-Json -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $insufficientCraftRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Fabricação sem materiais deveria retornar HTTP 409.'
+  }
+  Assert-True $insufficientCraftRejected 'A fabricação ocorreu sem estoque suficiente.'
+  Invoke-RestMethod -Method Put -Uri $profileUrl -ContentType 'application/json' -Body (@{ characterId = $profileCharacter.item.id; level = 3; skillIds = @($recipeSkill.item.id) } | ConvertTo-Json -Depth 8 -Compress) | Out-Null
+  $levelCraftRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri $craftUrl -ContentType 'application/json' -Body (@{ recipeId = $recipeResult.item.id; quantity = 2 } | ConvertTo-Json -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $levelCraftRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Nível abaixo do requisito deveria retornar HTTP 409.'
+  }
+  Assert-True $levelCraftRejected 'A fabricação ignorou o nível mínimo da receita.'
+  Invoke-RestMethod -Method Put -Uri $profileUrl -ContentType 'application/json' -Body (@{ characterId = $profileCharacter.item.id; level = 5; skillIds = @() } | ConvertTo-Json -Depth 8 -Compress) | Out-Null
+  $skillCraftRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri $craftUrl -ContentType 'application/json' -Body (@{ recipeId = $recipeResult.item.id; quantity = 2 } | ConvertTo-Json -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $skillCraftRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Habilidade não aprendida deveria retornar HTTP 409.'
+  }
+  Assert-True $skillCraftRejected 'A fabricação ignorou a habilidade exigida.'
+  Invoke-RestMethod -Method Put -Uri $profileUrl -ContentType 'application/json' -Body (@{ characterId = $profileCharacter.item.id; level = 5; skillIds = @($recipeSkill.item.id) } | ConvertTo-Json -Depth 8 -Compress) | Out-Null
+  $craftResult = Invoke-RestMethod -Method Post -Uri $craftUrl -ContentType 'application/json' -Body (@{ recipeId = $recipeResult.item.id; quantity = 2 } | ConvertTo-Json -Compress)
+  Assert-True ($craftResult.ok -and $craftResult.transaction.consumed.Count -eq 2 -and $craftResult.transaction.produced[0].quantity -eq 2) 'A fabricação não registrou o consumo e a produção corretos.'
+  Assert-True ($craftResult.transaction.characterId -eq $profileCharacter.item.id -and $craftResult.transaction.characterName -eq 'Ferreiro de Teste' -and $craftResult.transaction.characterLevel -eq 5) 'O histórico não vinculou a fabricação ao perfil usado.'
+  $inventoryAfterCraft = Invoke-RestMethod -Uri $inventoryUrl
+  $ironAfterCraft = @($inventoryAfterCraft.items | Where-Object { $_.itemId -eq $recipeIngredient.item.id })[0]
+  $coalAfterCraft = @($inventoryAfterCraft.items | Where-Object { $_.itemId -eq $recipeSecondIngredient.item.id })[0]
+  $barsAfterCraft = @($inventoryAfterCraft.items | Where-Object { $_.itemId -eq $recipeOutput.item.id })[0]
+  Assert-True ($ironAfterCraft.quantity -eq 4 -and $coalAfterCraft.quantity -eq 3 -and $barsAfterCraft.quantity -eq 2) 'O inventário final não corresponde aos ingredientes consumidos e resultados produzidos.'
+  $noStockRemoval = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri $adjustUrl -ContentType 'application/json' -Body (@{ itemId = $recipeIngredient.item.id; delta = -99 } | ConvertTo-Json -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $noStockRemoval = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Retirada acima do estoque deveria retornar HTTP 409.'
+  }
+  Assert-True $noStockRemoval 'O inventário aceitou estoque negativo.'
+  Assert-True ($inventoryAfterCraft.history.Count -ge 1) 'O histórico de fabricação não foi persistido.'
+  Invoke-RestMethod -Method Put -Uri $profileUrl -ContentType 'application/json' -Body (@{ characterId = $profileCharacter.item.id; level = 5; skillIds = @() } | ConvertTo-Json -Depth 8 -Compress) | Out-Null
+  Invoke-RestMethod -Method Post -Uri $adjustUrl -ContentType 'application/json' -Body (@{ itemId = $recipeIngredient.item.id; delta = -4 } | ConvertTo-Json -Compress) | Out-Null
+  Invoke-RestMethod -Method Post -Uri $adjustUrl -ContentType 'application/json' -Body (@{ itemId = $recipeSecondIngredient.item.id; delta = -3 } | ConvertTo-Json -Compress) | Out-Null
+  Invoke-RestMethod -Method Post -Uri $adjustUrl -ContentType 'application/json' -Body (@{ itemId = $recipeOutput.item.id; delta = -2 } | ConvertTo-Json -Compress) | Out-Null
+
+
+  $invalidRecipe = $recipeObject.Clone()
+  $invalidRecipe.name = 'Receita com material inválido'
+  $invalidRecipe.recipeData = @{ ingredients = @(@{ itemId = $itemResult.item.id; quantity = 1 }); outputs = @(@{ itemId = $recipeOutput.item.id; quantity = 1 }) }
+  $invalidRecipeRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body ($invalidRecipe | ConvertTo-Json -Depth 8 -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $invalidRecipeRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'Referência a arma em vez de Item deveria retornar HTTP 400 na receita.'
+  }
+  Assert-True $invalidRecipeRejected 'A API aceitou ingrediente que não é um Item do catálogo.'
+
+  $lockedRecipeIngredient = $false
+  try {
+    Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $recipeIngredient.item.id) -ErrorAction Stop | Out-Null
+  } catch {
+    $lockedRecipeIngredient = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Item usado por receita deveria retornar HTTP 409 ao excluir.'
+  }
+  Assert-True $lockedRecipeIngredient 'A API permitiu excluir um ingrediente usado por receita.'
+  $lockedRecipeSkill = $false
+  try {
+    Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $recipeSkill.item.id) -ErrorAction Stop | Out-Null
+  } catch {
+    $lockedRecipeSkill = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Habilidade usada por receita deveria retornar HTTP 409 ao excluir.'
+  }
+  Assert-True $lockedRecipeSkill 'A API permitiu excluir uma habilidade exigida por receita.'
+
+  Invoke-RestMethod -Method Patch -Uri ($baseUrl + '/api/game-content/' + $recipeIngredient.item.id) -ContentType 'application/json' -Body (@{ name = 'Minério de Ferro Lavado' } | ConvertTo-Json -Compress) | Out-Null
+  Invoke-RestMethod -Method Patch -Uri ($baseUrl + '/api/game-content/' + $recipeSkill.item.id) -ContentType 'application/json' -Body (@{ name = 'Metalurgia Intermediária' } | ConvertTo-Json -Compress) | Out-Null
+  $recipeItemsAfterRename = Invoke-RestMethod -Uri ($baseUrl + '/api/game-content')
+  $recipeAfterRename = @($recipeItemsAfterRename.items | Where-Object { $_.id -eq $recipeResult.item.id })[0]
+  Assert-True ($recipeAfterRename.recipeData.ingredients[0].name -eq 'Minério de Ferro Lavado') 'Renomear ingrediente não atualizou seu nome salvo na receita.'
+  Assert-True ($recipeAfterRename.recipeData.requiredSkillName -eq 'Metalurgia Intermediária') 'Renomear habilidade não atualizou o nome salvo na receita.'
+
+  $recipeDuplicate = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content/' + $recipeResult.item.id + '/duplicate')
+  Assert-True ($recipeDuplicate.item.recipeData.ingredients.Count -eq 2 -and $recipeDuplicate.item.recipeData.outputs[0].itemId -eq $recipeOutput.item.id) 'A duplicação não preservou a receita.'
+  $recipeCloneUpdate = @{ recipeData = @{
+    ingredients = @(@{ itemId = $recipeSecondIngredient.item.id; quantity = 4 });
+    outputs = @(@{ itemId = $recipeOutput.item.id; quantity = 2 });
+    station = 'Forja Avançada'; requiredSkillId = $recipeSkill.item.id; minLevel = 9; craftingTimeSeconds = 8
+  } } | ConvertTo-Json -Depth 8 -Compress
+  Invoke-RestMethod -Method Patch -Uri ($baseUrl + '/api/game-content/' + $recipeDuplicate.item.id) -ContentType 'application/json' -Body $recipeCloneUpdate | Out-Null
+
+  $recipeExportZip = Join-Path $testRoot 'recipe-export.zip'
+  Invoke-WebRequest -UseBasicParsing -Uri ($baseUrl + '/api/projects/' + $projectId + '/export') -OutFile $recipeExportZip | Out-Null
+  $recipeExportFolder = Join-Path $testRoot 'recipe-export'
+  [System.IO.Compression.ZipFile]::ExtractToDirectory($recipeExportZip, $recipeExportFolder)
+  $recipeCsvRows = @(Import-Csv -Path (Join-Path $recipeExportFolder 'game-content.csv') -Delimiter ';' -Encoding utf8)
+  $recipeCsvRow = @($recipeCsvRows | Where-Object { $_.id -eq $recipeResult.item.id })[0]
+  Assert-True ($recipeCsvRow.tipo -eq 'recipe' -and $recipeCsvRow.receita_ingredientes -like '*itemId*' -and $recipeCsvRow.receita_resultados -like '*Barra de Ferro*') 'O CSV não exportou as listas vinculadas da receita.'
+  Assert-True ($recipeCsvRow.receita_estacao -eq 'Forja' -and [double]$recipeCsvRow.receita_tempo_segundos -eq 4.5) 'O CSV não exportou estação e tempo.'
+  $recipeItemsAfterClone = Invoke-RestMethod -Uri ($baseUrl + '/api/game-content')
+  $originalRecipeAfterClone = @($recipeItemsAfterClone.items | Where-Object { $_.id -eq $recipeResult.item.id })[0]
+  $recipeCloneAfterEdit = @($recipeItemsAfterClone.items | Where-Object { $_.id -eq $recipeDuplicate.item.id })[0]
+  Assert-True ($originalRecipeAfterClone.recipeData.ingredients[0].itemId -eq $recipeIngredient.item.id -and $originalRecipeAfterClone.recipeData.outputs[0].quantity -eq 1) 'Editar a cópia alterou a receita original.'
+  Assert-True ($recipeCloneAfterEdit.recipeData.ingredients.Count -eq 1 -and $recipeCloneAfterEdit.recipeData.ingredients[0].itemId -eq $recipeSecondIngredient.item.id -and $recipeCloneAfterEdit.recipeData.outputs[0].quantity -eq 2) 'A cópia não recebeu alterações independentes.'
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $recipeDuplicate.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $recipeResult.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $recipeIngredient.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $recipeSecondIngredient.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $recipeOutput.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $recipeSkill.item.id) | Out-Null
 
   $skillObject = @{
     projectId = $projectId
@@ -608,6 +971,18 @@ try {
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $skillDuplicate.item.id) | Out-Null
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $skillResult.item.id) | Out-Null
 
+  $questRewardItemObject = @{
+    projectId = $projectId
+    type = 'item'
+    subtype = 'potion'
+    name = 'Poção da Mina'
+    description = 'Poção reservada como recompensa da missão.'
+    rarity = 'uncommon'
+    itemData = @{ stackable = $true; maxStack = 20; weight = 0.5; buyPrice = 25; sellPrice = 10 }
+  }
+  $questRewardItemJson = $questRewardItemObject | ConvertTo-Json -Depth 8 -Compress
+  $questRewardItemResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $questRewardItemJson
+
   $questObject = @{
     projectId = $projectId
     type = 'quest'
@@ -622,6 +997,7 @@ try {
       recommendedLevel = 18
       experienceReward = 850
       currencyReward = 120
+      rewardItems = @(@{ itemId = $questRewardItemResult.item.id; quantity = 3 })
       repeatable = $false
     }
     linkedAssetId = $modelAsset.id
@@ -639,6 +1015,9 @@ try {
   Assert-True ([int]$questResult.item.questData.experienceReward -eq 850) 'A recompensa de XP não foi salva.'
   Assert-True ([int]$questResult.item.questData.currencyReward -eq 120) 'A recompensa em moedas não foi salva.'
   Assert-True ($questResult.item.questData.repeatable -eq $false) 'A opção de repetição não foi preservada.'
+  Assert-True ($questResult.item.questData.rewardItems.Count -eq 1) 'A missão não preservou os itens vinculados de recompensa.'
+  Assert-True ($questResult.item.questData.rewardItems[0].itemId -eq $questRewardItemResult.item.id) 'A recompensa não manteve o ID do item do catálogo.'
+  Assert-True ($questResult.item.questData.rewardItems[0].name -eq 'Poção da Mina' -and [int]$questResult.item.questData.rewardItems[0].quantity -eq 3) 'Nome ou quantidade da recompensa estão incorretos.'
   Assert-True ($null -eq $questResult.item.linkedAssetId) 'Uma missão não deveria manter vínculo com modelo 3D.'
 
   $invalidQuest = $questObject.Clone()
@@ -662,6 +1041,50 @@ try {
   }
   Assert-True $invalidQuestRejected 'A API aceitou mais de 20 objetivos.'
 
+  $invalidQuestRewardReference = $questObject.Clone()
+  $invalidQuestRewardReference.name = 'Missão com item inexistente'
+  $invalidQuestRewardReference.questData = @{
+    objectives = @('Objetivo válido')
+    prerequisites = @()
+    rewards = @()
+    rewardItems = @(@{ itemId = '11111111-1111-4111-8111-111111111111'; quantity = 1 })
+    recommendedLevel = 1
+    experienceReward = 1
+    currencyReward = 0
+    repeatable = $false
+  }
+  $invalidRewardReferenceRejected = $false
+  try {
+    $badRewardJson = $invalidQuestRewardReference | ConvertTo-Json -Depth 8 -Compress
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $badRewardJson -ErrorAction Stop | Out-Null
+  } catch {
+    $invalidRewardReferenceRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'Referência de item inexistente deveria retornar HTTP 400.'
+  }
+  Assert-True $invalidRewardReferenceRejected 'A API aceitou um item de recompensa inexistente.'
+
+  $invalidQuestRewardQuantity = $questObject.Clone()
+  $invalidQuestRewardQuantity.name = 'Missão com quantidade inválida'
+  $invalidQuestRewardQuantity.questData = @{
+    objectives = @('Objetivo válido')
+    prerequisites = @()
+    rewards = @()
+    rewardItems = @(@{ itemId = $questRewardItemResult.item.id; quantity = 10000 })
+    recommendedLevel = 1
+    experienceReward = 1
+    currencyReward = 0
+    repeatable = $false
+  }
+  $invalidRewardQuantityRejected = $false
+  try {
+    $badQuantityJson = $invalidQuestRewardQuantity | ConvertTo-Json -Depth 8 -Compress
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $badQuantityJson -ErrorAction Stop | Out-Null
+  } catch {
+    $invalidRewardQuantityRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'Quantidade acima de 9.999 deveria retornar HTTP 400.'
+  }
+  Assert-True $invalidRewardQuantityRejected 'A API aceitou quantidade inválida para a recompensa.'
+
   $questExportZip = Join-Path $testRoot 'quest-export.zip'
   Invoke-WebRequest -UseBasicParsing -Uri ($baseUrl + '/api/projects/' + $projectId + '/export') -OutFile $questExportZip | Out-Null
   $questExportFolder = Join-Path $testRoot 'quest-export'
@@ -678,9 +1101,46 @@ try {
   Assert-True ([int]$questCsvRow.recompensa_xp_missao -eq 850) 'O CSV não exportou a recompensa de XP.'
   Assert-True ([int]$questCsvRow.recompensa_moeda_missao -eq 120) 'O CSV não exportou a recompensa em moedas.'
   Assert-True ($questCsvRow.missao_repetivel -eq 'False') 'O CSV não exportou a opção de repetição.'
+  $questCsvRewardItems = @($questCsvRow.itens_recompensa_missao | ConvertFrom-Json)
+  Assert-True ($questCsvRewardItems.Count -eq 1) 'O CSV não exportou os itens vinculados de recompensa.'
+  Assert-True ($questCsvRewardItems[0].itemId -eq $questRewardItemResult.item.id -and [int]$questCsvRewardItems[0].quantity -eq 3) 'O CSV não exportou ID e quantidade do item de recompensa.'
   $questUnrealRows = @(Import-Csv -Path (Join-Path $questExportFolder 'unreal\\GameContent.csv') -Delimiter ',' -Encoding utf8)
   Assert-True ($questUnrealRows.Count -eq 1) 'O preset Unreal recebeu uma missão antes da fase final.'
   Assert-True ($questUnrealRows[0].DevForgeId -eq $itemResult.item.id) 'A inclusão de missão alterou a arma exportada pelo preset Unreal.'
+
+  $questRewardRename = @{ name = 'Poção da Mina Aprimorada' } | ConvertTo-Json -Depth 5 -Compress
+  Invoke-RestMethod -Method Patch -Uri ($baseUrl + '/api/game-content/' + $questRewardItemResult.item.id) -ContentType 'application/json' -Body $questRewardRename | Out-Null
+  $questAfterRewardRename = Invoke-RestMethod -Uri ($baseUrl + '/api/game-content')
+  $questRewardNameSync = @($questAfterRewardRename.items | Where-Object { $_.id -eq $questResult.item.id })[0]
+  Assert-True ($questRewardNameSync.questData.rewardItems[0].name -eq 'Poção da Mina Aprimorada') 'Renomear o item não sincronizou o nome da recompensa da missão.'
+
+  $questRewardAward = Invoke-RestMethod -Method Post -Uri $experienceUrl -ContentType 'application/json' -Body (@{ sourceType = 'quest'; sourceId = $questResult.item.id } | ConvertTo-Json -Compress)
+  Assert-True ($questRewardAward.inventoryRewards.Count -eq 1 -and $questRewardAward.inventoryRewards[0].quantity -eq 3) 'Concluir a missão não retornou os itens recebidos.'
+  Assert-True ($questRewardAward.currencyReward.amount -eq 120 -and $questRewardAward.currencyReward.balance -eq 210) 'Concluir a missão não creditou as 120 moedas ao saldo existente.'
+  Assert-True ($questRewardAward.inventoryRewards[0].name -eq 'Poção da Mina Aprimorada') 'A recompensa concedida não usou o nome atualizado do item.'
+  $inventoryAfterQuestReward = Invoke-RestMethod -Uri $inventoryUrl
+  $questPotionStock = @($inventoryAfterQuestReward.items | Where-Object { $_.itemId -eq $questRewardItemResult.item.id })[0]
+  Assert-True ([bool]$questPotionStock -and $questPotionStock.quantity -eq 3) 'Concluir a missão não adicionou a quantidade de itens ao inventário.'
+  Assert-True ($inventoryAfterQuestReward.currencyBalance -eq 210 -and $inventoryAfterQuestReward.currencyHistory.Count -eq 4) 'O inventário não refletiu o novo saldo e histórico de moedas da missão.'
+  $duplicateQuestItemRewardRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri $experienceUrl -ContentType 'application/json' -Body (@{ sourceType = 'quest'; sourceId = $questResult.item.id } | ConvertTo-Json -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $duplicateQuestItemRewardRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Receber novamente uma missão não repetível deveria retornar HTTP 409.'
+  }
+  Assert-True $duplicateQuestItemRewardRejected 'Uma missão não repetível entregou os itens duas vezes.'
+  $walletAfterDuplicateMission = Invoke-RestMethod -Uri $inventoryUrl
+  Assert-True ($walletAfterDuplicateMission.currencyBalance -eq 210) 'A segunda tentativa de concluir a missão duplicou o saldo de moedas.'
+
+  $rewardItemDeleteBlocked = $false
+  try {
+    Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questRewardItemResult.item.id) -ErrorAction Stop | Out-Null
+  } catch {
+    $rewardItemDeleteBlocked = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Excluir um item usado por uma missão deveria retornar HTTP 409.'
+  }
+  Assert-True $rewardItemDeleteBlocked 'A API permitiu excluir um item vinculado a uma missão.'
 
   $questDuplicate = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content/' + $questResult.item.id + '/duplicate')
   Assert-True ($questDuplicate.item.type -eq 'quest') 'A duplicação não preservou o tipo Missão.'
@@ -692,10 +1152,124 @@ try {
   $questCloneAfterEdit = @($questItemsAfterEdit.items | Where-Object { $_.id -eq $questDuplicate.item.id })[0]
   Assert-True ($originalQuestAfterEdit.questData.rewards[0] -eq 'Chave da galeria antiga') 'Editar a cópia alterou as recompensas da missão original.'
   Assert-True ($questCloneAfterEdit.questData.rewards[0] -eq 'Recompensa exclusiva da cópia') 'As recompensas da cópia não foram atualizadas.'
+  Assert-True ($questCloneAfterEdit.questData.rewardItems[0].itemId -eq $questRewardItemResult.item.id -and [int]$questCloneAfterEdit.questData.rewardItems[0].quantity -eq 3) 'A edição parcial apagou os itens vinculados da cópia.'
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questDuplicate.item.id) | Out-Null
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questResult.item.id) | Out-Null
+  $rewardItemStockDeleteBlocked = $false
+  try {
+    Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questRewardItemResult.item.id) -ErrorAction Stop | Out-Null
+  } catch {
+    $rewardItemStockDeleteBlocked = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Excluir um item com estoque positivo deveria retornar HTTP 409.'
+  }
+  Assert-True $rewardItemStockDeleteBlocked 'A API permitiu excluir um item que ainda estava no inventário.'
+  Invoke-RestMethod -Method Post -Uri $adjustUrl -ContentType 'application/json' -Body (@{ itemId = $questRewardItemResult.item.id; delta = -3 } | ConvertTo-Json -Compress) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questRewardItemResult.item.id) | Out-Null
 
-  Write-Host 'PASS: personagens, inimigos, habilidades/efeitos e missões; limites, objetivos, recompensas, CSV, duplicação independente, preset Unreal, backups, metadados, integridade e histórico validados.'
+
+  # Conteúdo narrativo: diálogos e lore
+  $dialogueObject = @{
+    projectId = $projectId
+    type = 'dialogue'
+    subtype = 'greeting'
+    name = 'Primeiro encontro com Elara'
+    description = 'Fala inicial da capitã no portão da cidade.'
+    rarity = 'common'
+    linkedAssetId = 'asset-link-should-be-ignored'
+    dialogueData = @{
+      speaker = 'Capitã Elara'
+      text = "Alto!`nNinguém atravessa os portões depois do anoitecer."
+      tone = 'Desconfiado e protetor'
+      trigger = 'Primeiro encontro no portão'
+      conditions = @('O jogador ainda não falou com Elara')
+      choices = @('Quem é você?', 'O que aconteceu aqui?')
+    }
+  }
+  $dialogueJson = $dialogueObject | ConvertTo-Json -Depth 8 -Compress
+  $dialogueResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $dialogueJson
+  Assert-True ($dialogueResult.item.type -eq 'dialogue') 'A API não aceitou Diálogo.'
+  Assert-True ($dialogueResult.item.folderPath -like 'Itens do Jogo/Diálogos/Saudações/*') 'A pasta do diálogo está incorreta.'
+  Assert-True ($dialogueResult.item.dialogueData.speaker -eq 'Capitã Elara') 'O falante do diálogo não foi salvo.'
+  Assert-True ($dialogueResult.item.dialogueData.choices.Count -eq 2) 'As escolhas do diálogo não foram salvas.'
+  Assert-True ($null -eq $dialogueResult.item.linkedAssetId) 'Diálogo recebeu vínculo de modelo 3D.'
+  Assert-True ($null -eq $dialogueResult.item.generationBaseImageAssetId) 'Diálogo recebeu imagem-base 3D.'
+
+  $invalidDialogue = $dialogueObject.Clone()
+  $invalidDialogue.name = 'Diálogo inválido'
+  $invalidDialogue.dialogueData = @{ speaker = 'Teste'; text = 'Teste'; conditions = @(); choices = @(1..21 | ForEach-Object { "Escolha $_" }) }
+  $invalidDialogueRejected = $false
+  try {
+    $badJson = $invalidDialogue | ConvertTo-Json -Depth 8 -Compress
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $badJson -ErrorAction Stop | Out-Null
+  } catch {
+    $invalidDialogueRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'Mais de 20 escolhas deveria retornar HTTP 400.'
+  }
+  Assert-True $invalidDialogueRejected 'A API aceitou mais de 20 escolhas.'
+
+  $loreObject = @{
+    projectId = $projectId
+    type = 'lore'
+    subtype = 'history'
+    name = 'A queda de Aster'
+    description = 'Registro histórico sobre a antiga capital.'
+    rarity = 'common'
+    loreData = @{
+      author = 'Cronistas do Norte'
+      era = 'Era das Cinzas'
+      location = 'Aster'
+      content = "A cidade resistiu por cem dias.`nQuando as muralhas caíram, os arquivos foram escondidos sob a biblioteca."
+      relatedTerms = @('Aster', 'Guerra dos Três Reinos')
+    }
+  }
+  $loreJson = $loreObject | ConvertTo-Json -Depth 8 -Compress
+  $loreResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $loreJson
+  Assert-True ($loreResult.item.type -eq 'lore') 'A API não aceitou Lore.'
+  Assert-True ($loreResult.item.folderPath -like 'Itens do Jogo/Lore/História/*') 'A pasta da lore está incorreta.'
+  Assert-True ($loreResult.item.loreData.author -eq 'Cronistas do Norte') 'O autor da lore não foi salvo.'
+  Assert-True ($loreResult.item.loreData.relatedTerms.Count -eq 2) 'Os termos relacionados não foram salvos.'
+
+  $narrativeExportZip = Join-Path $testRoot 'narrative-export.zip'
+  Invoke-WebRequest -UseBasicParsing -Uri ($baseUrl + '/api/projects/' + $projectId + '/export') -OutFile $narrativeExportZip | Out-Null
+  $narrativeExportFolder = Join-Path $testRoot 'narrative-export'
+  [System.IO.Compression.ZipFile]::ExtractToDirectory($narrativeExportZip, $narrativeExportFolder)
+  $narrativeCsv = @(Import-Csv -Path (Join-Path $narrativeExportFolder 'game-content.csv') -Delimiter ';' -Encoding utf8)
+  $dialogueCsvRow = @($narrativeCsv | Where-Object { $_.id -eq $dialogueResult.item.id })[0]
+  $loreCsvRow = @($narrativeCsv | Where-Object { $_.id -eq $loreResult.item.id })[0]
+  Assert-True ([bool]$dialogueCsvRow) 'O CSV não incluiu o diálogo.'
+  Assert-True ($dialogueCsvRow.falante_dialogo -eq 'Capitã Elara') 'O CSV não exportou o falante.'
+  Assert-True ($dialogueCsvRow.escolhas_dialogo -like '*Quem é você?*') 'O CSV não exportou as escolhas.'
+  Assert-True ([bool]$loreCsvRow) 'O CSV não incluiu a lore.'
+  Assert-True ($loreCsvRow.autor_lore -eq 'Cronistas do Norte') 'O CSV não exportou o autor da lore.'
+  Assert-True ($loreCsvRow.conteudo_lore -like '*muralhas caíram*') 'O CSV não exportou o conteúdo da lore.'
+  $unrealRows = @(Import-Csv -Path (Join-Path $narrativeExportFolder 'unreal\GameContent.csv') -Delimiter ',' -Encoding utf8)
+  Assert-True (-not (@($unrealRows | Where-Object { $_.DevForgeId -eq $dialogueResult.item.id }).Count)) 'O preset Unreal incluiu o diálogo.'
+  Assert-True (-not (@($unrealRows | Where-Object { $_.DevForgeId -eq $loreResult.item.id }).Count)) 'O preset Unreal incluiu a lore.'
+
+  $dialogueDuplicate = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content/' + $dialogueResult.item.id + '/duplicate')
+  $dialoguePatch = @{ dialogueData = @{ text = 'Fala revisada apenas na cópia.' } } | ConvertTo-Json -Depth 5 -Compress
+  Invoke-RestMethod -Method Patch -Uri ($baseUrl + '/api/game-content/' + $dialogueDuplicate.item.id) -ContentType 'application/json' -Body $dialoguePatch | Out-Null
+  $loreDuplicate = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content/' + $loreResult.item.id + '/duplicate')
+  $lorePatch = @{ loreData = @{ content = 'Texto revisado apenas na cópia.' } } | ConvertTo-Json -Depth 5 -Compress
+  Invoke-RestMethod -Method Patch -Uri ($baseUrl + '/api/game-content/' + $loreDuplicate.item.id) -ContentType 'application/json' -Body $lorePatch | Out-Null
+  $savedNarratives = Invoke-RestMethod -Uri ($baseUrl + '/api/game-content')
+  $dialogueOriginal = @($savedNarratives.items | Where-Object { $_.id -eq $dialogueResult.item.id })[0]
+  $dialogueClone = @($savedNarratives.items | Where-Object { $_.id -eq $dialogueDuplicate.item.id })[0]
+  $loreOriginal = @($savedNarratives.items | Where-Object { $_.id -eq $loreResult.item.id })[0]
+  $loreClone = @($savedNarratives.items | Where-Object { $_.id -eq $loreDuplicate.item.id })[0]
+  Assert-True ($dialogueOriginal.dialogueData.text -like '*Ninguém atravessa*') 'Editar a cópia alterou o diálogo original.'
+  Assert-True ($dialogueClone.dialogueData.text -eq 'Fala revisada apenas na cópia.') 'O PATCH parcial de diálogo falhou.'
+  Assert-True ($dialogueClone.dialogueData.speaker -eq 'Capitã Elara') 'O PATCH parcial apagou o falante.'
+  Assert-True ($loreOriginal.loreData.content -like '*muralhas caíram*') 'Editar a cópia alterou a lore original.'
+  Assert-True ($loreClone.loreData.content -eq 'Texto revisado apenas na cópia.') 'O PATCH parcial de lore falhou.'
+  Assert-True ($loreClone.loreData.author -eq 'Cronistas do Norte') 'O PATCH parcial apagou o autor.'
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $dialogueDuplicate.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $loreDuplicate.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $dialogueResult.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $loreResult.item.id) | Out-Null
+
+
+  Write-Host 'PASS: personagens, inimigos, habilidades/efeitos, missões, itens, receitas, inventário, diálogos e lore; fabricação, persistência narrativa parcial, validação de limites, CSV, duplicação, preset Unreal, backups e integridade validados.'
 } finally {
   if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
   $env:HOST = $oldHost

@@ -28,7 +28,7 @@ const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
 const MAX_PROJECT_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_BACKUP_ARCHIVE_BYTES = MAX_PROJECT_EXPORT_BYTES + 32 * 1024 * 1024;
-const APP_VERSION = '0.5.63';
+const APP_VERSION = '0.5.75';
 let activeApiRequests = 0;
 let backupRestoreLock = false;
 let backupRestoreDrain = null;
@@ -103,7 +103,7 @@ async function ensureStorage() {
   try {
     await fsp.access(DB_FILE);
   } catch {
-    await fsp.writeFile(DB_FILE, JSON.stringify({ projects: [], assets: [], gameContent: [], atlasConversationId: null }, null, 2));
+    await fsp.writeFile(DB_FILE, JSON.stringify({ projects: [], assets: [], gameContent: [], projectInventories: {}, projectWallets: {}, projectProfiles: {}, craftingHistory: [], atlasConversationId: null }, null, 2));
   }
 }
 
@@ -115,6 +115,15 @@ async function readStore() {
       projects: Array.isArray(parsed.projects) ? parsed.projects : [],
       assets: Array.isArray(parsed.assets) ? parsed.assets : [],
       gameContent: Array.isArray(parsed.gameContent) ? parsed.gameContent : [],
+      projectInventories: parsed.projectInventories && typeof parsed.projectInventories === 'object' && !Array.isArray(parsed.projectInventories) ? parsed.projectInventories : {},
+      projectWallets: parsed.projectWallets && typeof parsed.projectWallets === 'object' && !Array.isArray(parsed.projectWallets)
+        ? Object.fromEntries(Object.entries(parsed.projectWallets).map(([projectId, wallet]) => [projectId, {
+            balance: Number.isSafeInteger(wallet?.balance) && wallet.balance >= 0 && wallet.balance <= 999999999 ? wallet.balance : 0,
+            history: Array.isArray(wallet?.history) ? wallet.history.slice(-100) : []
+          }]))
+        : {},
+      projectProfiles: parsed.projectProfiles && typeof parsed.projectProfiles === 'object' && !Array.isArray(parsed.projectProfiles) ? parsed.projectProfiles : {},
+      craftingHistory: Array.isArray(parsed.craftingHistory) ? parsed.craftingHistory.slice(-500) : [],
       atlasConversationId: typeof parsed.atlasConversationId === 'string' ? parsed.atlasConversationId : null,
       atlasTaskConversations: parsed.atlasTaskConversations && typeof parsed.atlasTaskConversations === 'object' && !Array.isArray(parsed.atlasTaskConversations)
         ? Object.fromEntries(Object.entries(parsed.atlasTaskConversations)
@@ -185,7 +194,7 @@ function safeFolderSegment(value) {
   return safe.slice(0, 80) || 'Sem nome';
 }
 
-const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos', skill: 'Habilidades e Efeitos', quest: 'Missões' };
+const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos', skill: 'Habilidades e Efeitos', quest: 'Missões', item: 'Itens', recipe: 'Receitas', dialogue: 'Diálogos', lore: 'Lore' };
 const GAME_CONTENT_FOLDER_SUBTYPES = {
   sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados',
   spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais',
@@ -194,7 +203,12 @@ const GAME_CONTENT_FOLDER_SUBTYPES = {
   beast: 'Feras', undead: 'Mortos-vivos', humanoid: 'Humanoides', demon: 'Demônios', boss: 'Chefes', construct: 'Construtos',
   active: 'Ativas', passive: 'Passivas', ultimate: 'Definitivas', buff: 'Bônus', debuff: 'Penalidades', heal: 'Cura', damage_over_time: 'Dano Contínuo', crowd_control: 'Controle', shield: 'Escudos', mobility: 'Mobilidade',
   main: 'Principais', side: 'Secundárias', daily: 'Diárias', weekly: 'Semanais', bounty: 'Contratos', event: 'Eventos', tutorial: 'Tutoriais',
-  other: 'Outros'
+  ore: 'Minérios', wood: 'Madeiras', stone: 'Pedras', leather: 'Couros', herb: 'Ervas', gem: 'Gemas', essence: 'Essências', crafted_material: 'Materiais Processados',
+  potion: 'Poções', food: 'Alimentos', scroll: 'Pergaminhos', quest_item: 'Itens de Missão', currency: 'Moedas', misc: 'Diversos',
+  other: 'Outros',
+  smithing: 'Ferraria', alchemy: 'Alquimia', cooking: 'Culinária', refining: 'Refinamento', enchanting: 'Encantamento',
+  greeting: 'Saudações', dialogue_quest: 'Missões', shop: 'Comércio', combat: 'Combate', farewell: 'Despedidas', ambient: 'Ambientais', choice: 'Escolhas',
+  world: 'Mundo', history: 'História', location: 'Locais', faction: 'Facções', culture: 'Culturas', artifact: 'Artefatos', legend: 'Lendas', document: 'Documentos'
 };
 
 
@@ -297,7 +311,11 @@ const GAME_CONTENT_SUBTYPES = {
   character: ['playable', 'npc', 'companion', 'merchant', 'villager', 'other'],
   enemy: ['beast', 'undead', 'humanoid', 'demon', 'boss', 'construct', 'other'],
   skill: ['active', 'passive', 'ultimate', 'buff', 'debuff', 'heal', 'damage_over_time', 'crowd_control', 'shield', 'mobility', 'other'],
-  quest: ['main', 'side', 'daily', 'weekly', 'bounty', 'event', 'tutorial', 'other']
+  quest: ['main', 'side', 'daily', 'weekly', 'bounty', 'event', 'tutorial', 'other'],
+  item: ['ore', 'wood', 'stone', 'leather', 'herb', 'gem', 'essence', 'crafted_material', 'potion', 'food', 'scroll', 'quest_item', 'currency', 'misc'],
+  recipe: ['smithing', 'alchemy', 'cooking', 'refining', 'enchanting', 'other'],
+  dialogue: ['greeting', 'dialogue_quest', 'shop', 'combat', 'farewell', 'ambient', 'choice', 'other'],
+  lore: ['world', 'history', 'location', 'faction', 'culture', 'artifact', 'legend', 'document', 'other']
 };
 const GAME_CONTENT_STAT_LIMITS = {
   weapon: { damage: 100000, attackSpeed: 100, range: 100000, weight: 100000, criticalChance: 100 },
@@ -305,7 +323,9 @@ const GAME_CONTENT_STAT_LIMITS = {
   character: { health: 100000, stamina: 100000, strength: 9999, dexterity: 9999, intelligence: 9999, defense: 100000, movementSpeed: 100 },
   enemy: { enemyHealth: 100000, enemyDamage: 100000, enemyAttackSpeed: 100, enemyDefense: 100000, enemyMovementSpeed: 100, detectionRange: 100000, attackRange: 100000, xpReward: 10000000 },
   skill: { power: 100000, resourceCost: 100000, cooldown: 86400, duration: 86400, range: 100000, areaRadius: 100000, castTime: 3600, tickInterval: 3600, maxStacks: 1000 },
-  quest: {}
+  quest: {},
+  item: {},
+  recipe: {}, dialogue: {}, lore: {}
 };
 const GAME_CONTENT_RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
 const GAME_CONTENT_MODEL_EXTENSIONS = new Set(['glb', 'gltf', 'fbx', 'obj', 'stl', 'dae', 'blend', 'usd', 'usdz']);
@@ -317,7 +337,7 @@ function buildGameContentRecord(body, store, existing = null) {
   }
   const type = cleanText(body.type ?? existing?.type, 20);
   if (!Object.hasOwn(GAME_CONTENT_SUBTYPES, type)) {
-    throw Object.assign(new Error('Escolha um tipo válido: arma, armadura, personagem, inimigo, habilidade/efeito ou missão.'), { statusCode: 400 });
+    throw Object.assign(new Error('Escolha um tipo válido: arma, armadura, personagem, inimigo, habilidade/efeito, missão, item, receita, diálogo ou lore.'), { statusCode: 400 });
   }
 
   const projectId = cleanText(body.projectId ?? existing?.projectId, 64);
@@ -339,7 +359,7 @@ function buildGameContentRecord(body, store, existing = null) {
   }
 
   const rawLinkedAssetId = Object.hasOwn(body, 'linkedAssetId') ? body.linkedAssetId : existing?.linkedAssetId;
-  const linkedAssetId = ['skill', 'quest'].includes(type) ? null : (cleanText(rawLinkedAssetId, 64) || null);
+  const linkedAssetId = ['skill', 'quest', 'recipe', 'dialogue', 'lore'].includes(type) ? null : (cleanText(rawLinkedAssetId, 64) || null);
   if (linkedAssetId) {
     const linkedAsset = store.assets.find(asset => asset.id === linkedAssetId);
     const latestVersionName = linkedAsset ? (getAssetVersions(linkedAsset).at(-1)?.name || linkedAsset.name || '') : '';
@@ -363,7 +383,7 @@ function buildGameContentRecord(body, store, existing = null) {
   const rawGenerationBaseImageAssetId = Object.hasOwn(body, 'generationBaseImageAssetId')
     ? body.generationBaseImageAssetId
     : existing?.generationBaseImageAssetId;
-  const generationBaseImageAssetId = ['skill', 'quest'].includes(type) ? null : (cleanText(rawGenerationBaseImageAssetId, 64) || null);
+  const generationBaseImageAssetId = ['skill', 'quest', 'recipe', 'dialogue', 'lore'].includes(type) ? null : (cleanText(rawGenerationBaseImageAssetId, 64) || null);
   if (generationBaseImageAssetId) {
     const baseImageAsset = store.assets.find(asset => asset.id === generationBaseImageAssetId);
     const baseVersion = baseImageAsset
@@ -428,6 +448,27 @@ function buildGameContentRecord(body, store, existing = null) {
     if (!Number.isInteger(value) || value < 0 || value > max) throw Object.assign(new Error(`O campo "${key}" precisa ser um número inteiro entre 0 e ${max}.`), { statusCode: 400 });
     return value;
   };
+  const parseQuestRewardItems = () => {
+    const rawRewards = questField('rewardItems');
+    if (rawRewards === undefined || rawRewards === null) return [];
+    if (!Array.isArray(rawRewards)) throw Object.assign(new Error('Os itens de recompensa da missão precisam ser uma lista.'), { statusCode: 400 });
+    if (rawRewards.length > 20) throw Object.assign(new Error('Uma missão aceita no máximo 20 itens de recompensa.'), { statusCode: 400 });
+    return rawRewards.map((entry, index) => {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+        throw Object.assign(new Error('Cada recompensa de item precisa ser um registro válido.'), { statusCode: 400 });
+      }
+      const itemId = cleanText(entry.itemId, 64);
+      const linkedItem = itemId ? store.gameContent.find(candidate =>
+        candidate.id === itemId && candidate.projectId === projectId && candidate.type === 'item'
+      ) : null;
+      if (!linkedItem) throw Object.assign(new Error(`A recompensa ${index + 1} precisa referenciar um Item do mesmo projeto.`), { statusCode: 400 });
+      const quantity = entry.quantity === undefined || entry.quantity === null || entry.quantity === '' ? 1 : Number(entry.quantity);
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 9999) {
+        throw Object.assign(new Error(`A quantidade da recompensa ${index + 1} precisa ser um inteiro entre 1 e 9.999.`), { statusCode: 400 });
+      }
+      return { itemId: linkedItem.id, name: linkedItem.name, quantity };
+    });
+  };
   let questData = null;
   if (type === 'quest') {
     const repeatableRaw = questField('repeatable');
@@ -441,9 +482,170 @@ function buildGameContentRecord(body, store, existing = null) {
       recommendedLevel: parseQuestNumber('recommendedLevel', 9999),
       experienceReward: parseQuestNumber('experienceReward', 10000000),
       currencyReward: parseQuestNumber('currencyReward', 10000000),
+      rewardItems: parseQuestRewardItems(),
       repeatable: repeatableRaw === true || repeatableRaw === 'true'
     };
   }
+
+  const incomingEnemyData = body.enemyData && typeof body.enemyData === 'object' && !Array.isArray(body.enemyData)
+    ? body.enemyData
+    : null;
+  const existingEnemyData = existing?.enemyData || {};
+  const enemyDataField = key => incomingEnemyData && Object.hasOwn(incomingEnemyData, key)
+    ? incomingEnemyData[key]
+    : existingEnemyData[key];
+  let enemyData = null;
+  if (type === 'enemy') {
+    const rawLootDrops = enemyDataField('lootDrops');
+    if (rawLootDrops !== undefined && rawLootDrops !== null && !Array.isArray(rawLootDrops)) {
+      throw Object.assign(new Error('A tabela de loot precisa ser uma lista de itens.'), { statusCode: 400 });
+    }
+    const lootEntries = Array.isArray(rawLootDrops) ? rawLootDrops : [];
+    if (lootEntries.length > 20) {
+      throw Object.assign(new Error('A tabela de loot aceita no máximo 20 itens.'), { statusCode: 400 });
+    }
+    const lootDrops = lootEntries.map(entry => {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+        throw Object.assign(new Error('Cada drop da tabela de loot precisa ser um objeto válido.'), { statusCode: 400 });
+      }
+      const itemId = cleanText(entry.itemId, 64) || null;
+      const linkedItem = itemId ? store.gameContent.find(candidate =>
+        candidate.id === itemId && candidate.type === 'item' && candidate.projectId === projectId
+      ) : null;
+      if (itemId && !linkedItem) {
+        throw Object.assign(new Error('Cada drop vinculado precisa apontar para um item cadastrado no mesmo projeto.'), { statusCode: 400 });
+      }
+      const name = linkedItem?.name || cleanText(entry.name, 120);
+      if (!itemId && !name) return null;
+      const chance = entry.chance === undefined || entry.chance === null || entry.chance === '' ? 100 : Number(entry.chance);
+      const minQuantity = entry.minQuantity === undefined || entry.minQuantity === null || entry.minQuantity === '' ? 1 : Number(entry.minQuantity);
+      const maxQuantity = entry.maxQuantity === undefined || entry.maxQuantity === null || entry.maxQuantity === '' ? minQuantity : Number(entry.maxQuantity);
+      if (!Number.isFinite(chance) || chance < 0 || chance > 100) {
+        throw Object.assign(new Error('A chance de cada drop precisa estar entre 0 e 100%.'), { statusCode: 400 });
+      }
+      if (!Number.isInteger(minQuantity) || minQuantity < 1 || minQuantity > 9999) {
+        throw Object.assign(new Error('A quantidade mínima de cada drop precisa ser um inteiro entre 1 e 9.999.'), { statusCode: 400 });
+      }
+      if (!Number.isInteger(maxQuantity) || maxQuantity < minQuantity || maxQuantity > 9999) {
+        throw Object.assign(new Error('A quantidade máxima precisa ser um inteiro maior ou igual à quantidade mínima e não pode passar de 9.999.'), { statusCode: 400 });
+      }
+      return { itemId, name, chance, minQuantity, maxQuantity };
+    }).filter(Boolean);
+    enemyData = { lootDrops };
+  }
+
+  const incomingItemData = body.itemData && typeof body.itemData === 'object' && !Array.isArray(body.itemData)
+    ? body.itemData
+    : null;
+  const existingItemData = existing?.itemData || {};
+  const itemDataField = key => incomingItemData && Object.hasOwn(incomingItemData, key)
+    ? incomingItemData[key]
+    : existingItemData[key];
+  let itemData = null;
+  if (type === 'item') {
+    const rawStackable = itemDataField('stackable');
+    if (rawStackable !== undefined && rawStackable !== null && typeof rawStackable !== 'boolean' && !['true', 'false'].includes(String(rawStackable))) {
+      throw Object.assign(new Error('O campo "stackable" precisa ser verdadeiro ou falso.'), { statusCode: 400 });
+    }
+    const stackable = rawStackable === undefined || rawStackable === null ? true : rawStackable === true || rawStackable === 'true';
+    const parseItemNumber = (key, fallback, max) => {
+      const raw = itemDataField(key);
+      const value = raw === undefined || raw === null || raw === '' ? fallback : Number(raw);
+      if (!Number.isFinite(value) || value < 0 || value > max) {
+        throw Object.assign(new Error('O campo "' + key + '" precisa estar entre 0 e ' + max + '.'), { statusCode: 400 });
+      }
+      return value;
+    };
+    const rawMaxStack = stackable ? itemDataField('maxStack') : 1;
+    const maxStack = rawMaxStack === undefined || rawMaxStack === null || rawMaxStack === '' ? 99 : Number(rawMaxStack);
+    if (!Number.isInteger(maxStack) || maxStack < 1 || maxStack > 9999) {
+      throw Object.assign(new Error('O limite por pilha precisa ser um número inteiro entre 1 e 9.999.'), { statusCode: 400 });
+    }
+    itemData = {
+      stackable,
+      maxStack: stackable ? maxStack : 1,
+      weight: parseItemNumber('weight', 0, 100000),
+      buyPrice: parseItemNumber('buyPrice', 0, 100000000),
+      sellPrice: parseItemNumber('sellPrice', 0, 100000000)
+    };
+  }
+
+  const incomingRecipeData = body.recipeData && typeof body.recipeData === 'object' && !Array.isArray(body.recipeData) ? body.recipeData : null;
+  const existingRecipeData = existing?.recipeData || {};
+  const recipeDataField = key => incomingRecipeData && Object.hasOwn(incomingRecipeData, key) ? incomingRecipeData[key] : existingRecipeData[key];
+  let recipeData = null;
+  if (type === 'recipe') {
+    const parseRecipeItems = (key, maxEntries, label, singular) => {
+      const rawEntries = recipeDataField(key);
+      if (rawEntries !== undefined && rawEntries !== null && !Array.isArray(rawEntries)) {
+        throw Object.assign(new Error('A lista de ' + label + ' precisa ser uma lista de itens.'), { statusCode: 400 });
+      }
+      const entries = Array.isArray(rawEntries) ? rawEntries : [];
+      if (entries.length > maxEntries) throw Object.assign(new Error('A receita aceita no máximo ' + maxEntries + ' ' + label + '.'), { statusCode: 400 });
+      const seen = new Set();
+      return entries.map(entry => {
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw Object.assign(new Error('Cada ' + singular + ' precisa ser um objeto válido.'), { statusCode: 400 });
+        const itemId = cleanText(entry.itemId, 64);
+        const linked = itemId ? store.gameContent.find(candidate => candidate.id === itemId && candidate.type === 'item' && candidate.projectId === projectId) : null;
+        if (!linked) throw Object.assign(new Error('Todos os materiais e resultados precisam apontar para itens cadastrados no mesmo projeto.'), { statusCode: 400 });
+        if (seen.has(itemId)) throw Object.assign(new Error('Não repita o mesmo item na lista de ' + label + '; some as quantidades em uma única linha.'), { statusCode: 400 });
+        seen.add(itemId);
+        const quantity = entry.quantity === undefined || entry.quantity === null || entry.quantity === '' ? 1 : Number(entry.quantity);
+        if (!Number.isInteger(quantity) || quantity < 1 || quantity > 9999) throw Object.assign(new Error('A quantidade de cada ' + singular + ' precisa ser um inteiro entre 1 e 9.999.'), { statusCode: 400 });
+        return { itemId, name: linked.name, quantity };
+      });
+    };
+    const ingredients = parseRecipeItems('ingredients', 20, 'ingredientes', 'ingrediente');
+    const outputs = parseRecipeItems('outputs', 10, 'resultados', 'resultado');
+    if (!ingredients.length || !outputs.length) throw Object.assign(new Error('Toda receita precisa de ao menos um ingrediente e um resultado cadastrado.'), { statusCode: 400 });
+    const station = cleanText(recipeDataField('station'), 100);
+    const skillId = cleanText(recipeDataField('requiredSkillId'), 64);
+    const skill = skillId ? store.gameContent.find(candidate => candidate.id === skillId && candidate.type === 'skill' && candidate.projectId === projectId) : null;
+    if (skillId && !skill) throw Object.assign(new Error('A habilidade exigida precisa estar cadastrada como Habilidade no mesmo projeto.'), { statusCode: 400 });
+    const rawLevel = recipeDataField('minLevel');
+    const minLevel = rawLevel === undefined || rawLevel === null || rawLevel === '' ? 0 : Number(rawLevel);
+    if (!Number.isInteger(minLevel) || minLevel < 0 || minLevel > 9999) throw Object.assign(new Error('O nível mínimo precisa ser um inteiro entre 0 e 9.999.'), { statusCode: 400 });
+    const rawTime = recipeDataField('craftingTimeSeconds');
+    const craftingTimeSeconds = rawTime === undefined || rawTime === null || rawTime === '' ? 0 : Number(rawTime);
+    if (!Number.isFinite(craftingTimeSeconds) || craftingTimeSeconds < 0 || craftingTimeSeconds > 86400) throw Object.assign(new Error('O tempo de fabricação precisa estar entre 0 e 86.400 segundos.'), { statusCode: 400 });
+    recipeData = { ingredients, outputs, station, requiredSkillId: skill?.id || null, requiredSkillName: skill?.name || '', minLevel, craftingTimeSeconds };
+  }
+
+  const incomingDialogueData = body.dialogueData && typeof body.dialogueData === 'object' && !Array.isArray(body.dialogueData) ? body.dialogueData : null;
+  const existingDialogueData = existing?.dialogueData || {};
+  const dialogueField = key => incomingDialogueData && Object.hasOwn(incomingDialogueData, key) ? incomingDialogueData[key] : existingDialogueData[key];
+  const incomingLoreData = body.loreData && typeof body.loreData === 'object' && !Array.isArray(body.loreData) ? body.loreData : null;
+  const existingLoreData = existing?.loreData || {};
+  const loreField = key => incomingLoreData && Object.hasOwn(incomingLoreData, key) ? incomingLoreData[key] : existingLoreData[key];
+  const parseNarrativeLines = (value, field, maxLength = 180) => {
+    if (value === undefined || value === null || value === '') return [];
+    const entries = Array.isArray(value) ? value : (typeof value === 'string' ? value.split(/\r?\n/) : null);
+    if (!entries || entries.some(entry => typeof entry !== 'string')) {
+      throw Object.assign(new Error(`O campo "${field}" precisa ser uma lista de textos.`), { statusCode: 400 });
+    }
+    if (entries.length > 20) throw Object.assign(new Error(`O campo "${field}" aceita no máximo 20 linhas.`), { statusCode: 400 });
+    return entries.map(entry => cleanText(entry, maxLength)).filter(Boolean);
+  };
+  const parseNarrativeText = (value, field, maxLength) => {
+    if (value === undefined || value === null) return '';
+    if (typeof value !== 'string') throw Object.assign(new Error(`O campo "${field}" precisa ser um texto.`), { statusCode: 400 });
+    return cleanText(value, maxLength);
+  };
+  const dialogueData = type === 'dialogue' ? {
+    speaker: parseNarrativeText(dialogueField('speaker'), 'speaker', 120),
+    text: parseNarrativeText(dialogueField('text'), 'text', 6000),
+    tone: parseNarrativeText(dialogueField('tone'), 'tone', 120),
+    trigger: parseNarrativeText(dialogueField('trigger'), 'trigger', 180),
+    conditions: parseNarrativeLines(dialogueField('conditions'), 'conditions'),
+    choices: parseNarrativeLines(dialogueField('choices'), 'choices', 220)
+  } : null;
+  const loreData = type === 'lore' ? {
+    author: parseNarrativeText(loreField('author'), 'author', 120),
+    era: parseNarrativeText(loreField('era'), 'era', 120),
+    location: parseNarrativeText(loreField('location'), 'location', 120),
+    content: parseNarrativeText(loreField('content'), 'content', 12000),
+    relatedTerms: parseNarrativeLines(loreField('relatedTerms'), 'relatedTerms', 120)
+  } : null;
 
   const now = new Date().toISOString();
   return {
@@ -458,6 +660,11 @@ function buildGameContentRecord(body, store, existing = null) {
     visual,
     requirements,
     questData,
+    enemyData,
+    itemData,
+    recipeData,
+    dialogueData,
+    loreData,
     linkedAssetId,
     linkedImageAssetId,
     generationBaseImageAssetId,
@@ -537,9 +744,13 @@ function buildGameContentExportCsv(items) {
     'dano', 'velocidade_ataque', 'alcance', 'defesa', 'peso',
     'resistencia_fisica', 'resistencia_magica', 'chance_critica',
     'vida_maxima', 'stamina_maxima', 'forca', 'destreza', 'inteligencia', 'velocidade_movimento',
-    'vida_inimigo', 'dano_inimigo', 'velocidade_ataque_inimigo', 'defesa_inimigo', 'velocidade_movimento_inimigo', 'alcance_deteccao', 'alcance_ataque', 'recompensa_xp',
+    'vida_inimigo', 'dano_inimigo', 'velocidade_ataque_inimigo', 'defesa_inimigo', 'velocidade_movimento_inimigo', 'alcance_deteccao', 'alcance_ataque', 'recompensa_xp', 'tabela_loot_inimigo',
+    'item_empilhavel', 'item_limite_pilha', 'item_peso', 'item_valor_compra', 'item_valor_venda',
+    'receita_ingredientes', 'receita_resultados', 'receita_estacao', 'receita_habilidade_id', 'receita_nivel_minimo', 'receita_tempo_segundos',
     'potencia_habilidade', 'custo_recurso', 'recarga_segundos', 'duracao_segundos', 'alcance_habilidade', 'raio_area', 'conjuracao_segundos', 'intervalo_pulsos', 'maximo_acumulos',
-    'objetivos_missao', 'pre_requisitos_missao', 'recompensas_missao', 'nivel_recomendado', 'recompensa_xp_missao', 'recompensa_moeda_missao', 'missao_repetivel',
+    'objetivos_missao', 'pre_requisitos_missao', 'recompensas_missao', 'itens_recompensa_missao', 'nivel_recomendado', 'recompensa_xp_missao', 'recompensa_moeda_missao', 'missao_repetivel',
+    'falante_dialogo', 'texto_dialogo', 'tom_dialogo', 'gatilho_dialogo', 'condicoes_dialogo', 'escolhas_dialogo',
+    'autor_lore', 'era_lore', 'local_lore', 'conteudo_lore', 'termos_relacionados_lore',
     'nivel_requerido', 'forca_requerida', 'destreza_requerida', 'inteligencia_requerida',
     'materiais', 'cores', 'detalhes_visuais',
     'asset_modelo_id', 'asset_imagem_id', 'imagem_base_id',
@@ -554,10 +765,17 @@ function buildGameContentExportCsv(items) {
       stats.damage, stats.attackSpeed, stats.range, stats.defense, stats.weight,
       stats.physicalResistance, stats.magicResistance, stats.criticalChance,
       stats.health, stats.stamina, stats.strength, stats.dexterity, stats.intelligence, stats.movementSpeed,
-      stats.enemyHealth, stats.enemyDamage, stats.enemyAttackSpeed, stats.enemyDefense, stats.enemyMovementSpeed, stats.detectionRange, stats.attackRange, stats.xpReward,
+      stats.enemyHealth, stats.enemyDamage, stats.enemyAttackSpeed, stats.enemyDefense, stats.enemyMovementSpeed, stats.detectionRange, stats.attackRange, stats.xpReward, JSON.stringify(item.enemyData?.lootDrops || []),
+      item.itemData?.stackable, item.itemData?.maxStack, item.itemData?.weight, item.itemData?.buyPrice, item.itemData?.sellPrice,
+      JSON.stringify(item.recipeData?.ingredients || []), JSON.stringify(item.recipeData?.outputs || []), item.recipeData?.station,
+      item.recipeData?.requiredSkillId, item.recipeData?.minLevel, item.recipeData?.craftingTimeSeconds,
       stats.power, stats.resourceCost, stats.cooldown, stats.duration, stats.range, stats.areaRadius, stats.castTime, stats.tickInterval, stats.maxStacks,
       (item.questData?.objectives || []).join(' | '), (item.questData?.prerequisites || []).join(' | '), (item.questData?.rewards || []).join(' | '),
-      item.questData?.recommendedLevel, item.questData?.experienceReward, item.questData?.currencyReward, item.questData?.repeatable,
+      JSON.stringify(item.questData?.rewardItems || []), item.questData?.recommendedLevel, item.questData?.experienceReward, item.questData?.currencyReward, item.questData?.repeatable,
+      item.dialogueData?.speaker, item.dialogueData?.text, item.dialogueData?.tone, item.dialogueData?.trigger,
+      (item.dialogueData?.conditions || []).join(' | '), (item.dialogueData?.choices || []).join(' | '),
+      item.loreData?.author, item.loreData?.era, item.loreData?.location, item.loreData?.content,
+      (item.loreData?.relatedTerms || []).join(' | '),
       requirements.level, requirements.strength, requirements.dexterity, requirements.intelligence,
       visual.materials, visual.colors, visual.details,
       item.linkedAssetId, item.linkedImageAssetId, item.generationBaseImageAssetId,
@@ -1690,6 +1908,34 @@ async function serveStatic(req, res, pathname) {
   }
 }
 
+const PROFILE_ATTRIBUTE_KEYS = ['strength', 'dexterity', 'intelligence'];
+
+function buildProfileEffectiveStats(character, profile = {}) {
+  const stats = { ...(character?.stats || {}) };
+  const allocated = profile?.allocatedAttributes || {};
+  for (const key of PROFILE_ATTRIBUTE_KEYS) {
+    stats[key] = (Number(stats[key]) || 0) + (Number(allocated[key]) || 0);
+  }
+  return stats;
+}
+
+function buildProfileDerivedStats(character, profile = {}) {
+  const base = character?.stats || {};
+  const allocated = profile?.allocatedAttributes || {};
+  const strength = Math.max(0, Math.floor(Number(allocated.strength) || 0));
+  const dexterity = Math.max(0, Math.floor(Number(allocated.dexterity) || 0));
+  const intelligence = Math.max(0, Math.floor(Number(allocated.intelligence) || 0));
+  return {
+    maxHealth: Math.min(100000, Math.max(0, Number(base.health) || 0) + strength * 5),
+    maxStamina: Math.min(100000, Math.max(0, Number(base.stamina) || 0) + dexterity * 3),
+    defense: Math.min(100000, Math.max(0, Number(base.defense) || 0) + strength),
+    mana: Math.min(100000, intelligence * 5),
+    physicalAttack: strength * 2,
+    magicPower: intelligence * 2,
+    criticalChance: Math.min(100, dexterity * 0.5)
+  };
+}
+
 async function handleApi(req, res, url) {
   const pathname = url.pathname;
   if (pathname === '/api/health' && req.method === 'GET') {
@@ -1778,6 +2024,391 @@ async function handleApi(req, res, url) {
     return sendJson(res, 201, { project: projectWithCounts(project, store.assets) });
   }
 
+
+
+
+  const projectProfileMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/profile$/i);
+  if (projectProfileMatch && ['GET', 'PUT'].includes(req.method)) {
+    const projectId = projectProfileMatch[1];
+    const store = await readStore();
+    if (!store.projects.some(entry => entry.id === projectId)) return sendError(res, 404, 'Projeto não encontrado.');
+
+    if (req.method === 'GET') {
+      const profile = store.projectProfiles[projectId] || null;
+      const character = profile
+        ? store.gameContent.find(item => item.id === profile.characterId && item.projectId === projectId && item.type === 'character' && item.subtype === 'playable')
+        : null;
+      const normalizedProfile = profile ? {
+        ...profile,
+        attributePoints: Math.max(0, Math.floor(Number(profile.attributePoints) || 0)),
+        allocatedAttributes: Object.fromEntries(PROFILE_ATTRIBUTE_KEYS.map(key => [key, Math.max(0, Math.floor(Number(profile.allocatedAttributes?.[key]) || 0))]))
+      } : null;
+      return sendJson(res, 200, {
+        projectId,
+        profile: normalizedProfile,
+        character: character ? { id: character.id, name: character.name, stats: character.stats || {} } : null,
+        effectiveStats: character ? buildProfileEffectiveStats(character, normalizedProfile || {}) : null,
+        derivedStats: character ? buildProfileDerivedStats(character, normalizedProfile || {}) : null
+      });
+    }
+
+    let body;
+    try { body = await readJson(req, 16 * 1024); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    const characterId = cleanText(body.characterId, 64);
+    const character = store.gameContent.find(item =>
+      item.id === characterId && item.projectId === projectId && item.type === 'character' && item.subtype === 'playable'
+    );
+    if (!character) return sendError(res, 400, 'Selecione um personagem jogável cadastrado no mesmo projeto.');
+
+    const level = Number(body.level);
+    if (!Number.isInteger(level) || level < 1 || level > 9999) {
+      return sendError(res, 400, 'O nível do personagem precisa ser um inteiro entre 1 e 9.999.');
+    }
+    if (body.skillIds !== undefined && !Array.isArray(body.skillIds)) {
+      return sendError(res, 400, 'As habilidades aprendidas precisam ser enviadas como uma lista.');
+    }
+    const skillIds = Array.isArray(body.skillIds) ? body.skillIds.map(value => cleanText(value, 64)).filter(Boolean) : [];
+    if (skillIds.length > 100) return sendError(res, 400, 'O perfil aceita até 100 habilidades aprendidas.');
+    if (new Set(skillIds).size !== skillIds.length) return sendError(res, 400, 'Não repita uma habilidade na lista do perfil.');
+
+    const previous = store.projectProfiles[projectId] || {};
+    const sameCharacter = characterId === previous.characterId;
+    const allocatedAttributes = Object.fromEntries(PROFILE_ATTRIBUTE_KEYS.map(key => [
+      key,
+      sameCharacter ? Math.max(0, Math.floor(Number(previous.allocatedAttributes?.[key]) || 0)) : 0
+    ]));
+    const attributePoints = sameCharacter ? Math.max(0, Math.floor(Number(previous.attributePoints) || 0)) : 0;
+    const effectiveStats = buildProfileEffectiveStats(character, { allocatedAttributes });
+    const labels = { level: 'nível', strength: 'força', dexterity: 'destreza', intelligence: 'inteligência' };
+    for (const skillId of skillIds) {
+      const skill = store.gameContent.find(item =>
+        item.id === skillId && item.projectId === projectId && item.type === 'skill'
+      );
+      if (!skill) return sendError(res, 400, 'Uma habilidade selecionada não existe no catálogo deste projeto.');
+      const requirements = skill.requirements || {};
+      const checks = [
+        ['level', level],
+        ['strength', Number(effectiveStats.strength) || 0],
+        ['dexterity', Number(effectiveStats.dexterity) || 0],
+        ['intelligence', Number(effectiveStats.intelligence) || 0]
+      ];
+      const unmet = checks.filter(([key, actual]) => requirements[key] !== null && requirements[key] !== undefined && Number(requirements[key]) > actual);
+      if (unmet.length) {
+        return sendError(res, 409, 'Não é possível aprender ' + skill.name + ': requisito de ' +
+          unmet.map(([key]) => labels[key] + ' ' + requirements[key]).join(', ') + ' não atendido.');
+      }
+    }
+
+    const previousLevel = Number(previous.level) || 1;
+    const preservePartialExperience = level === previousLevel && sameCharacter;
+    const profile = {
+      characterId,
+      level,
+      skillIds,
+      attributePoints,
+      allocatedAttributes,
+      experience: preservePartialExperience ? Math.max(0, Math.floor(Number(previous.experience) || 0)) : 0,
+      totalExperience: sameCharacter ? Math.max(0, Math.floor(Number(previous.totalExperience) || 0)) : 0,
+      experienceHistory: sameCharacter && Array.isArray(previous.experienceHistory) ? previous.experienceHistory.slice(-30) : [],
+      completedQuestIds: sameCharacter && Array.isArray(previous.completedQuestIds) ? [...new Set(previous.completedQuestIds.filter(value => typeof value === 'string'))] : [],
+      createdAt: sameCharacter && previous.createdAt ? previous.createdAt : new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    store.projectProfiles[projectId] = profile;
+    await writeStore(store);
+    return sendJson(res, 200, {
+      projectId, profile,
+      character: { id: character.id, name: character.name, stats: character.stats || {} },
+      effectiveStats,
+      derivedStats: buildProfileDerivedStats(character, profile)
+    });
+  }
+
+
+
+  const projectProfileAttributesMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/profile\/attributes$/i);
+  if (projectProfileAttributesMatch && req.method === 'POST') {
+    let body;
+    try { body = await readJson(req, 8 * 1024); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    const projectId = projectProfileAttributesMatch[1];
+    const attribute = cleanText(body.attribute, 30);
+    const points = Number(body.points === undefined ? 1 : body.points);
+    if (!PROFILE_ATTRIBUTE_KEYS.includes(attribute)) return sendError(res, 400, 'Escolha força, destreza ou inteligência para distribuir os pontos.');
+    if (!Number.isInteger(points) || points < 1 || points > 99) return sendError(res, 400, 'Distribua uma quantidade inteira de 1 a 99 pontos por operação.');
+
+    const store = await readStore();
+    if (!store.projects.some(entry => entry.id === projectId)) return sendError(res, 404, 'Projeto não encontrado.');
+    const profile = store.projectProfiles[projectId];
+    if (!profile) return sendError(res, 409, 'Salve um perfil de personagem antes de distribuir atributos.');
+    const character = store.gameContent.find(item =>
+      item.id === profile.characterId && item.projectId === projectId && item.type === 'character' && item.subtype === 'playable'
+    );
+    if (!character) return sendError(res, 409, 'O personagem ativo do perfil não está disponível.');
+
+    const available = Math.max(0, Math.floor(Number(profile.attributePoints) || 0));
+    if (points > available) return sendError(res, 409, 'Pontos insuficientes: você possui ' + available + ' ponto(s) disponível(is).');
+    const allocated = Object.fromEntries(PROFILE_ATTRIBUTE_KEYS.map(key => [
+      key, Math.max(0, Math.floor(Number(profile.allocatedAttributes?.[key]) || 0))
+    ]));
+    const currentEffective = (Number(character.stats?.[attribute]) || 0) + allocated[attribute];
+    if (currentEffective + points > 9999) return sendError(res, 409, 'O atributo ' + attribute + ' não pode ultrapassar 9.999 pontos.');
+
+    allocated[attribute] += points;
+    profile.allocatedAttributes = allocated;
+    profile.attributePoints = available - points;
+    profile.updatedAt = new Date().toISOString();
+    await writeStore(store);
+    return sendJson(res, 200, {
+      ok: true, projectId, profile,
+      character: { id: character.id, name: character.name, stats: character.stats || {} },
+      effectiveStats: buildProfileEffectiveStats(character, profile),
+      derivedStats: buildProfileDerivedStats(character, profile)
+    });
+  }
+
+  const projectProfileExperienceMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/profile\/experience$/i);
+  if (projectProfileExperienceMatch && req.method === 'POST') {
+    let body;
+    try { body = await readJson(req, 8 * 1024); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    const projectId = projectProfileExperienceMatch[1];
+    const sourceType = cleanText(body.sourceType, 20);
+    const sourceId = cleanText(body.sourceId, 64);
+    if (!['enemy', 'quest'].includes(sourceType) || !sourceId) return sendError(res, 400, 'Selecione uma fonte válida de experiência: inimigo ou missão.');
+    const store = await readStore();
+    if (!store.projects.some(entry => entry.id === projectId)) return sendError(res, 404, 'Projeto não encontrado.');
+    const profile = store.projectProfiles[projectId];
+    if (!profile) return sendError(res, 409, 'Configure e salve um perfil de personagem antes de conceder experiência.');
+    const character = store.gameContent.find(item => item.id === profile.characterId && item.projectId === projectId && item.type === 'character' && item.subtype === 'playable');
+    if (!character) return sendError(res, 409, 'O personagem ativo do perfil não está mais disponível. Atualize o perfil antes de conceder XP.');
+    const source = store.gameContent.find(item => item.id === sourceId && item.projectId === projectId && item.type === sourceType);
+    if (!source) return sendError(res, 404, sourceType === 'enemy' ? 'Inimigo não encontrado neste projeto.' : 'Missão não encontrada neste projeto.');
+    const amount = sourceType === 'enemy' ? Number(source.stats?.xpReward) || 0 : Number(source.questData?.experienceReward) || 0;
+    if (!Number.isInteger(amount) || amount < 1 || amount > 10000000) {
+      return sendError(res, 409, sourceType === 'enemy' ? 'Este inimigo não possui uma recompensa de XP válida.' : 'Esta missão não possui uma recompensa de XP válida.');
+    }
+    const repeatableQuest = sourceType === 'quest' && source.questData?.repeatable === true;
+    const completedQuestIds = Array.isArray(profile.completedQuestIds) ? profile.completedQuestIds : [];
+    if (sourceType === 'quest' && !repeatableQuest && completedQuestIds.includes(sourceId)) {
+      return sendError(res, 409, 'A recompensa desta missão não repetível já foi recebida neste projeto.');
+    }
+    const currencyAmount = sourceType === 'quest' ? Number(source.questData?.currencyReward) || 0 : 0;
+    if (!Number.isInteger(currencyAmount) || currencyAmount < 0 || currencyAmount > 10000000) {
+      return sendError(res, 409, 'Esta missão possui uma recompensa de moedas inválida. Corrija a ficha antes de concluir.');
+    }
+    const wallet = store.projectWallets[projectId] && typeof store.projectWallets[projectId] === 'object'
+      ? store.projectWallets[projectId] : { balance: 0, history: [] };
+    const currencyBalanceBefore = Number.isSafeInteger(wallet.balance) && wallet.balance >= 0 ? wallet.balance : 0;
+    const currencyBalanceAfter = currencyBalanceBefore + currencyAmount;
+    if (!Number.isSafeInteger(currencyBalanceAfter) || currencyBalanceAfter > 999999999) {
+      return sendError(res, 409, 'O saldo máximo de moedas do projeto seria ultrapassado por esta recompensa.');
+    }
+    const requestedRewards = new Map();
+    const questRewardItems = sourceType === 'quest' && Array.isArray(source.questData?.rewardItems) ? source.questData.rewardItems : [];
+    for (const reward of questRewardItems) {
+      const rewardItem = store.gameContent.find(entry => entry.id === reward.itemId && entry.projectId === projectId && entry.type === 'item');
+      const quantity = Number(reward.quantity);
+      if (!rewardItem || !Number.isInteger(quantity) || quantity < 1 || quantity > 9999) {
+        return sendError(res, 409, 'Uma recompensa desta missão não aponta mais para um Item válido do projeto. Corrija a ficha antes de concluir a missão.');
+      }
+      const previous = requestedRewards.get(rewardItem.id);
+      requestedRewards.set(rewardItem.id, {
+        itemId: rewardItem.id,
+        name: rewardItem.name,
+        quantity: (previous?.quantity || 0) + quantity
+      });
+    }
+    const currentInventory = store.projectInventories[projectId] && typeof store.projectInventories[projectId] === 'object'
+      ? store.projectInventories[projectId] : {};
+    const inventoryRewards = [...requestedRewards.values()].map(reward => ({
+      ...reward,
+      nextQuantity: (Number(currentInventory[reward.itemId]) || 0) + reward.quantity
+    }));
+    if (inventoryRewards.some(reward => !Number.isSafeInteger(reward.nextQuantity) || reward.nextQuantity > 999999999)) {
+      return sendError(res, 409, 'O estoque máximo seria ultrapassado pela recompensa desta missão.');
+    }
+    const totalExperience = Math.max(0, Math.floor(Number(profile.totalExperience) || 0));
+    if (totalExperience + amount > 999999999) return sendError(res, 409, 'O limite total de experiência deste perfil foi alcançado.');
+    const levelBefore = Math.max(1, Math.min(9999, Math.floor(Number(profile.level) || 1)));
+    let level = levelBefore;
+    let experience = Math.max(0, Math.floor(Number(profile.experience) || 0)) + amount;
+    let levelsGained = 0;
+    while (level < 9999 && experience >= level * 100) {
+      experience -= level * 100;
+      level += 1;
+      levelsGained += 1;
+    }
+    if (level >= 9999) experience = 0;
+    const now = new Date().toISOString();
+    const record = { id: randomUUID(), sourceType, sourceId, sourceName: source.name, amount, levelBefore, levelAfter: level, levelsGained, rewardItems: inventoryRewards.map(({ itemId, name, quantity }) => ({ itemId, name, quantity })), currencyReward: currencyAmount, currencyBalanceAfter, createdAt: now };
+    profile.level = level;
+    profile.experience = experience;
+    profile.totalExperience = totalExperience + amount;
+    profile.attributePoints = Math.max(0, Math.floor(Number(profile.attributePoints) || 0)) + (levelsGained * 3);
+    profile.allocatedAttributes = Object.fromEntries(PROFILE_ATTRIBUTE_KEYS.map(key => [
+      key, Math.max(0, Math.floor(Number(profile.allocatedAttributes?.[key]) || 0))
+    ]));
+    profile.experienceHistory = [...(Array.isArray(profile.experienceHistory) ? profile.experienceHistory : []), record].slice(-30);
+    profile.completedQuestIds = sourceType === 'quest' && !repeatableQuest ? [...new Set([...completedQuestIds, sourceId])] : completedQuestIds;
+    profile.updatedAt = now;
+    if (inventoryRewards.length) {
+      const inventory = store.projectInventories[projectId] ||= {};
+      for (const reward of inventoryRewards) inventory[reward.itemId] = reward.nextQuantity;
+    }
+    if (currencyAmount > 0) {
+      wallet.balance = currencyBalanceAfter;
+      wallet.history = [...(Array.isArray(wallet.history) ? wallet.history : []), {
+        id: randomUUID(), type: 'quest_reward', sourceId, sourceName: source.name,
+        amount: currencyAmount, balanceBefore: currencyBalanceBefore, balanceAfter: currencyBalanceAfter, createdAt: now
+      }].slice(-100);
+      store.projectWallets[projectId] = wallet;
+    }
+    await writeStore(store);
+    return sendJson(res, 200, {
+      ok: true, projectId, award: record, inventoryRewards: record.rewardItems,
+      currencyReward: { amount: currencyAmount, balance: currencyBalanceAfter }, profile,
+      character: { id: character.id, name: character.name, stats: character.stats || {} },
+      nextLevelExperience: level >= 9999 ? 0 : level * 100,
+      derivedStats: buildProfileDerivedStats(character, profile)
+    });
+  }
+
+  const projectInventoryMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/inventory$/i);
+  const projectInventoryAdjustMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/inventory\/adjust$/i);
+  const projectCurrencyAdjustMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/inventory\/currency\/adjust$/i);
+  const projectCraftMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/craft$/i);
+
+  if (projectInventoryMatch && req.method === 'GET') {
+    const projectId = projectInventoryMatch[1];
+    const store = await readStore();
+    const project = store.projects.find(entry => entry.id === projectId);
+    if (!project) return sendError(res, 404, 'Projeto não encontrado.');
+    const inventory = store.projectInventories[projectId] && typeof store.projectInventories[projectId] === 'object'
+      ? store.projectInventories[projectId] : {};
+    const items = Object.entries(inventory).map(([itemId, quantity]) => {
+      const item = store.gameContent.find(entry => entry.id === itemId && entry.projectId === projectId && entry.type === 'item');
+      return item && Number.isInteger(quantity) && quantity > 0
+        ? { itemId, name: item.name, subtype: item.subtype, quantity, stackable: item.itemData?.stackable !== false, maxStack: item.itemData?.maxStack || 99, weight: item.itemData?.weight || 0 }
+        : null;
+    }).filter(Boolean).sort((a,b) => a.name.localeCompare(b.name, 'pt-BR'));
+    const wallet = store.projectWallets[projectId] && typeof store.projectWallets[projectId] === 'object' ? store.projectWallets[projectId] : { balance: 0, history: [] };
+    return sendJson(res, 200, {
+      projectId, items, totalEntries: items.length,
+      currencyBalance: Number.isSafeInteger(wallet.balance) && wallet.balance >= 0 ? wallet.balance : 0,
+      currencyHistory: (Array.isArray(wallet.history) ? wallet.history : []).slice(-30).reverse(),
+      history: store.craftingHistory.filter(entry => entry.projectId === projectId).slice(-30).reverse()
+    });
+  }
+
+  if (projectCurrencyAdjustMatch && req.method === 'POST') {
+    let body;
+    try { body = await readJson(req, 8 * 1024); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    const projectId = projectCurrencyAdjustMatch[1];
+    const delta = Number(body.delta);
+    if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 999999) {
+      return sendError(res, 400, 'Informe uma alteração inteira de moedas entre -999.999 e 999.999, diferente de zero.');
+    }
+    const store = await readStore();
+    if (!store.projects.some(entry => entry.id === projectId)) return sendError(res, 404, 'Projeto não encontrado.');
+    const wallet = store.projectWallets[projectId] ||= { balance: 0, history: [] };
+    const balanceBefore = Number.isSafeInteger(wallet.balance) && wallet.balance >= 0 ? wallet.balance : 0;
+    const balanceAfter = balanceBefore + delta;
+    if (balanceAfter < 0) return sendError(res, 409, 'Saldo insuficiente para retirar essa quantidade de moedas.');
+    if (balanceAfter > 999999999) return sendError(res, 409, 'O saldo máximo de moedas é 999.999.999.');
+    const transaction = {
+      id: randomUUID(), type: 'manual_adjustment', sourceName: cleanText(body.note, 120) || 'Ajuste manual',
+      amount: delta, balanceBefore, balanceAfter, createdAt: new Date().toISOString()
+    };
+    wallet.balance = balanceAfter;
+    wallet.history = [...(Array.isArray(wallet.history) ? wallet.history : []), transaction].slice(-100);
+    store.projectWallets[projectId] = wallet;
+    await writeStore(store);
+    return sendJson(res, 200, { projectId, balance: balanceAfter, transaction });
+  }
+
+  if (projectInventoryAdjustMatch && req.method === 'POST') {
+    let body;
+    try { body = await readJson(req, 8 * 1024); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    const projectId = projectInventoryAdjustMatch[1];
+    const itemId = cleanText(body.itemId, 64);
+    const delta = Number(body.delta);
+    if (!itemId || !Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 999999) return sendError(res, 400, 'Informe um item e uma quantidade inteira entre -999.999 e 999.999, diferente de zero.');
+    const store = await readStore();
+    if (!store.projects.some(entry => entry.id === projectId)) return sendError(res, 404, 'Projeto não encontrado.');
+    const item = store.gameContent.find(entry => entry.id === itemId && entry.projectId === projectId && entry.type === 'item');
+    if (!item) return sendError(res, 404, 'O item precisa existir no catálogo do mesmo projeto.');
+    const inventory = store.projectInventories[projectId] ||= {};
+    const nextQuantity = (Number(inventory[itemId]) || 0) + delta;
+    if (nextQuantity < 0) return sendError(res, 409, 'Estoque insuficiente para retirar essa quantidade.');
+    if (nextQuantity > 999999999) return sendError(res, 400, 'O estoque máximo por item é 999.999.999 unidades.');
+    if (nextQuantity === 0) delete inventory[itemId];
+    else inventory[itemId] = nextQuantity;
+    await writeStore(store);
+    return sendJson(res, 200, { projectId, itemId, itemName: item.name, quantity: nextQuantity });
+  }
+
+  if (projectCraftMatch && req.method === 'POST') {
+    let body;
+    try { body = await readJson(req, 8 * 1024); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    const projectId = projectCraftMatch[1];
+    const recipeId = cleanText(body.recipeId, 64);
+    const craftCount = body.quantity === undefined ? 1 : Number(body.quantity);
+    if (!recipeId || !Number.isInteger(craftCount) || craftCount < 1 || craftCount > 999) return sendError(res, 400, 'Informe uma receita e uma quantidade de fabricação entre 1 e 999.');
+    const store = await readStore();
+    if (!store.projects.some(entry => entry.id === projectId)) return sendError(res, 404, 'Projeto não encontrado.');
+    const recipe = store.gameContent.find(entry => entry.id === recipeId && entry.projectId === projectId && entry.type === 'recipe');
+    if (!recipe || !recipe.recipeData) return sendError(res, 404, 'Receita não encontrada neste projeto.');
+    const recipeData = recipe.recipeData;
+    const requiresProfile = Number(recipeData.minLevel) > 0 || Boolean(recipeData.requiredSkillId);
+    const profile = store.projectProfiles[projectId] || null;
+    const activeCharacter = profile
+      ? store.gameContent.find(item => item.id === profile.characterId && item.projectId === projectId && item.type === 'character' && item.subtype === 'playable')
+      : null;
+    if (requiresProfile && !activeCharacter) return sendError(res, 409, 'Configure um personagem jogável no perfil do inventário antes de fabricar esta receita.');
+    if (Number(recipeData.minLevel) > 0 && Number(profile?.level || 0) < Number(recipeData.minLevel)) {
+      return sendError(res, 409, 'Nível insuficiente: esta receita exige nível ' + recipeData.minLevel + '. Seu personagem está no nível ' + Number(profile?.level || 0) + '.');
+    }
+    if (recipeData.requiredSkillId && !(profile?.skillIds || []).includes(recipeData.requiredSkillId)) {
+      return sendError(res, 409, 'Habilidade exigida ainda não aprendida: ' + (recipeData.requiredSkillName || 'habilidade da receita') + '.');
+    }
+    const inventory = store.projectInventories[projectId] ||= {};
+    const required = recipe.recipeData.ingredients.map(line => ({
+      itemId: line.itemId, name: line.name, quantity: line.quantity * craftCount,
+      available: Number(inventory[line.itemId]) || 0
+    }));
+    const missing = required.filter(line => line.available < line.quantity);
+    if (missing.length) return sendError(res, 409, 'Materiais insuficientes: ' + missing.map(line => line.name + ' (precisa ' + line.quantity + ', possui ' + line.available + ')').join('; '));
+    const produced = recipe.recipeData.outputs.map(line => ({
+      itemId: line.itemId, name: line.name, quantity: line.quantity * craftCount,
+      available: Number(inventory[line.itemId]) || 0
+    }));
+    for (const line of required) {
+      const next = (Number(inventory[line.itemId]) || 0) - line.quantity;
+      if (next === 0) delete inventory[line.itemId];
+      else inventory[line.itemId] = next;
+    }
+    for (const line of produced) {
+      const next = (Number(inventory[line.itemId]) || 0) + line.quantity;
+      if (next > 999999999) return sendError(res, 409, 'A fabricação excederia o limite de estoque de ' + line.name + '.');
+      inventory[line.itemId] = next;
+    }
+    const transaction = {
+      id: randomUUID(), projectId, recipeId, recipeName: recipe.name, quantity: craftCount,
+      characterId: activeCharacter?.id || null, characterName: activeCharacter?.name || '', characterLevel: profile?.level || null,
+      consumed: required.map(({itemId,name,quantity}) => ({itemId,name,quantity})),
+      produced: produced.map(({itemId,name,quantity}) => ({itemId,name,quantity})),
+      createdAt: new Date().toISOString()
+    };
+    store.craftingHistory.push(transaction);
+    store.craftingHistory = store.craftingHistory.slice(-500);
+    await writeStore(store);
+    return sendJson(res, 200, { ok: true, transaction, inventory: Object.entries(inventory).map(([itemId,quantity]) => ({ itemId, quantity })) });
+  }
 
   const projectExportMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/export$/i);
   if (projectExportMatch && req.method === 'GET') {
@@ -2176,6 +2807,10 @@ async function handleApi(req, res, url) {
     const [project] = store.projects.splice(projectIndex, 1);
     store.assets = store.assets.filter(asset => asset.projectId !== projectId);
     store.gameContent = store.gameContent.filter(item => item.projectId !== projectId);
+    delete store.projectProfiles[projectId];
+    delete store.projectInventories[projectId];
+    delete store.projectWallets[projectId];
+    store.craftingHistory = store.craftingHistory.filter(entry => entry.projectId !== projectId);
     await writeStore(store);
 
     await Promise.all(storageNames.map(storageName =>
@@ -2202,7 +2837,7 @@ async function handleApi(req, res, url) {
 
   if (pathname === '/api/game-content' && req.method === 'POST') {
     let body;
-    try { body = await readJson(req, 24 * 1024); }
+    try { body = await readJson(req, 64 * 1024); }
     catch (error) { return sendError(res, error.statusCode || 400, error.message); }
     const store = await readStore();
     let item;
@@ -2260,18 +2895,20 @@ async function handleApi(req, res, url) {
     try { body = await readJson(req, 12 * 1024); }
     catch (error) { return sendError(res, error.statusCode || 400, error.message); }
 
-    const localStatus = await getComfyUIStatus();
-    if (!localStatus.connected) return sendError(res, 503, 'ComfyUI local está fechado ou indisponível. Abra o servidor local na porta 8188.');
-    if (localStatus.checkpointAvailable === false) {
-      return sendError(res, 409, 'O ComfyUI está aberto, mas não encontrou nenhum checkpoint utilizável em models/checkpoints.');
-    }
-
     activeImageGenerations.add(itemId);
     let createdStorageName = null;
     try {
       const store = await readStore();
       const item = store.gameContent.find(entry => entry.id === itemId);
       if (!item) return sendError(res, 404, 'Item de jogo não encontrado.');
+      if (['dialogue', 'lore'].includes(item.type)) {
+        return sendError(res, 400, 'Diálogos e lore são conteúdo narrativo e não aceitam geração automática de imagem de referência.');
+      }
+      const localStatus = await getComfyUIStatus();
+      if (!localStatus.connected) return sendError(res, 503, 'ComfyUI local está fechado ou indisponível. Abra o servidor local na porta 8188.');
+      if (localStatus.checkpointAvailable === false) {
+        return sendError(res, 409, 'O ComfyUI está aberto, mas não encontrou nenhum checkpoint utilizável em models/checkpoints.');
+      }
 
       const project = store.projects.find(entry => entry.id === item.projectId);
       let imageToImageSource = null;
@@ -2308,10 +2945,11 @@ async function handleApi(req, res, url) {
       const isEnemy = item.type === 'enemy';
       const isSkill = item.type === 'skill';
       const isQuest = item.type === 'quest';
-      const typeLabel = item.type === 'weapon' ? 'weapon' : (isCharacter ? 'character' : (isEnemy ? 'enemy' : (isSkill ? 'skill or status effect' : (isQuest ? 'quest' : 'armor piece'))));
+      const isRecipe = item.type === 'recipe';
+      const typeLabel = isRecipe ? 'crafting recipe icon' : (item.type === 'weapon' ? 'weapon' : (isCharacter ? 'character' : (isEnemy ? 'enemy' : (isSkill ? 'skill or status effect' : (isQuest ? 'quest' : 'armor piece')))));
       const subtypeLabel = GAME_CONTENT_FOLDER_SUBTYPES[item.subtype] || item.subtype;
-      const shape = GAME_CONTENT_REFERENCE_SHAPES[item.subtype] || GAME_CONTENT_REFERENCE_SHAPES.other;
-      const referenceView = GAME_CONTENT_REFERENCE_VIEWS[item.subtype] || GAME_CONTENT_REFERENCE_VIEWS.other;
+      const shape = isRecipe ? { identity: 'ONE clean 2D crafting recipe icon representing the registered recipe, with a single symbol related to its output and no text.', exclusions: '3D object render, full environment, character, multiple products, text, lettering, watermark, interface, card frame, packaging' } : (GAME_CONTENT_REFERENCE_SHAPES[item.subtype] || GAME_CONTENT_REFERENCE_SHAPES.other);
+      const referenceView = isRecipe ? 'SQUARE ICON COMPOSITION: centered symbolic crafting icon, balanced silhouette, clean neutral background, front-facing emblem, fully inside the frame.' : (GAME_CONTENT_REFERENCE_VIEWS[item.subtype] || GAME_CONTENT_REFERENCE_VIEWS.other);
       const extraPrompt = cleanText(body.extraPrompt, 600);
       const pairCountExclusions = {
         sword: 'second sword, second blade, dual swords, paired swords, crossed swords, crossed blades, crisscrossed blades, X-shaped weapon arrangement, two swords forming an X',
@@ -2575,7 +3213,7 @@ async function handleApi(req, res, url) {
       const store = await readStore();
       const item = store.gameContent.find(entry => entry.id === itemId);
       if (!item) return sendError(res, 404, 'Item de jogo não encontrado.');
-      if (['skill', 'quest'].includes(item.type)) return sendError(res, 409, 'Habilidades, efeitos e missões usam referências visuais 2D; a reconstrução de modelo 3D não se aplica a esses tipos.');
+      if (['skill', 'quest', 'recipe'].includes(item.type)) return sendError(res, 409, 'Habilidades, efeitos, missões e receitas usam referências visuais 2D; a reconstrução de modelo 3D não se aplica a esses tipos.');
       if (!item.linkedImageAssetId) {
         return sendError(res, 409, 'Associe primeiro uma imagem de referência. Ela será a única imagem de entrada do gerador 3D.');
       }
@@ -2858,15 +3496,78 @@ async function handleApi(req, res, url) {
   const gameContentMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)$/i);
   if (gameContentMatch && req.method === 'PATCH') {
     let body;
-    try { body = await readJson(req, 24 * 1024); }
+    try { body = await readJson(req, 64 * 1024); }
     catch (error) { return sendError(res, error.statusCode || 400, error.message); }
     const store = await readStore();
     const index = store.gameContent.findIndex(item => item.id === gameContentMatch[1]);
     if (index < 0) return sendError(res, 404, 'Item de jogo não encontrado.');
+    const previousItem = store.gameContent[index];
     let updated;
-    try { updated = buildGameContentRecord(body, store, store.gameContent[index]); }
+    try { updated = buildGameContentRecord(body, store, previousItem); }
     catch (error) { return sendError(res, error.statusCode || 400, error.message); }
-    syncGameContentAssetFolders(store, updated, store.gameContent[index]);
+    const hasInventoryStock = Number(store.projectInventories?.[previousItem.projectId]?.[previousItem.id] || 0) > 0;
+    const referencedItem = previousItem.type === 'item' && (hasInventoryStock || store.gameContent.some(entry =>
+      (entry.type === 'enemy' && (entry.enemyData?.lootDrops || []).some(drop => drop.itemId === previousItem.id)) ||
+      (entry.type === 'recipe' && [...(entry.recipeData?.ingredients || []), ...(entry.recipeData?.outputs || [])].some(line => line.itemId === previousItem.id)) ||
+      (entry.type === 'quest' && (entry.questData?.rewardItems || []).some(reward => reward.itemId === previousItem.id))
+    ));
+    if (referencedItem && (updated.type !== 'item' || updated.projectId !== previousItem.projectId)) {
+      return sendError(res, 409, 'Este item possui estoque ou está vinculado a loot, receita ou recompensa de missão. Zere o estoque e remova os vínculos antes de mudar seu tipo ou projeto.');
+    }
+    const referencedSkill = previousItem.type === 'skill' && (
+      store.gameContent.some(entry => entry.type === 'recipe' && entry.recipeData?.requiredSkillId === previousItem.id) ||
+      (store.projectProfiles[previousItem.projectId]?.skillIds || []).includes(previousItem.id)
+    );
+    if (referencedSkill && (updated.type !== 'skill' || updated.projectId !== previousItem.projectId)) {
+      return sendError(res, 409, 'Esta habilidade é exigida por receita ou está aprendida em um perfil. Remova os vínculos antes de mudar seu tipo ou projeto.');
+    }
+    const activeProfile = previousItem.type === 'character' ? store.projectProfiles[previousItem.projectId] : null;
+    if (activeProfile?.characterId === previousItem.id && (updated.type !== 'character' || updated.subtype !== 'playable' || updated.projectId !== previousItem.projectId)) {
+      return sendError(res, 409, 'Este personagem está ativo no perfil do projeto. Troque o personagem ativo antes de mudar seu tipo ou projeto.');
+    }
+    if (activeProfile?.characterId === previousItem.id && updated.type === 'character') {
+      const checks = [['strength', 'força'], ['dexterity', 'destreza'], ['intelligence', 'inteligência']];
+      const updatedEffectiveStats = buildProfileEffectiveStats(updated, activeProfile);
+      if (PROFILE_ATTRIBUTE_KEYS.some(key => Number(updatedEffectiveStats[key]) > 9999)) {
+        return sendError(res, 409, 'Os atributos-base não podem ultrapassar o limite depois de considerar os pontos distribuídos.');
+      }
+      for (const skillId of activeProfile.skillIds || []) {
+        const skill = store.gameContent.find(item => item.id === skillId && item.projectId === previousItem.projectId && item.type === 'skill');
+        const unmet = checks.filter(([key]) => Number(skill?.requirements?.[key] || 0) > Number(updatedEffectiveStats[key] || 0));
+        if (unmet.length) return sendError(res, 409, 'Os novos atributos não atendem mais aos requisitos da habilidade ' + (skill?.name || 'aprendida') + '. Atualize o perfil antes de reduzir esses atributos.');
+      }
+    }
+    if (previousItem.type === 'skill' && updated.type === 'skill') {
+      const profile = store.projectProfiles[previousItem.projectId];
+      if ((profile?.skillIds || []).includes(previousItem.id)) {
+        const character = store.gameContent.find(item => item.id === profile.characterId && item.projectId === previousItem.projectId && item.type === 'character');
+        const stats = buildProfileEffectiveStats(character, profile);
+        const requirements = updated.requirements || {};
+        const checks = [['level', Number(profile.level) || 1], ['strength', Number(stats.strength) || 0], ['dexterity', Number(stats.dexterity) || 0], ['intelligence', Number(stats.intelligence) || 0]];
+        if (checks.some(([key, actual]) => requirements[key] !== null && requirements[key] !== undefined && Number(requirements[key]) > actual)) {
+          return sendError(res, 409, 'Os novos requisitos desta habilidade não são atendidos pelo perfil atual. Atualize o perfil antes de alterar a ficha.');
+        }
+      }
+    }
+    if (previousItem.type === 'item' && updated.type === 'item' && updated.name !== previousItem.name) {
+      for (const enemy of store.gameContent.filter(entry => entry.type === 'enemy')) {
+        for (const drop of enemy.enemyData?.lootDrops || []) if (drop.itemId === updated.id) drop.name = updated.name;
+      }
+      for (const recipe of store.gameContent.filter(entry => entry.type === 'recipe')) {
+        for (const line of [...(recipe.recipeData?.ingredients || []), ...(recipe.recipeData?.outputs || [])]) if (line.itemId === updated.id) line.name = updated.name;
+      }
+    }
+    if (previousItem.type === 'item' && updated.type === 'item' && updated.name !== previousItem.name) {
+      for (const quest of store.gameContent.filter(entry => entry.type === 'quest')) {
+        for (const reward of quest.questData?.rewardItems || []) if (reward.itemId === updated.id) reward.name = updated.name;
+      }
+    }
+    if (previousItem.type === 'skill' && updated.type === 'skill' && updated.name !== previousItem.name) {
+      for (const recipe of store.gameContent.filter(entry => entry.type === 'recipe')) {
+        if (recipe.recipeData?.requiredSkillId === updated.id) recipe.recipeData.requiredSkillName = updated.name;
+      }
+    }
+    syncGameContentAssetFolders(store, updated, previousItem);
     store.gameContent[index] = updated;
     await writeStore(store);
     return sendJson(res, 200, { item: updated });
@@ -2879,10 +3580,25 @@ async function handleApi(req, res, url) {
     const store = await readStore();
     const index = store.gameContent.findIndex(item => item.id === gameContentMatch[1]);
     if (index < 0) return sendError(res, 404, 'Item de jogo não encontrado.');
-    const [item] = store.gameContent.splice(index, 1);
-    syncGameContentAssetFolders(store, null, item);
+    const item = store.gameContent[index];
+    if (item.type === 'item' && (
+      Number(store.projectInventories?.[item.projectId]?.[item.id] || 0) > 0 ||
+      store.gameContent.some(entry =>
+        (entry.type === 'enemy' && (entry.enemyData?.lootDrops || []).some(drop => drop.itemId === item.id)) ||
+        (entry.type === 'recipe' && [...(entry.recipeData?.ingredients || []), ...(entry.recipeData?.outputs || [])].some(line => line.itemId === item.id)) ||
+        (entry.type === 'quest' && (entry.questData?.rewardItems || []).some(reward => reward.itemId === item.id))
+      )
+    )) return sendError(res, 409, 'Este item possui estoque ou está vinculado a loot, receita ou recompensa de missão. Zere o estoque e remova os vínculos antes de excluí-lo.');
+    if (item.type === 'skill' && (store.gameContent.some(entry => entry.type === 'recipe' && entry.recipeData?.requiredSkillId === item.id) || (store.projectProfiles[item.projectId]?.skillIds || []).includes(item.id))) {
+      return sendError(res, 409, 'Esta habilidade é exigida por receita ou está aprendida em um perfil. Remova os vínculos antes de excluí-la.');
+    }
+    if (item.type === 'character' && store.projectProfiles[item.projectId]?.characterId === item.id) {
+      return sendError(res, 409, 'Este personagem está ativo no perfil do projeto. Escolha outro personagem antes de excluí-lo.');
+    }
+    const [removedItem] = store.gameContent.splice(index, 1);
+    syncGameContentAssetFolders(store, null, removedItem);
     await writeStore(store);
-    return sendJson(res, 200, { ok: true, id: item.id });
+    return sendJson(res, 200, { ok: true, id: removedItem.id });
   }
 
   if (pathname === '/api/assets/orphans' && req.method === 'GET') {

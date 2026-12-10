@@ -2,6 +2,15 @@ const state = {
   projects: [],
   assets: [],
   gameContent: [],
+  inventory: null,
+  inventoryProjectId: '',
+  inventoryBusy: false,
+  inventoryLoading: false,
+  inventoryProfile: null,
+  inventoryProfileLoading: false,
+  inventoryProfileBusy: false,
+  inventoryProfileEditorDirty: false,
+  inventoryExperienceBusy: false,
   editingContentId: null,
   contentSuggestion: null,
   contentGenerationBusy: false,
@@ -238,11 +247,11 @@ function setAssetLayout(layout) {
   renderAssets();
 }
 
-const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos', skill: 'Habilidades e Efeitos', quest: 'Missões' };
-const GAME_CONTENT_FOLDER_SUBTYPES = { sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados', spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais', gloves: 'Luvas', legs: 'Calças', boots: 'Botas', shield: 'Escudos', playable: 'Jogáveis', npc: 'NPCs', companion: 'Companheiros', merchant: 'Comerciantes', villager: 'Habitantes', beast: 'Feras', undead: 'Mortos-vivos', humanoid: 'Humanoides', demon: 'Demônios', boss: 'Chefes', construct: 'Construtos', active: 'Ativas', passive: 'Passivas', ultimate: 'Definitivas', buff: 'Bônus', debuff: 'Penalidades', heal: 'Cura', damage_over_time: 'Dano Contínuo', crowd_control: 'Controle', shield: 'Escudos', mobility: 'Mobilidade', main: 'Principais', side: 'Secundárias', daily: 'Diárias', weekly: 'Semanais', bounty: 'Contratos', event: 'Eventos', tutorial: 'Tutoriais', other: 'Outros' };
+const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos', skill: 'Habilidades e Efeitos', quest: 'Missões', item: 'Itens', recipe: 'Receitas', dialogue: 'Diálogos', lore: 'Lore' };
+const GAME_CONTENT_FOLDER_SUBTYPES = { sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados', spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais', gloves: 'Luvas', legs: 'Calças', boots: 'Botas', shield: 'Escudos', playable: 'Jogáveis', npc: 'NPCs', companion: 'Companheiros', merchant: 'Comerciantes', villager: 'Habitantes', beast: 'Feras', undead: 'Mortos-vivos', humanoid: 'Humanoides', demon: 'Demônios', boss: 'Chefes', construct: 'Construtos', active: 'Ativas', passive: 'Passivas', ultimate: 'Definitivas', buff: 'Bônus', debuff: 'Penalidades', heal: 'Cura', damage_over_time: 'Dano Contínuo', crowd_control: 'Controle', shield: 'Escudos', mobility: 'Mobilidade', main: 'Principais', side: 'Secundárias', daily: 'Diárias', weekly: 'Semanais', bounty: 'Contratos', event: 'Eventos', tutorial: 'Tutoriais', other: 'Outros', ore: 'Minérios', wood: 'Madeiras', stone: 'Pedras', leather: 'Couros', herb: 'Ervas', gem: 'Gemas', essence: 'Essências', crafted_material: 'Materiais Processados', potion: 'Poções', food: 'Alimentos', scroll: 'Pergaminhos', quest_item: 'Itens de Missão', currency: 'Moedas', misc: 'Diversos', smithing: 'Ferraria', alchemy: 'Alquimia', cooking: 'Culinária', refining: 'Refinamento', enchanting: 'Encantamento', greeting: 'Saudações', dialogue_quest: 'Missões', shop: 'Comércio', combat: 'Combate', farewell: 'Despedidas', ambient: 'Ambientais', choice: 'Escolhas', world: 'Mundo', history: 'História', location: 'Locais', faction: 'Facções', culture: 'Culturas', artifact: 'Artefatos', legend: 'Lendas', document: 'Documentos' };
 
 const CONTENT_LABELS = {
-  weapon: 'Arma', armor: 'Armadura', character: 'Personagem', enemy: 'Inimigo', quest: 'Missão',
+  weapon: 'Arma', armor: 'Armadura', character: 'Personagem', enemy: 'Inimigo', quest: 'Missão', item: 'Item', recipe: 'Receita',
   beast: 'Fera', undead: 'Morto-vivo', humanoid: 'Humanoide', demon: 'Demônio', boss: 'Chefe', construct: 'Construto',
   active: 'Ativa', passive: 'Passiva', ultimate: 'Definitiva', buff: 'Bônus', debuff: 'Penalidade', heal: 'Cura', damage_over_time: 'Dano contínuo', crowd_control: 'Controle', shield: 'Escudo', mobility: 'Mobilidade', skill: 'Habilidade / efeito',
   main: 'Principal', side: 'Secundária', daily: 'Diária', weekly: 'Semanal', bounty: 'Contrato', event: 'Evento', tutorial: 'Tutorial',
@@ -250,7 +259,12 @@ const CONTENT_LABELS = {
   sword: 'Espada', greatsword: 'Espadão', daggers: 'Adagas', bow: 'Arco', staff: 'Cajado',
   spear: 'Lança', axe: 'Machado', mace: 'Maça',
   helmet: 'Capacete', chest: 'Peitoral', gloves: 'Luvas', legs: 'Calças', boots: 'Botas', shield: 'Escudo', other: 'Outro',
-  common: 'Comum', uncommon: 'Incomum', rare: 'Raro', epic: 'Épico', legendary: 'Lendário'
+  ore: 'Minério', wood: 'Madeira', stone: 'Pedra', leather: 'Couro', herb: 'Erva', gem: 'Gema', essence: 'Essência', crafted_material: 'Material processado', potion: 'Poção', food: 'Alimento', scroll: 'Pergaminho', quest_item: 'Item de missão', currency: 'Moeda', misc: 'Diversos',
+  smithing: 'Ferraria', alchemy: 'Alquimia', cooking: 'Culinária', refining: 'Refinamento', enchanting: 'Encantamento',
+  common: 'Comum', uncommon: 'Incomum', rare: 'Raro', epic: 'Épico', legendary: 'Lendário',
+  dialogue: 'Diálogo', lore: 'Lore',
+  greeting: 'Saudação', dialogue_quest: 'Diálogo de missão', shop: 'Comércio', combat: 'Combate', farewell: 'Despedida', ambient: 'Ambiental', choice: 'Escolha',
+  world: 'Mundo', history: 'História', location: 'Local', faction: 'Facção', culture: 'Cultura', artifact: 'Artefato', legend: 'Lenda', document: 'Documento'
 };
 
 function gameContentFolderPath(type, subtype, name) {
@@ -804,6 +818,583 @@ async function generateGameContentModel(itemId) {
   }
 }
 
+function inventoryItemsForProject(projectId) {
+  return state.gameContent.filter(item => item.projectId === projectId && item.type === 'item')
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+function inventoryRecipesForProject(projectId) {
+  return state.gameContent.filter(item => item.projectId === projectId && item.type === 'recipe')
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+function openInventoryModal() {
+  const select = $('#inventory-project');
+  const previous = $('#game-content-project-filter').value;
+  select.innerHTML = state.projects.map(project =>
+    '<option value="' + escapeHtml(project.id) + '">' + escapeHtml(project.name) + '</option>'
+  ).join('');
+  const projectId = state.projects.some(project => project.id === previous)
+    ? previous
+    : (state.projects[0]?.id || '');
+  select.value = projectId;
+  state.inventoryProjectId = projectId;
+  state.inventory = null;
+  state.inventoryProfile = null;
+  state.inventoryProfileEditorDirty = false;
+  $('#game-content-inventory-modal').showModal();
+  renderInventoryPanel();
+  renderInventoryProfileEditor();
+  if (projectId) {
+    loadProjectInventory(projectId);
+    loadProjectProfile(projectId);
+  }
+}
+
+async function loadProjectInventory(projectId) {
+  if (!projectId) {
+    state.inventoryProjectId = '';
+    state.inventory = null;
+    state.inventoryProfile = null;
+    state.inventoryProfileEditorDirty = false;
+    renderInventoryPanel();
+    renderInventoryProfileEditor();
+    return;
+  }
+  state.inventoryProjectId = projectId;
+  state.inventoryLoading = true;
+  renderInventoryPanel();
+  try {
+    const result = await api('/api/projects/' + encodeURIComponent(projectId) + '/inventory');
+    if ($('#inventory-project').value !== projectId) return;
+    state.inventory = result;
+  } catch (error) {
+    if ($('#inventory-project').value === projectId) {
+      state.inventory = null;
+      $('#inventory-status').textContent = 'Não foi possível carregar o inventário: ' + error.message;
+      toast('Falha ao carregar inventário: ' + error.message, 'error');
+    }
+  } finally {
+    state.inventoryLoading = false;
+    renderInventoryPanel();
+  }
+}
+
+function renderInventoryPanel() {
+  const projectId = $('#inventory-project').value;
+  const project = state.projects.find(entry => entry.id === projectId);
+  const items = inventoryItemsForProject(projectId);
+  const recipes = inventoryRecipesForProject(projectId);
+  const inventory = state.inventory?.projectId === projectId ? state.inventory : null;
+  const stock = inventory?.items || [];
+  const totalUnits = stock.reduce((sum, entry) => sum + entry.quantity, 0);
+  const recipeSelect = $('#inventory-recipe-select');
+  const selectedRecipe = recipeSelect.value;
+  const itemSelect = $('#inventory-adjust-item');
+  const selectedItem = itemSelect.value;
+
+  $('#inventory-project-name').textContent = project?.name || 'Nenhum projeto selecionado';
+  $('#inventory-stat-types').textContent = String(stock.length);
+  $('#inventory-stat-units').textContent = totalUnits.toLocaleString('pt-BR');
+  $('#inventory-stat-crafts').textContent = String(inventory?.history?.length || 0);
+  $('#inventory-currency-balance').textContent = (Number(inventory?.currencyBalance) || 0).toLocaleString('pt-BR') + ' moedas';
+  $('#inventory-currency-submit').disabled = state.inventoryBusy || !projectId;
+  $('#inventory-status').textContent = state.inventoryLoading
+    ? 'Atualizando o estoque do projeto...'
+    : (project ? 'Estoque salvo localmente neste projeto.' : 'Crie um projeto antes de usar o inventário.');
+  renderInventoryProfileEditor();
+
+  itemSelect.innerHTML = items.length
+    ? items.map(item => '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.name) + ' · ' + escapeHtml(CONTENT_LABELS[item.subtype] || item.subtype) + '</option>').join('')
+    : '<option value="">Cadastre um Item no Game Content Studio primeiro</option>';
+  if (items.some(item => item.id === selectedItem)) itemSelect.value = selectedItem;
+
+  recipeSelect.innerHTML = recipes.length
+    ? recipes.map(recipe => '<option value="' + escapeHtml(recipe.id) + '">' + escapeHtml(recipe.name) + '</option>').join('')
+    : '<option value="">Cadastre uma Receita no Game Content Studio primeiro</option>';
+  if (recipes.some(recipe => recipe.id === selectedRecipe)) recipeSelect.value = selectedRecipe;
+
+  $('#inventory-adjust-submit').disabled = state.inventoryBusy || !projectId || !items.length;
+  $('#inventory-craft-submit').disabled = state.inventoryBusy || !projectId || !recipes.length || !inventory;
+  $('#inventory-list').innerHTML = state.inventoryLoading && !inventory
+    ? '<div class="inventory-empty">Carregando estoque...</div>'
+    : (stock.length
+      ? stock.map(entry => {
+          const weight = Number(entry.weight) || 0;
+          return '<article class="inventory-item-row">' +
+            '<div class="inventory-item-main"><strong>' + escapeHtml(entry.name) + '</strong><small>' +
+              escapeHtml(CONTENT_LABELS[entry.subtype] || entry.subtype) +
+              (weight > 0 ? ' · peso unitário ' + escapeHtml(formatGameNumber(weight)) : '') +
+            '</small></div>' +
+            '<strong class="inventory-item-quantity">' + Number(entry.quantity).toLocaleString('pt-BR') + ' <small>un.</small></strong>' +
+            '<div class="inventory-item-actions">' +
+              '<button class="inventory-quantity-button" type="button" data-inventory-adjust="' + escapeHtml(entry.itemId) + '" data-delta="-1" aria-label="Retirar uma unidade de ' + escapeHtml(entry.name) + '" ' + (entry.quantity <= 1 || state.inventoryBusy ? 'disabled' : '') + '>−</button>' +
+              '<button class="inventory-quantity-button" type="button" data-inventory-adjust="' + escapeHtml(entry.itemId) + '" data-delta="1" aria-label="Adicionar uma unidade de ' + escapeHtml(entry.name) + '" ' + (state.inventoryBusy ? 'disabled' : '') + '>＋</button>' +
+            '</div></article>';
+        }).join('')
+      : '<div class="inventory-empty"><strong>Estoque vazio</strong><span>Adicione itens do catálogo usando o formulário abaixo.</span></div>');
+
+  const currencyHistory = inventory?.currencyHistory || [];
+  $('#inventory-currency-history').innerHTML = currencyHistory.length
+    ? currencyHistory.slice(0, 8).map(entry => {
+        const date = new Date(entry.createdAt);
+        const dateLabel = Number.isNaN(date.getTime()) ? 'Data não disponível' :
+          new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(date);
+        const amount = Number(entry.amount) || 0;
+        const label = entry.type === 'quest_reward' ? 'Missão: ' + (entry.sourceName || 'Recompensa') : (entry.sourceName || 'Ajuste manual');
+        return '<div class="inventory-currency-history-row"><span><strong>' + escapeHtml(label) + '</strong><small>' + dateLabel + '</small></span><b class="' + (amount >= 0 ? 'is-credit' : 'is-debit') + '">' + (amount >= 0 ? '+' : '−') + Math.abs(amount).toLocaleString('pt-BR') + '</b></div>';
+      }).join('')
+    : '<div class="inventory-empty">As movimentações de moedas aparecerão aqui.</div>';
+
+  const history = inventory?.history || [];
+  $('#inventory-history').innerHTML = history.length
+    ? history.map(entry => {
+        const date = new Date(entry.createdAt);
+        const dateLabel = Number.isNaN(date.getTime()) ? 'Data não disponível' :
+          new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(date);
+        const consumed = (entry.consumed || []).map(line => escapeHtml(line.name) + ' × ' + Number(line.quantity).toLocaleString('pt-BR')).join(' · ');
+        const produced = (entry.produced || []).map(line => escapeHtml(line.name) + ' × ' + Number(line.quantity).toLocaleString('pt-BR')).join(' · ');
+        return '<article class="inventory-history-row">' +
+          '<div><strong>' + escapeHtml(entry.recipeName || 'Fabricação') + '</strong><small>' + dateLabel + ' · lote de ' + Number(entry.quantity || 1).toLocaleString('pt-BR') + '</small></div>' +
+          '<div class="inventory-history-flow"><span><b>−</b> ' + (consumed || 'Sem ingredientes') + '</span><span><b>+</b> ' + (produced || 'Sem resultados') + '</span></div>' +
+        '</article>';
+      }).join('')
+    : '<div class="inventory-empty">As fabricações deste projeto aparecerão aqui.</div>';
+
+  renderInventoryRecipePreview();
+}
+
+function renderInventoryRecipePreview() {
+  const projectId = $('#inventory-project').value;
+  const recipe = inventoryRecipesForProject(projectId).find(item => item.id === $('#inventory-recipe-select').value);
+  const inventory = state.inventory?.projectId === projectId ? state.inventory : null;
+  const stock = new Map((inventory?.items || []).map(entry => [entry.itemId, Number(entry.quantity) || 0]));
+  const count = Math.max(1, Math.min(999, Number($('#inventory-craft-quantity').value) || 1));
+  const items = inventoryItemsForProject(projectId);
+  if (!recipe) {
+    $('#inventory-recipe-preview').innerHTML = '<div class="inventory-empty">Selecione uma receita cadastrada para conferir materiais e resultados.</div>';
+    $('#inventory-craft-submit').disabled = true;
+    return;
+  }
+  const ingredients = recipe.recipeData?.ingredients || [];
+  const outputs = recipe.recipeData?.outputs || [];
+  const missing = ingredients.filter(line => (stock.get(line.itemId) || 0) < line.quantity * count);
+  const profile = state.inventoryProfile?.projectId === projectId ? state.inventoryProfile.profile : null;
+  const profileCharacter = profile ? state.gameContent.find(item => item.id === profile.characterId && item.projectId === projectId && item.type === 'character' && item.subtype === 'playable') : null;
+  const progressionErrors = [];
+  if ((recipe.recipeData?.minLevel || 0) > 0) {
+    if (!profileCharacter) progressionErrors.push('Configure um personagem jogável no perfil.');
+    else if (Number(profile.level || 0) < Number(recipe.recipeData.minLevel)) progressionErrors.push('Nível ' + recipe.recipeData.minLevel + ' necessário; seu nível é ' + profile.level + '.');
+  }
+  if (recipe.recipeData?.requiredSkillId) {
+    if (!profileCharacter) progressionErrors.push('Selecione e salve um personagem para verificar a habilidade exigida.');
+    else if (!(profile.skillIds || []).includes(recipe.recipeData.requiredSkillId)) progressionErrors.push('Aprenda a habilidade ' + (recipe.recipeData.requiredSkillName || 'exigida') + ' no perfil.');
+  }
+  const ingredientMarkup = ingredients.map(line => {
+    const available = stock.get(line.itemId) || 0;
+    const required = line.quantity * count;
+    const itemName = items.find(item => item.id === line.itemId)?.name || line.name;
+    const enough = available >= required;
+    return '<div class="inventory-recipe-line ' + (enough ? 'is-ready' : 'is-missing') + '"><span>' + escapeHtml(itemName) + '</span><strong>' + available.toLocaleString('pt-BR') + ' / ' + required.toLocaleString('pt-BR') + '</strong></div>';
+  }).join('');
+  const outputMarkup = outputs.map(line => {
+    const itemName = items.find(item => item.id === line.itemId)?.name || line.name;
+    return '<div class="inventory-recipe-line is-output"><span>' + escapeHtml(itemName) + '</span><strong>+' + (line.quantity * count).toLocaleString('pt-BR') + '</strong></div>';
+  }).join('');
+  const data = recipe.recipeData || {};
+  const info = [
+    data.station ? 'Estação: ' + escapeHtml(data.station) : '',
+    data.requiredSkillName ? 'Habilidade: ' + escapeHtml(data.requiredSkillName) : '',
+    Number(data.minLevel) > 0 ? 'Nível mínimo: ' + Number(data.minLevel) : '',
+    Number(data.craftingTimeSeconds) > 0 ? 'Tempo cadastrado: ' + escapeHtml(formatGameNumber(data.craftingTimeSeconds)) + ' s' : ''
+  ].filter(Boolean).join(' · ');
+  $('#inventory-recipe-preview').innerHTML =
+    '<div class="inventory-recipe-groups">' +
+      '<div><strong class="inventory-recipe-heading">Materiais necessários</strong>' + (ingredientMarkup || '<p class="inventory-empty">Nenhum ingrediente definido.</p>') + '</div>' +
+      '<div><strong class="inventory-recipe-heading">Você receberá</strong>' + (outputMarkup || '<p class="inventory-empty">Nenhum resultado definido.</p>') + '</div>' +
+    '</div>' +
+    (info ? '<small class="inventory-recipe-meta">' + info + '</small>' : '') +
+    (data.craftingTimeSeconds > 0 ? '<small class="inventory-recipe-meta">Tempo de fabricação cadastrado: ' + escapeHtml(formatGameNumber(data.craftingTimeSeconds)) + ' s. O tempo ainda é apenas informativo.</small>' : '') +
+    (data.station ? '<small class="inventory-recipe-meta">Estação exigida: ' + escapeHtml(data.station) + '. A validação da estação física será integrada posteriormente.</small>' : '') +
+    (progressionErrors.length ? '<p class="inventory-craft-readiness is-missing">' + progressionErrors.map(escapeHtml).join(' ') + '</p>' : '<p class="inventory-craft-readiness is-ready">Nível e habilidade atendidos.</p>') +
+    '<p class="inventory-craft-readiness ' + (missing.length ? 'is-missing' : 'is-ready') + '">' + (missing.length ? 'Faltam materiais para este lote.' : 'Materiais suficientes para fabricar este lote.') + '</p>';
+  $('#inventory-craft-submit').disabled = state.inventoryBusy || !inventory || !ingredients.length || !outputs.length || missing.length > 0 || progressionErrors.length > 0;
+}
+
+
+async function loadProjectProfile(projectId) {
+  if (!projectId) return;
+  state.inventoryProfileLoading = true;
+  renderInventoryProfileEditor();
+  try {
+    const result = await api('/api/projects/' + encodeURIComponent(projectId) + '/profile');
+    if ($('#inventory-project').value !== projectId) return;
+    state.inventoryProfile = result;
+    state.inventoryProfileEditorDirty = false;
+  } catch (error) {
+    if ($('#inventory-project').value === projectId) {
+      state.inventoryProfile = null;
+      $('#inventory-profile-status').textContent = 'Não foi possível carregar o perfil: ' + error.message;
+      toast('Falha ao carregar perfil: ' + error.message, 'error');
+    }
+  } finally {
+    state.inventoryProfileLoading = false;
+    renderInventoryProfileEditor();
+    renderInventoryRecipePreview();
+  }
+}
+
+function profileSkillRequirements(skill, character, level, allocatedAttributes = {}) {
+  const requirements = skill.requirements || {};
+  const stats = character?.stats || {};
+  const checks = [
+    ['level', 'nível', level],
+    ['strength', 'força', (Number(stats.strength) || 0) + (Number(allocatedAttributes.strength) || 0)],
+    ['dexterity', 'destreza', (Number(stats.dexterity) || 0) + (Number(allocatedAttributes.dexterity) || 0)],
+    ['intelligence', 'inteligência', (Number(stats.intelligence) || 0) + (Number(allocatedAttributes.intelligence) || 0)]
+  ];
+  return checks
+    .filter(([key, , actual]) => requirements[key] !== null && requirements[key] !== undefined && Number(requirements[key]) > actual)
+    .map(([key, label]) => label + ' ' + requirements[key]);
+}
+
+function buildProfileDerivedStatsForDisplay(character, allocatedAttributes = {}) {
+  const base = character?.stats || {};
+  const strength = Math.max(0, Math.floor(Number(allocatedAttributes.strength) || 0));
+  const dexterity = Math.max(0, Math.floor(Number(allocatedAttributes.dexterity) || 0));
+  const intelligence = Math.max(0, Math.floor(Number(allocatedAttributes.intelligence) || 0));
+  return {
+    maxHealth: Math.min(100000, Math.max(0, Number(base.health) || 0) + strength * 5),
+    maxStamina: Math.min(100000, Math.max(0, Number(base.stamina) || 0) + dexterity * 3),
+    defense: Math.min(100000, Math.max(0, Number(base.defense) || 0) + strength),
+    mana: Math.min(100000, intelligence * 5),
+    physicalAttack: strength * 2,
+    magicPower: intelligence * 2,
+    criticalChance: Math.min(100, dexterity * 0.5)
+  };
+}
+
+function renderInventoryProfileEditor() {
+  const projectId = $('#inventory-project').value;
+  const characters = state.gameContent.filter(item => item.projectId === projectId && item.type === 'character' && item.subtype === 'playable')
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  const skills = state.gameContent.filter(item => item.projectId === projectId && item.type === 'skill')
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  const saved = state.inventoryProfile?.projectId === projectId ? state.inventoryProfile.profile : null;
+  const keepDraft = state.inventoryProfileEditorDirty && Boolean($('#inventory-profile-character').options.length);
+  const oldCharacterId = keepDraft ? $('#inventory-profile-character').value : '';
+  const oldLevel = keepDraft ? $('#inventory-profile-level').value : '';
+  const skillsContainer = $('#inventory-profile-skills');
+  const oldChecked = keepDraft && skillsContainer
+    ? [...skillsContainer.querySelectorAll('[data-profile-skill]:checked')].map(input => input.value)
+    : [];
+  const hasExistingSkillControls = keepDraft && Boolean(skillsContainer?.querySelector('[data-profile-skill]'));
+  const characterId = keepDraft && characters.some(item => item.id === oldCharacterId)
+    ? oldCharacterId
+    : (saved?.characterId || characters[0]?.id || '');
+  const level = keepDraft ? (Number(oldLevel) || 1) : (Number(saved?.level) || 1);
+  const selectedSkills = hasExistingSkillControls ? oldChecked : (saved?.skillIds || []);
+  const character = characters.find(item => item.id === characterId) || null;
+  const hasSavedCharacter = saved?.characterId === characterId;
+  const allocatedAttributes = hasSavedCharacter ? (saved?.allocatedAttributes || {}) : {};
+  const attributePoints = hasSavedCharacter ? Math.max(0, Number(saved?.attributePoints) || 0) : 0;
+
+  $('#inventory-profile-character').innerHTML = characters.length
+    ? characters.map(item => '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.name) + '</option>').join('')
+    : '<option value="">Cadastre um personagem jogável primeiro</option>';
+  $('#inventory-profile-character').value = characterId;
+  $('#inventory-profile-level').value = level;
+  const stats = character?.stats || {};
+  $('#inventory-profile-stats').innerHTML = character
+    ? [['Força', 'strength'], ['Destreza', 'dexterity'], ['Inteligência', 'intelligence']].map(([label, key]) => {
+        const base = Number(stats[key]) || 0;
+        const bonus = Number(allocatedAttributes[key]) || 0;
+        return '<span><small>' + label + ' · base ' + formatGameNumber(base) + (bonus ? ' +' + formatGameNumber(bonus) : '') + '</small><strong>' + escapeHtml(formatGameNumber(base + bonus)) + '</strong></span>';
+      }).join('') +
+      [['Vida', stats.health], ['Stamina', stats.stamina]].map(row => '<span><small>' + row[0] + '</small><strong>' + escapeHtml(formatGameNumber(row[1] || 0)) + '</strong></span>').join('')
+    : '<p class="inventory-empty">Selecione um personagem jogável para usar os atributos-base.</p>';
+
+  $('#inventory-profile-attribute-points').textContent = attributePoints.toLocaleString('pt-BR');
+  const attributeRows = [['strength', 'Força'], ['dexterity', 'Destreza'], ['intelligence', 'Inteligência']];
+  $('#inventory-profile-attributes').innerHTML = character
+    ? attributeRows.map(([key, label]) => {
+        const base = Number(stats[key]) || 0;
+        const bonus = Number(allocatedAttributes[key]) || 0;
+        const effective = base + bonus;
+        const disabled = !saved || attributePoints < 1 || state.inventoryProfileEditorDirty || state.inventoryProfileBusy || state.inventoryExperienceBusy || effective >= 9999;
+        return '<div class="inventory-attribute-row"><span><strong>' + label + '</strong><small>Base ' + formatGameNumber(base) + ' · distribuído +' + formatGameNumber(bonus) + '</small></span>' +
+          '<strong>' + escapeHtml(formatGameNumber(effective)) + '</strong>' +
+          '<button class="button button-secondary" type="button" data-profile-allocate="' + key + '" ' + (disabled ? 'disabled' : '') + '>+1</button></div>';
+      }).join('')
+    : '<div class="inventory-empty">Selecione um personagem jogável para distribuir pontos.</div>';
+
+  const derived = buildProfileDerivedStatsForDisplay(character, allocatedAttributes);
+  const derivedRows = [
+    ['Vida máxima', derived.maxHealth, ''],
+    ['Stamina máxima', derived.maxStamina, ''],
+    ['Defesa', derived.defense, ''],
+    ['Mana', derived.mana, ''],
+    ['Ataque físico', derived.physicalAttack, ''],
+    ['Poder mágico', derived.magicPower, ''],
+    ['Chance crítica', derived.criticalChance, '%']
+  ];
+  $('#inventory-profile-derived-stats').innerHTML = character
+    ? derivedRows.map(([label, value, suffix]) =>
+        '<span><small>' + label + '</small><strong>' + escapeHtml(formatGameNumber(value)) + suffix + '</strong></span>'
+      ).join('')
+    : '<div class="inventory-empty">Selecione um personagem para calcular os atributos secundários.</div>';
+
+  skillsContainer.innerHTML = skills.length
+    ? skills.map(skill => {
+        const unmet = character ? profileSkillRequirements(skill, character, level, allocatedAttributes) : ['selecione um personagem'];
+        const eligible = unmet.length === 0;
+        const checked = eligible && selectedSkills.includes(skill.id);
+        const requirementLabels = [
+          skill.requirements?.level ? 'nível ' + skill.requirements.level : '',
+          skill.requirements?.strength ? 'força ' + skill.requirements.strength : '',
+          skill.requirements?.dexterity ? 'destreza ' + skill.requirements.dexterity : '',
+          skill.requirements?.intelligence ? 'inteligência ' + skill.requirements.intelligence : ''
+        ].filter(Boolean).join(' · ');
+        return '<label class="inventory-profile-skill ' + (eligible ? '' : 'is-locked') + '">' +
+          '<input type="checkbox" data-profile-skill value="' + escapeHtml(skill.id) + '" ' + (checked ? 'checked' : '') + ' ' + (eligible ? '' : 'disabled') + ' />' +
+          '<span><strong>' + escapeHtml(skill.name) + '</strong><small>' +
+            escapeHtml(requirementLabels || 'Sem requisitos adicionais') +
+            (eligible ? '' : ' · Bloqueada: ' + escapeHtml(unmet.join(', '))) +
+          '</small></span><em>' + (checked ? 'Aprendida' : (eligible ? 'Disponível' : 'Bloqueada')) + '</em></label>';
+      }).join('')
+    : '<div class="inventory-empty">Cadastre Habilidades / efeitos no Game Content Studio para liberá-las neste perfil.</div>';
+
+  const completedQuestIds = saved?.completedQuestIds || [];
+  const xpSources = state.gameContent.filter(item => item.projectId === projectId &&
+    ((item.type === 'enemy' && Number(item.stats?.xpReward) > 0) ||
+     (item.type === 'quest' && Number(item.questData?.experienceReward) > 0)))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  const selectedXpSource = $('#inventory-xp-source').value;
+  $('#inventory-xp-source').innerHTML = xpSources.length
+    ? xpSources.map(item => {
+        const isQuest = item.type === 'quest';
+        const amount = isQuest ? Number(item.questData.experienceReward) : Number(item.stats.xpReward);
+        const completed = isQuest && item.questData?.repeatable !== true && completedQuestIds.includes(item.id);
+        return '<option value="' + item.type + ':' + escapeHtml(item.id) + '" ' + (completed ? 'disabled' : '') + '>' +
+          escapeHtml(item.name) + ' · +' + amount.toLocaleString('pt-BR') + ' XP' +
+          (completed ? ' · recompensa recebida' : (isQuest && item.questData?.repeatable === true ? ' · repetível' : '')) +
+        '</option>';
+      }).join('')
+    : '<option value="">Cadastre um inimigo ou missão com XP</option>';
+  if ([...$('#inventory-xp-source').options].some(option => option.value === selectedXpSource && !option.disabled)) {
+    $('#inventory-xp-source').value = selectedXpSource;
+  }
+  const experience = Math.max(0, Number(saved?.experience) || 0);
+  const totalExperience = Math.max(0, Number(saved?.totalExperience) || 0);
+  const xpNeeded = saved && Number(saved.level) < 9999 ? Number(saved.level) * 100 : 0;
+  const percent = xpNeeded > 0 ? Math.max(0, Math.min(100, experience / xpNeeded * 100)) : (saved ? 100 : 0);
+  $('#inventory-profile-xp-level').textContent = saved ? 'Nível ' + saved.level : 'Sem perfil';
+  $('#inventory-profile-xp-value').textContent = saved
+    ? (Number(saved.level) >= 9999 ? 'Nível máximo' : experience.toLocaleString('pt-BR') + ' / ' + xpNeeded.toLocaleString('pt-BR') + ' XP')
+    : 'Salve o perfil para iniciar';
+  $('#inventory-profile-xp-progress').style.width = percent + '%';
+  $('#inventory-profile-xp-progress').parentElement.setAttribute('aria-valuenow', String(Math.round(percent)));
+  $('#inventory-profile-xp-total').textContent = totalExperience.toLocaleString('pt-BR') + ' XP total';
+  const xpHistory = Array.isArray(saved?.experienceHistory) ? saved.experienceHistory.slice(-5).reverse() : [];
+  $('#inventory-profile-xp-history').innerHTML = xpHistory.length
+    ? xpHistory.map(entry => {
+        const date = new Date(entry.createdAt);
+        const dateLabel = Number.isNaN(date.getTime()) ? 'Data não disponível' :
+          new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(date);
+        return '<div class="inventory-xp-history-row"><span><strong>' + escapeHtml(entry.sourceName || 'Recompensa') + '</strong><small>' +
+          (entry.sourceType === 'quest' ? 'Missão' : 'Inimigo') + ' · ' + dateLabel +
+          (Number(entry.currencyReward) > 0 ? ' · +' + Number(entry.currencyReward).toLocaleString('pt-BR') + ' moedas' : '') +
+        '</small></span><span>+' + Number(entry.amount).toLocaleString('pt-BR') + ' XP' +
+          (entry.levelsGained > 0 ? ' · +' + entry.levelsGained + ' nível(is)' : '') +
+        '</span></div>';
+      }).join('')
+    : '<div class="inventory-empty">As recompensas de XP aparecerão aqui.</div>';
+  $('#inventory-xp-award').disabled = !saved || state.inventoryProfileEditorDirty || state.inventoryExperienceBusy ||
+    !xpSources.some(item => !(item.type === 'quest' && item.questData?.repeatable !== true && completedQuestIds.includes(item.id)));
+
+  $('#inventory-profile-status').textContent = state.inventoryProfileLoading
+    ? 'Carregando o perfil salvo...'
+    : (saved
+      ? 'Perfil salvo. Altere personagem, nível ou habilidades e salve para aplicar.'
+      : 'Nenhum perfil salvo. Selecione um personagem e salve para ativar os requisitos de progressão.');
+  $('#inventory-profile-save').disabled = state.inventoryProfileLoading || state.inventoryProfileBusy || !character;
+}
+
+
+async function allocateProfileAttribute(attribute) {
+  const projectId = $('#inventory-project').value;
+  if (!projectId || state.inventoryProfileEditorDirty) return toast('Salve as alterações do perfil antes de distribuir atributos.', 'error');
+  if (!['strength', 'dexterity', 'intelligence'].includes(attribute)) return;
+  state.inventoryProfileBusy = true;
+  renderInventoryProfileEditor();
+  try {
+    const result = await api('/api/projects/' + encodeURIComponent(projectId) + '/profile/attributes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ attribute, points: 1 })
+    });
+    state.inventoryProfile = { projectId, profile: result.profile, character: result.character, effectiveStats: result.effectiveStats };
+    toast('Ponto distribuído em ' + ({ strength: 'força', dexterity: 'destreza', intelligence: 'inteligência' }[attribute]) + '.');
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    state.inventoryProfileBusy = false;
+    renderInventoryProfileEditor();
+    renderInventoryRecipePreview();
+  }
+}
+
+async function saveInventoryProfile(event) {
+  event.preventDefault();
+  const projectId = $('#inventory-project').value;
+  const characterId = $('#inventory-profile-character').value;
+  const level = Number($('#inventory-profile-level').value);
+  const skillIds = [...$('#inventory-profile-skills').querySelectorAll('[data-profile-skill]:checked')].map(input => input.value);
+  if (!projectId || !characterId) return toast('Cadastre e selecione um personagem jogável primeiro.', 'error');
+  if (!Number.isInteger(level) || level < 1 || level > 9999) return toast('O nível precisa ser um inteiro entre 1 e 9.999.', 'error');
+  state.inventoryProfileBusy = true;
+  renderInventoryProfileEditor();
+  try {
+    const result = await api('/api/projects/' + encodeURIComponent(projectId) + '/profile', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ characterId, level, skillIds })
+    });
+    state.inventoryProfile = result;
+    state.inventoryProfileEditorDirty = false;
+    toast('Perfil de personagem salvo.');
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    state.inventoryProfileBusy = false;
+    renderInventoryProfileEditor();
+    renderInventoryRecipePreview();
+  }
+}
+
+
+async function awardInventoryExperience() {
+  const projectId = $('#inventory-project').value;
+  if (state.inventoryProfileEditorDirty) return toast('Salve o perfil antes de conceder XP.', 'error');
+  const selected = $('#inventory-xp-source').value;
+  const separator = selected.indexOf(':');
+  if (!projectId || separator <= 0) return toast('Selecione um inimigo ou missão com recompensa de XP.', 'error');
+  state.inventoryExperienceBusy = true;
+  renderInventoryProfileEditor();
+  try {
+    const result = await api('/api/projects/' + encodeURIComponent(projectId) + '/profile/experience', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sourceType: selected.slice(0, separator), sourceId: selected.slice(separator + 1) })
+    });
+    state.inventoryProfile = { projectId, profile: result.profile, character: result.character };
+    state.inventoryProfileEditorDirty = false;
+    const gainedLevels = Number(result.award?.levelsGained) || 0;
+    const receivedItems = Array.isArray(result.inventoryRewards) ? result.inventoryRewards : [];
+    const receivedCurrency = Number(result.currencyReward?.amount) || 0;
+    if (receivedItems.length || receivedCurrency > 0) await loadProjectInventory(projectId);
+    const itemSummary = receivedItems.length
+      ? ' Itens recebidos: ' + receivedItems.map(reward => reward.name + ' × ' + reward.quantity).join(', ') + '.'
+      : '';
+    const currencySummary = receivedCurrency > 0 ? ' +' + receivedCurrency.toLocaleString('pt-BR') + ' moedas.' : '';
+    toast('+' + Number(result.award?.amount || 0).toLocaleString('pt-BR') + ' XP concedido.' +
+      (gainedLevels > 0 ? ' Você avançou ' + gainedLevels + ' nível(is)!' : '') + currencySummary + itemSummary);
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    state.inventoryExperienceBusy = false;
+    renderInventoryProfileEditor();
+    renderInventoryRecipePreview();
+  }
+}
+
+async function adjustProjectInventory(itemId, delta) {
+  const projectId = $('#inventory-project').value;
+  if (!projectId || !itemId || !Number.isInteger(delta) || delta === 0) return;
+  state.inventoryBusy = true;
+  renderInventoryPanel();
+  try {
+    await api('/api/projects/' + encodeURIComponent(projectId) + '/inventory/adjust', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ itemId, delta })
+    });
+    await loadProjectInventory(projectId);
+    toast('Estoque atualizado.');
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    state.inventoryBusy = false;
+    renderInventoryPanel();
+  }
+}
+
+async function submitInventoryAdjustment(event) {
+  event.preventDefault();
+  const itemId = $('#inventory-adjust-item').value;
+  const delta = Number($('#inventory-adjust-delta').value);
+  if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 999999) {
+    return toast('Informe uma quantidade inteira entre -999.999 e 999.999, diferente de zero.', 'error');
+  }
+  await adjustProjectInventory(itemId, delta);
+  $('#inventory-adjust-delta').value = '1';
+}
+
+async function submitInventoryCurrencyAdjustment(event) {
+  event.preventDefault();
+  const projectId = $('#inventory-project').value;
+  const delta = Number($('#inventory-currency-delta').value);
+  const note = $('#inventory-currency-note').value.trim();
+  if (!projectId) return toast('Selecione um projeto primeiro.', 'error');
+  if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 999999) {
+    return toast('Informe uma alteração inteira entre -999.999 e 999.999, diferente de zero.', 'error');
+  }
+  state.inventoryBusy = true;
+  renderInventoryPanel();
+  try {
+    await api('/api/projects/' + encodeURIComponent(projectId) + '/inventory/currency/adjust', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ delta, note })
+    });
+    await loadProjectInventory(projectId);
+    $('#inventory-currency-delta').value = '1';
+    $('#inventory-currency-note').value = '';
+    toast(delta > 0 ? 'Moedas adicionadas à carteira.' : 'Moedas retiradas da carteira.');
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    state.inventoryBusy = false;
+    renderInventoryPanel();
+  }
+}
+
+async function submitInventoryCraft(event) {
+  event.preventDefault();
+  const projectId = $('#inventory-project').value;
+  const recipeId = $('#inventory-recipe-select').value;
+  const quantity = Number($('#inventory-craft-quantity').value);
+  if (!projectId || !recipeId || !Number.isInteger(quantity) || quantity < 1 || quantity > 999) {
+    return toast('Selecione uma receita e informe um lote inteiro de 1 a 999.', 'error');
+  }
+  state.inventoryBusy = true;
+  renderInventoryPanel();
+  try {
+    const result = await api('/api/projects/' + encodeURIComponent(projectId) + '/craft', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recipeId, quantity })
+    });
+    await loadProjectInventory(projectId);
+    toast('Fabricação concluída: ' + (result.transaction?.recipeName || 'receita') + ' × ' + quantity + '.');
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    state.inventoryBusy = false;
+    renderInventoryPanel();
+  }
+}
+
 function openGameContentDetails(itemId) {
   const item = state.gameContent.find(entry => entry.id === itemId);
   if (!item) return;
@@ -814,7 +1405,12 @@ function openGameContentDetails(itemId) {
   const stats = item.stats || {};
   const requirements = item.requirements || {};
   const questData = item.questData || {};
-  const statRows = item.type === 'quest' ? [] : item.type === 'weapon'
+  const enemyData = item.enemyData || {};
+  const itemData = item.itemData || {};
+  const recipeData = item.recipeData || {};
+  const dialogueData = item.dialogueData || {};
+  const loreData = item.loreData || {};
+  const statRows = ['quest', 'item', 'recipe', 'dialogue', 'lore'].includes(item.type) ? [] : item.type === 'weapon'
     ? [['Dano', stats.damage], ['Velocidade de ataque', stats.attackSpeed], ['Alcance', stats.range], ['Peso', stats.weight], ['Chance crítica', stats.criticalChance]]
     : item.type === 'character'
       ? [['Vida máxima', stats.health], ['Stamina máxima', stats.stamina], ['Força', stats.strength], ['Destreza', stats.dexterity], ['Inteligência', stats.intelligence], ['Defesa', stats.defense], ['Velocidade de movimento', stats.movementSpeed]]
@@ -850,13 +1446,14 @@ function openGameContentDetails(itemId) {
   $('#game-content-generation-base-controls').classList.toggle('hidden', item.subtype !== 'sword');
   if (item.subtype === 'sword') populateGenerationBaseImageSelect(item);
   $('#game-content-detail-title').textContent = item.name;
-  const isVisualOnlyContent = ['skill', 'quest'].includes(item.type);
+  const isVisualOnlyContent = ['skill', 'quest', 'recipe', 'dialogue', 'lore'].includes(item.type);
   $('#game-content-detail-model').closest('.content-detail-preview-panel')?.classList.toggle('hidden', isVisualOnlyContent);
   $('#game-content-model-generator').classList.toggle('hidden', isVisualOnlyContent);
-  $('#game-content-reference-heading').textContent = item.type === 'skill' ? 'Criar ícone visual da habilidade' : (item.type === 'quest' ? 'Criar ícone visual da missão' : 'Criar imagem de referência isolada');
+  $('#game-content-reference-heading').textContent = item.type === 'skill' ? 'Criar ícone visual da habilidade' : (item.type === 'quest' ? 'Criar ícone visual da missão' : (item.type === 'recipe' ? 'Criar ícone visual da receita' : 'Criar imagem de referência isolada'));
+  $('#game-content-reference-generate').classList.toggle('hidden', ['dialogue', 'lore'].includes(item.type));
   $('#game-content-reference-help').textContent = item.type === 'skill'
     ? 'Gera um ícone de habilidade ou efeito, remove o fundo e salva a imagem PNG no Asset Manager.'
-    : (item.type === 'quest' ? 'Gera um símbolo visual da missão, remove o fundo e salva a imagem PNG no Asset Manager. Missões não usam modelos 3D.' : 'Gera uma referência visual do conteúdo, remove automaticamente o fundo e salva PNG transparente para a reconstrução 3D.');
+    : (item.type === 'quest' ? 'Gera um símbolo visual da missão, remove o fundo e salva a imagem PNG no Asset Manager. Missões não usam modelos 3D.' : (item.type === 'recipe' ? 'Gera um ícone para identificar a receita. Receitas não usam modelos 3D.' : 'Gera uma referência visual do conteúdo, remove automaticamente o fundo e salva PNG transparente para a reconstrução 3D.'));
   $('#game-content-detail-subtitle').textContent = (CONTENT_LABELS[item.subtype] || item.subtype) + ' · ' + (CONTENT_LABELS[item.type] || item.type) + ' · ' + (CONTENT_LABELS[item.rarity] || item.rarity);
   $('#game-content-detail-reference').innerHTML = referencePreview;
   $('#game-content-detail-model').innerHTML = modelPreview;
@@ -880,15 +1477,49 @@ function openGameContentDetails(itemId) {
     statRows.map(([label, value]) => '<div><span>' + label + '</span><strong>' + esc(formatGameNumber(value)) + (label.includes('Chance') || label.includes('Resistência') ? '%' : '') + '</strong></div>').join('') +
     '</div></section>' : '';
   const questListMarkup = (label, values) => values?.length ? '<section class="content-detail-section"><h3>' + label + '</h3><ul>' + values.map(value => '<li>' + esc(value) + '</li>').join('') + '</ul></section>' : '';
+  const questRewardItemsMarkup = (questData.rewardItems || []).length
+    ? '<section class="content-detail-section"><h3>Itens concedidos</h3><ul>' + questData.rewardItems.map(reward => {
+        const linked = state.gameContent.find(candidate => candidate.id === reward.itemId && candidate.projectId === item.projectId && candidate.type === 'item');
+        return '<li>' + esc(linked?.name || reward.name || 'Item não encontrado') + ' <span>× ' + esc(formatGameNumber(reward.quantity)) + '</span></li>';
+      }).join('') + '</ul><p class="content-model-help">Os itens entram no inventário quando a recompensa da missão é recebida.</p></section>'
+    : '';
   const questMarkup = item.type === 'quest'
-    ? '<section class="content-detail-section"><h3>Configuração da missão</h3><div class="content-detail-requirements"><span><strong>Nível recomendado</strong> ' + esc(formatGameNumber(questData.recommendedLevel)) + '</span><span><strong>XP</strong> ' + esc(formatGameNumber(questData.experienceReward)) + '</span><span><strong>Moedas</strong> ' + esc(formatGameNumber(questData.currencyReward)) + '</span><span><strong>Repetível</strong> ' + (questData.repeatable ? 'Sim' : 'Não') + '</span></div></section>' + questListMarkup('Objetivos', questData.objectives) + questListMarkup('Pré-requisitos', questData.prerequisites) + questListMarkup('Recompensas', questData.rewards)
+    ? '<section class="content-detail-section"><h3>Configuração da missão</h3><div class="content-detail-requirements"><span><strong>Nível recomendado</strong> ' + esc(formatGameNumber(questData.recommendedLevel)) + '</span><span><strong>XP</strong> ' + esc(formatGameNumber(questData.experienceReward)) + '</span><span><strong>Moedas</strong> ' + esc(formatGameNumber(questData.currencyReward)) + '</span><span><strong>Repetível</strong> ' + (questData.repeatable ? 'Sim' : 'Não') + '</span></div></section>' + questListMarkup('Objetivos', questData.objectives) + questListMarkup('Pré-requisitos', questData.prerequisites) + questListMarkup('Recompensas', questData.rewards) + questRewardItemsMarkup
+    : '';
+  const lootDrops = Array.isArray(enemyData.lootDrops) ? enemyData.lootDrops : [];
+  const enemyLootMarkup = item.type === 'enemy'
+    ? '<section class="content-detail-section"><h3>Tabela de loot</h3>' + (lootDrops.length
+      ? '<div class="content-detail-loot-list">' + lootDrops.map(drop => {
+          const linkedItem = state.gameContent.find(candidate => candidate.id === drop.itemId && candidate.type === 'item');
+          const displayName = linkedItem?.name || drop.name || 'Item não encontrado';
+          return '<div class="content-detail-loot-row"><strong>' + esc(displayName) + '</strong><span>' + esc(formatGameNumber(drop.chance)) + '% de chance · quantidade ' + esc(drop.minQuantity === drop.maxQuantity ? drop.minQuantity : drop.minQuantity + '–' + drop.maxQuantity) + (drop.itemId ? ' · vinculado' : ' · texto antigo') + '</span></div>';
+        }).join('') + '</div>'
+      : '<p class="content-detail-empty">Nenhum drop cadastrado.</p>') + '</section>'
+    : '';
+  const itemDataMarkup = item.type === 'item'
+    ? '<section class="content-detail-section"><h3>Inventário e economia</h3><div class="content-detail-requirements"><span><strong>Empilhável</strong> ' + (itemData.stackable ? 'Sim' : 'Não') + '</span><span><strong>Limite por pilha</strong> ' + esc(formatGameNumber(itemData.maxStack || 1)) + '</span><span><strong>Peso</strong> ' + esc(formatGameNumber(itemData.weight || 0)) + '</span><span><strong>Compra</strong> ' + esc(formatGameNumber(itemData.buyPrice || 0)) + '</span><span><strong>Venda</strong> ' + esc(formatGameNumber(itemData.sellPrice || 0)) + '</span></div></section>'
+    : '';
+  const recipeEntriesMarkup = (label, entries) => entries?.length
+    ? '<div class="content-detail-recipe-group"><strong>' + label + '</strong><ul>' + entries.map(line => {
+        const linked = state.gameContent.find(candidate => candidate.id === line.itemId && candidate.type === 'item');
+        return '<li>' + esc(linked?.name || line.name || 'Item não encontrado') + ' <span>× ' + esc(formatGameNumber(line.quantity)) + '</span></li>';
+      }).join('') + '</ul></div>'
+    : '<div class="content-detail-recipe-group"><strong>' + label + '</strong><p class="content-detail-empty">Não definido.</p></div>';
+  const recipeMarkup = item.type === 'recipe'
+    ? '<section class="content-detail-section content-detail-recipe"><h3>Receita de fabricação</h3><div class="content-detail-requirements"><span><strong>Estação</strong> ' + esc(recipeData.station || 'Sem estação definida') + '</span><span><strong>Habilidade</strong> ' + esc(recipeData.requiredSkillName || 'Nenhuma') + '</span><span><strong>Nível mínimo</strong> ' + esc(formatGameNumber(recipeData.minLevel || 0)) + '</span><span><strong>Tempo</strong> ' + esc(formatGameNumber(recipeData.craftingTimeSeconds || 0)) + ' s</span></div>' + recipeEntriesMarkup('Ingredientes', recipeData.ingredients) + recipeEntriesMarkup('Resultados', recipeData.outputs) + '</section>'
+    : '';
+  const dialogueMarkup = item.type === 'dialogue'
+    ? '<section class="content-detail-section"><h3>Diálogo</h3><p><strong>Personagem:</strong> ' + esc(dialogueData.speaker || 'Não informado') + '</p><p><strong>Tom:</strong> ' + esc(dialogueData.tone || 'Não informado') + ' · <strong>Gatilho:</strong> ' + esc(dialogueData.trigger || 'Não informado') + '</p><p><strong>Texto:</strong></p><p>' + esc(dialogueData.text || '').replace(/\r?\n/g, '<br>') + '</p>' + questListMarkup('Condições', dialogueData.conditions) + questListMarkup('Escolhas de resposta', dialogueData.choices) + '</section>'
+    : '';
+  const loreMarkup = item.type === 'lore'
+    ? '<section class="content-detail-section"><h3>Entrada de lore</h3><p><strong>Autor:</strong> ' + esc(loreData.author || 'Não informado') + ' · <strong>Época:</strong> ' + esc(loreData.era || 'Não informada') + ' · <strong>Local:</strong> ' + esc(loreData.location || 'Não informado') + '</p><p>' + esc(loreData.content || '').replace(/\r?\n/g, '<br>') + '</p>' + questListMarkup('Termos relacionados', loreData.relatedTerms) + '</section>'
     : '';
   const requirementsMarkup = requirementRows.length
     ? '<section class="content-detail-section"><h3>Requisitos de uso</h3><div class="content-detail-requirements">' + requirementRows.map(([label, value]) => '<span><strong>' + label + '</strong> ' + esc(formatGameNumber(value)) + '</span>').join('') + '</div></section>'
     : '';
   const folder = item.folderPath || gameContentFolderPath(item.type, item.subtype, item.name);
   $('#game-content-detail-information').innerHTML =
-    description + visualMarkup + questMarkup + statsMarkup + requirementsMarkup +
+    description + visualMarkup + questMarkup + enemyLootMarkup + itemDataMarkup + recipeMarkup + dialogueMarkup + loreMarkup + statsMarkup + requirementsMarkup +
     '<div class="content-detail-footnote"><span>Projeto</span><strong>' + esc(project?.name || 'Projeto não encontrado') + '</strong><span>Pasta virtual</span><strong>' + esc(folder) + '</strong></div>';
   $('#game-content-detail-edit').dataset.contentEdit = item.id;
   $('#game-content-detail-delete').dataset.contentDelete = item.id;
@@ -910,7 +1541,13 @@ function renderGameContent() {
     const visual = item.visual || {};
     const text = [
       item.name, item.description || '', visual.materials || '', visual.colors || '', visual.details || '',
-      (item.questData?.objectives || []).join(' '), (item.questData?.prerequisites || []).join(' '), (item.questData?.rewards || []).join(' '),
+      (item.questData?.objectives || []).join(' '), (item.questData?.prerequisites || []).join(' '), (item.questData?.rewards || []).join(' '), (item.questData?.rewardItems || []).map(reward => reward.name).join(' '),
+      item.dialogueData?.speaker || '', item.dialogueData?.text || '', item.dialogueData?.tone || '', item.dialogueData?.trigger || '',
+      (item.dialogueData?.conditions || []).join(' '), (item.dialogueData?.choices || []).join(' '),
+      item.loreData?.author || '', item.loreData?.era || '', item.loreData?.location || '', item.loreData?.content || '', (item.loreData?.relatedTerms || []).join(' '),
+      (item.enemyData?.lootDrops || []).map(drop => drop.name).join(' '),
+      (item.recipeData?.ingredients || []).map(line => line.name).join(' '),
+      (item.recipeData?.outputs || []).map(line => line.name).join(' '),
       project?.name || '', CONTENT_LABELS[item.subtype] || item.subtype, CONTENT_LABELS[item.rarity] || item.rarity
     ].join(' ').toLowerCase();
     return projectOk && typeOk && folderOk && (!query || text.includes(query));
@@ -921,9 +1558,10 @@ function renderGameContent() {
     const project = state.projects.find(entry => entry.id === item.projectId);
     const linkedImage = state.assets.find(asset => asset.id === item.linkedImageAssetId);
     const imageVersion = linkedImage ? (linkedImage.currentVersion || linkedImage.versions?.at(-1)?.version || 1) : 0;
+    const contentTypeIcon = { weapon: '⚔', character: '♙', enemy: '☠', skill: '✦', quest: '⚑', recipe: '⚒', dialogue: '◉', lore: '▤' }[item.type] || '◇';
     const thumbnail = linkedImage
       ? '<img src="' + assetFileUrl(linkedImage.id, imageVersion) + '" alt="" loading="lazy" />'
-      : '<span>' + (item.type === 'weapon' ? '⚔' : (item.type === 'character' ? '♙' : (item.type === 'enemy' ? '☠' : (item.type === 'skill' ? '✦' : (item.type === 'quest' ? '⚑' : '◇'))))) + '</span>';
+      : '<span>' + contentTypeIcon + '</span>';
     return '<article class="content-card content-card-compact">' +
       '<button type="button" class="content-card-open" data-content-details="' + escapeHtml(item.id) + '" aria-label="Abrir detalhes de ' + escapeHtml(item.name) + '">' +
         '<div class="content-card-top">' +
@@ -941,17 +1579,21 @@ function renderGameContent() {
   $('#game-content-empty-title').textContent = state.gameContent.length ? 'Nenhum item encontrado' : 'Seu catálogo ainda está vazio';
   $('#game-content-empty-text').textContent = state.gameContent.length
     ? 'Tente ajustar a busca ou os filtros.'
-    : 'Cadastre armas, armaduras, personagens, inimigos ou habilidades para começar a estruturar o conteúdo do jogo.';
+    : 'Cadastre armas, armaduras, personagens, inimigos, habilidades, missões, itens, receitas, diálogos e lore para estruturar o conteúdo do jogo.';
 }
 
 function populateContentSubtypes(type, selected = '') {
   const subtypesByType = {
     weapon: [['sword','Espada'],['greatsword','Espadão'],['daggers','Adagas'],['bow','Arco'],['staff','Cajado'],['spear','Lança'],['axe','Machado'],['mace','Maça'],['other','Outro']],
+    item: [['ore','Minério'],['wood','Madeira'],['stone','Pedra'],['leather','Couro'],['herb','Erva'],['gem','Gema'],['essence','Essência'],['crafted_material','Material processado'],['potion','Poção'],['food','Alimento'],['scroll','Pergaminho'],['quest_item','Item de missão'],['currency','Moeda'],['misc','Diversos']],
+    recipe: [['smithing','Ferraria'],['alchemy','Alquimia'],['cooking','Culinária'],['refining','Refinamento'],['enchanting','Encantamento'],['other','Outra']],
     armor: [['helmet','Capacete'],['chest','Peitoral'],['gloves','Luvas'],['legs','Calças'],['boots','Botas'],['shield','Escudo'],['other','Outro']],
     character: [['playable','Personagem jogável'],['npc','NPC'],['companion','Companheiro'],['merchant','Comerciante'],['villager','Habitante'],['other','Outro']],
     enemy: [['beast','Fera'],['undead','Morto-vivo'],['humanoid','Humanoide'],['demon','Demônio'],['boss','Chefe'],['construct','Construto'],['other','Outro']],
     skill: [['active','Ativa'],['passive','Passiva'],['ultimate','Definitiva'],['buff','Bônus'],['debuff','Penalidade'],['heal','Cura'],['damage_over_time','Dano contínuo'],['crowd_control','Controle'],['shield','Escudo'],['mobility','Mobilidade'],['other','Outro']],
-    quest: [['main','Principal'],['side','Secundária'],['daily','Diária'],['weekly','Semanal'],['bounty','Contrato'],['event','Evento'],['tutorial','Tutorial'],['other','Outra']]
+    quest: [['main','Principal'],['side','Secundária'],['daily','Diária'],['weekly','Semanal'],['bounty','Contrato'],['event','Evento'],['tutorial','Tutorial'],['other','Outra']],
+    dialogue: [['greeting','Saudação'],['dialogue_quest','Missão'],['shop','Comércio'],['combat','Combate'],['farewell','Despedida'],['ambient','Ambiental'],['choice','Escolha'],['other','Outro']],
+    lore: [['world','Mundo'],['history','História'],['location','Local'],['faction','Facção'],['culture','Cultura'],['artifact','Artefato'],['legend','Lenda'],['document','Documento'],['other','Outro']]
   };
   const subtypes = subtypesByType[type] || subtypesByType.weapon;
   $('#game-content-subtype').innerHTML = subtypes.map(([value,label]) => `<option value="${value}">${label}</option>`).join('');
@@ -966,8 +1608,20 @@ function updateContentTypeFields() {
   $('#enemy-stat-fields').classList.toggle('hidden', type !== 'enemy');
   $('#skill-stat-fields').classList.toggle('hidden', type !== 'skill');
   $('#quest-data-fields').classList.toggle('hidden', type !== 'quest');
-  $('#game-content-model-link-field').classList.toggle('hidden', ['skill', 'quest'].includes(type));
-  if (['skill', 'quest'].includes(type)) $('#game-content-model').value = '';
+  $('#dialogue-data-fields').classList.toggle('hidden', type !== 'dialogue');
+  $('#lore-data-fields').classList.toggle('hidden', type !== 'lore');
+  const isNarrative = ['dialogue', 'lore'].includes(type);
+  $('#game-content-visual-fields').classList.toggle('hidden', isNarrative);
+  $('#game-content-requirement-fields').classList.toggle('hidden', isNarrative);
+  $('#enemy-loot-fields').classList.toggle('hidden', type !== 'enemy');
+  $('#item-data-fields').classList.toggle('hidden', type !== 'item');
+  $('#recipe-data-fields').classList.toggle('hidden', type !== 'recipe');
+  $('#content-item-max-stack').disabled = !$('#content-item-stackable').checked;
+  if (!$('#content-item-stackable').checked) $('#content-item-max-stack').value = 1;
+  $('#game-content-model-link-field').classList.toggle('hidden', ['skill', 'quest', 'recipe', 'dialogue', 'lore'].includes(type));
+  if (['skill', 'quest', 'recipe', 'dialogue', 'lore'].includes(type)) $('#game-content-model').value = '';
+  $('#game-content-ai-panel').classList.toggle('hidden', type === 'recipe');
+  $('#game-content-save').textContent = type === 'recipe' ? 'Salvar receita' : (isNarrative ? 'Salvar conteúdo' : 'Salvar item');
   $('#game-content-visual-heading').textContent = type === 'skill' ? 'Visual e identidade do efeito' : (type === 'quest' ? 'Identidade visual da missão' : 'Detalhes visuais');
   populateContentSubtypes(type);
 }
@@ -1006,6 +1660,148 @@ function startContentAiSession() {
   }
   state.contentAiSessionKey = 'content-suggestion:' + token;
   return state.contentAiSessionKey;
+}
+
+function collectEnemyLootRows(includeEmpty = false) {
+  return [...$('#content-enemy-loot-list').querySelectorAll('[data-enemy-loot-row]')]
+    .map(row => {
+      const selectedItem = row.querySelector('[data-loot-item]').value;
+      return {
+        itemId: selectedItem && selectedItem !== '__legacy__' ? selectedItem : null,
+        name: selectedItem === '__legacy__' ? row.dataset.legacyName || '' : '',
+        chance: row.querySelector('[data-loot-chance]').value || '100',
+        minQuantity: row.querySelector('[data-loot-min]').value || '1',
+        maxQuantity: row.querySelector('[data-loot-max]').value || '1'
+      };
+    })
+    .filter(drop => includeEmpty || drop.itemId || drop.name);
+}
+
+function renderEnemyLootRows(drops = []) {
+  const list = $('#content-enemy-loot-list');
+  const entries = Array.isArray(drops) ? drops.slice(0, 20) : [];
+  const projectId = $('#game-content-project').value;
+  const catalogItems = state.gameContent
+    .filter(entry => entry.type === 'item' && entry.projectId === projectId)
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  if (!entries.length) {
+    list.innerHTML = '<p class="content-detail-empty">Nenhum drop cadastrado. Cadastre itens no Game Content e depois adicione-os à tabela.</p>';
+    return;
+  }
+  list.innerHTML = entries.map(drop => {
+    const linkedItem = catalogItems.find(entry => entry.id === drop.itemId);
+    const legacyName = !drop.itemId && !linkedItem ? (drop.name || '') : '';
+    const itemOptions = catalogItems.map(entry =>
+      '<option value="' + escapeHtml(entry.id) + '"' + (entry.id === drop.itemId ? ' selected' : '') + '>' + escapeHtml(entry.name) + ' · ' + escapeHtml(CONTENT_LABELS[entry.subtype] || entry.subtype) + '</option>'
+    ).join('');
+    const legacyOption = legacyName
+      ? '<option value="__legacy__" selected>Texto antigo: ' + escapeHtml(legacyName) + '</option>'
+      : '';
+    const unavailableOption = drop.itemId && !linkedItem
+      ? '<option value="' + escapeHtml(drop.itemId) + '" selected disabled>Vínculo fora deste projeto</option>'
+      : '';
+    return '<div class="enemy-loot-row" data-enemy-loot-row data-legacy-name="' + escapeHtml(legacyName) + '">' +
+      '<label class="field-label">Item cadastrado<select data-loot-item aria-label="Item do drop"><option value="">Selecione um item</option>' + itemOptions + legacyOption + unavailableOption + '</select></label>' +
+      '<label class="field-label">Chance (%)<input data-loot-chance type="number" min="0" max="100" step="0.01" required value="' + escapeHtml(drop.chance ?? 100) + '" /></label>' +
+      '<label class="field-label">Qtd. mínima<input data-loot-min type="number" min="1" max="9999" step="1" required value="' + escapeHtml(drop.minQuantity ?? 1) + '" /></label>' +
+      '<label class="field-label">Qtd. máxima<input data-loot-max type="number" min="1" max="9999" step="1" required value="' + escapeHtml(drop.maxQuantity ?? drop.minQuantity ?? 1) + '" /></label>' +
+      '<button class="button button-secondary enemy-loot-remove" type="button" data-enemy-loot-remove>Remover</button>' +
+    '</div>';
+  }).join('');
+}
+
+function collectQuestRewardItemRows(includeEmpty = false) {
+  return [...$('#content-quest-reward-items').querySelectorAll('[data-quest-reward-row]')]
+    .map(row => ({
+      itemId: row.querySelector('[data-quest-reward-item]').value,
+      quantity: row.querySelector('[data-quest-reward-quantity]').value || '1'
+    }))
+    .filter(reward => includeEmpty || reward.itemId);
+}
+
+function renderQuestRewardItemRows(rewards = []) {
+  const list = $('#content-quest-reward-items');
+  const entries = Array.isArray(rewards) ? rewards.slice(0, 20) : [];
+  const catalog = state.gameContent
+    .filter(entry => entry.type === 'item' && entry.projectId === $('#game-content-project').value)
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  if (!entries.length) {
+    list.innerHTML = '<p class="content-detail-empty">Nenhum item vinculado. Adicione itens do catálogo para concedê-los ao concluir a missão.</p>';
+    return;
+  }
+  list.innerHTML = entries.map(reward => {
+    const linked = catalog.find(entry => entry.id === reward.itemId);
+    const options = catalog.map(entry =>
+      '<option value="' + escapeHtml(entry.id) + '"' + (entry.id === reward.itemId ? ' selected' : '') + '>' +
+      escapeHtml(entry.name) + ' · ' + escapeHtml(CONTENT_LABELS[entry.subtype] || entry.subtype) + '</option>'
+    ).join('');
+    const missing = reward.itemId && !linked
+      ? '<option value="' + escapeHtml(reward.itemId) + '" selected disabled>Item não disponível neste projeto</option>'
+      : '';
+    return '<div class="recipe-item-row" data-quest-reward-row>' +
+      '<label class="field-label">Item da recompensa<select data-quest-reward-item required><option value="">Selecione um item</option>' + options + missing + '</select></label>' +
+      '<label class="field-label">Quantidade<input data-quest-reward-quantity type="number" min="1" max="9999" step="1" required value="' + escapeHtml(reward.quantity ?? 1) + '" /></label>' +
+      '<button class="button button-secondary recipe-item-remove" type="button" data-quest-reward-remove>Remover</button>' +
+    '</div>';
+  }).join('');
+}
+
+function addQuestRewardItemRow() {
+  const rows = collectQuestRewardItemRows(true);
+  if (rows.length >= 20) return toast('Uma missão aceita no máximo 20 itens de recompensa.', 'error');
+  rows.push({ itemId: '', quantity: 1 });
+  renderQuestRewardItemRows(rows);
+  $('#content-quest-reward-items').querySelector('[data-quest-reward-row]:last-child [data-quest-reward-item]')?.focus();
+}
+
+function collectRecipeItemRows(kind, includeEmpty = false) {
+  const listId = kind === 'ingredient' ? 'content-recipe-ingredients' : 'content-recipe-outputs';
+  return [...$('#' + listId).querySelectorAll('[data-recipe-' + kind + '-row]')]
+    .map(row => ({ itemId: row.querySelector('[data-recipe-item]').value, quantity: row.querySelector('[data-recipe-quantity]').value || '1' }))
+    .filter(line => includeEmpty || line.itemId);
+}
+
+function renderRecipeItemRows(kind, entries = []) {
+  const listId = kind === 'ingredient' ? 'content-recipe-ingredients' : 'content-recipe-outputs';
+  const list = $('#' + listId), max = kind === 'ingredient' ? 20 : 10;
+  const label = kind === 'ingredient' ? 'Ingrediente' : 'Resultado';
+  const catalog = state.gameContent.filter(entry => entry.type === 'item' && entry.projectId === $('#game-content-project').value).sort((a,b) => a.name.localeCompare(b.name,'pt-BR'));
+  const rows = Array.isArray(entries) ? entries.slice(0, max) : [];
+  if (!rows.length) { list.innerHTML = '<p class="content-detail-empty">Nenhum ' + (kind === 'ingredient' ? 'ingrediente' : 'resultado') + ' adicionado.</p>'; return; }
+  list.innerHTML = rows.map(line => {
+    const linked = catalog.find(entry => entry.id === line.itemId);
+    const options = catalog.map(entry => '<option value="' + escapeHtml(entry.id) + '"' + (entry.id === line.itemId ? ' selected' : '') + '>' + escapeHtml(entry.name) + ' · ' + escapeHtml(CONTENT_LABELS[entry.subtype] || entry.subtype) + '</option>').join('');
+    const missing = line.itemId && !linked ? '<option value="' + escapeHtml(line.itemId) + '" selected disabled>Item não disponível neste projeto</option>' : '';
+    return '<div class="recipe-item-row" data-recipe-' + kind + '-row><label class="field-label">' + label + '<select data-recipe-item required><option value="">Selecione um item</option>' + options + missing + '</select></label><label class="field-label">Quantidade<input data-recipe-quantity type="number" min="1" max="9999" step="1" required value="' + escapeHtml(line.quantity ?? 1) + '" /></label><button class="button button-secondary recipe-item-remove" type="button" data-recipe-' + kind + '-remove>Remover</button></div>';
+  }).join('');
+}
+
+function addRecipeItemRow(kind) {
+  const rows = collectRecipeItemRows(kind, true), max = kind === 'ingredient' ? 20 : 10;
+  if (rows.length >= max) return toast('A receita aceita no máximo ' + max + ' linhas nesta lista.', 'error');
+  rows.push({ itemId: '', quantity: 1 });
+  renderRecipeItemRows(kind, rows);
+  const listId = kind === 'ingredient' ? 'content-recipe-ingredients' : 'content-recipe-outputs';
+  $('#' + listId).querySelector('[data-recipe-' + kind + '-row]:last-child [data-recipe-item]')?.focus();
+}
+
+function populateRecipeRequiredSkillSelect(selectedId = '') {
+  const select = $('#content-recipe-required-skill');
+  if (!select) return;
+  const skills = state.gameContent.filter(entry => entry.type === 'skill' && entry.projectId === $('#game-content-project').value).sort((a,b) => a.name.localeCompare(b.name,'pt-BR'));
+  const selected = skills.find(skill => skill.id === selectedId);
+  const missing = selectedId && !selected ? '<option value="' + escapeHtml(selectedId) + '" selected disabled>Habilidade não disponível neste projeto</option>' : '';
+  select.innerHTML = '<option value="">Nenhuma habilidade exigida</option>' + skills.map(skill => '<option value="' + escapeHtml(skill.id) + '">' + escapeHtml(skill.name) + '</option>').join('') + missing;
+  select.value = selectedId || '';
+}
+
+function addEnemyLootRow() {
+  const list = $('#content-enemy-loot-list');
+  const entries = collectEnemyLootRows(true);
+  if (entries.length >= 20) return toast('A tabela de loot aceita no máximo 20 itens.', 'error');
+  entries.push({ itemId: '', name: '', chance: 100, minQuantity: 1, maxQuantity: 1 });
+  renderEnemyLootRows(entries);
+  list.querySelector('[data-enemy-loot-row]:last-child [data-loot-item]')?.focus();
 }
 
 function openGameContentModal(itemId = null) {
@@ -1077,6 +1873,12 @@ function openGameContentModal(itemId = null) {
   $('#content-skill-cast-time').value = stats.castTime ?? 0;
   $('#content-skill-tick-interval').value = stats.tickInterval ?? 0;
   $('#content-skill-max-stacks').value = stats.maxStacks ?? 1;
+  const itemData = item?.itemData || {};
+  $('#content-item-stackable').checked = itemData.stackable !== false;
+  $('#content-item-max-stack').value = itemData.maxStack ?? 99;
+  $('#content-item-weight').value = itemData.weight ?? 0;
+  $('#content-item-buy-price').value = itemData.buyPrice ?? 0;
+  $('#content-item-sell-price').value = itemData.sellPrice ?? 0;
   const questData = item?.questData || {};
   $('#content-quest-objectives').value = (questData.objectives || []).join('\n');
   $('#content-quest-prerequisites').value = (questData.prerequisites || []).join('\n');
@@ -1085,6 +1887,28 @@ function openGameContentModal(itemId = null) {
   $('#content-quest-experience-reward').value = questData.experienceReward ?? 0;
   $('#content-quest-currency-reward').value = questData.currencyReward ?? 0;
   $('#content-quest-repeatable').checked = questData.repeatable === true;
+  renderQuestRewardItemRows(questData.rewardItems || []);
+  const dialogueData = item?.dialogueData || {};
+  $('#content-dialogue-speaker').value = dialogueData.speaker || '';
+  $('#content-dialogue-text').value = dialogueData.text || '';
+  $('#content-dialogue-tone').value = dialogueData.tone || '';
+  $('#content-dialogue-trigger').value = dialogueData.trigger || '';
+  $('#content-dialogue-conditions').value = (dialogueData.conditions || []).join('\n');
+  $('#content-dialogue-choices').value = (dialogueData.choices || []).join('\n');
+  const loreData = item?.loreData || {};
+  $('#content-lore-author').value = loreData.author || '';
+  $('#content-lore-era').value = loreData.era || '';
+  $('#content-lore-location').value = loreData.location || '';
+  $('#content-lore-content').value = loreData.content || '';
+  $('#content-lore-related-terms').value = (loreData.relatedTerms || []).join('\n');
+  renderEnemyLootRows(item?.enemyData?.lootDrops || []);
+  const recipeData = item?.recipeData || {};
+  $('#content-recipe-station').value = recipeData.station || '';
+  $('#content-recipe-required-level').value = recipeData.minLevel ?? 0;
+  $('#content-recipe-time').value = recipeData.craftingTimeSeconds ?? 0;
+  renderRecipeItemRows('ingredient', recipeData.ingredients || []);
+  renderRecipeItemRows('output', recipeData.outputs || []);
+  populateRecipeRequiredSkillSelect(recipeData.requiredSkillId || '');
   updateContentTypeFields();
   populateContentSubtypes(item?.type || 'weapon', item?.subtype || '');
   $('#game-content-modal').showModal();
@@ -1141,7 +1965,10 @@ function normalizeContentSuggestion(raw, type, subtype) {
   const rarity = txt(raw.rarity, 20).toLowerCase();
   const stats = raw.stats && typeof raw.stats === 'object' ? raw.stats : {};
   const rawQuestData = raw.questData && typeof raw.questData === 'object' ? raw.questData : {};
-  const questLines = value => (Array.isArray(value) ? value : String(value ?? '').split(/\r?\n/)).slice(0, 20).map(line => txt(line, 180)).filter(Boolean);
+  const rawItemData = raw.itemData && typeof raw.itemData === 'object' ? raw.itemData : {};
+  const rawDialogueData = raw.dialogueData && typeof raw.dialogueData === 'object' ? raw.dialogueData : {};
+  const rawLoreData = raw.loreData && typeof raw.loreData === 'object' ? raw.loreData : {};
+  const questLines = (value, maxLength = 180) => (Array.isArray(value) ? value : String(value ?? '').split(/\r?\n/)).slice(0, 20).map(line => txt(line, maxLength)).filter(Boolean);
   const visual = raw.visual && typeof raw.visual === 'object' ? raw.visual : {};
   const requirements = raw.requirements && typeof raw.requirements === 'object' ? raw.requirements : {};
   const name = txt(raw.name, 120);
@@ -1157,7 +1984,20 @@ function normalizeContentSuggestion(raw, type, subtype) {
       recommendedLevel: Math.round(num(rawQuestData.recommendedLevel, 1, 9999)), experienceReward: Math.round(num(rawQuestData.experienceReward, 0, 10000000)),
       currencyReward: Math.round(num(rawQuestData.currencyReward, 0, 10000000)), repeatable: rawQuestData.repeatable === true
     } : null,
-    stats: type === 'quest' ? {} : type === 'weapon'
+    itemData: type === 'item' ? {
+      stackable: rawItemData.stackable !== false && rawItemData.stackable !== 'false',
+      maxStack: rawItemData.stackable === false || rawItemData.stackable === 'false' ? 1 : Math.round(num(rawItemData.maxStack, 99, 9999)),
+      weight: num(rawItemData.weight, 0, 100000), buyPrice: num(rawItemData.buyPrice, 0, 100000000), sellPrice: num(rawItemData.sellPrice, 0, 100000000)
+    } : null,
+    dialogueData: type === 'dialogue' ? {
+      speaker: txt(rawDialogueData.speaker, 120), text: txt(rawDialogueData.text, 6000), tone: txt(rawDialogueData.tone, 120), trigger: txt(rawDialogueData.trigger, 180),
+      conditions: questLines(rawDialogueData.conditions), choices: questLines(rawDialogueData.choices, 220)
+    } : null,
+    loreData: type === 'lore' ? {
+      author: txt(rawLoreData.author, 120), era: txt(rawLoreData.era, 120), location: txt(rawLoreData.location, 120), content: txt(rawLoreData.content, 12000),
+      relatedTerms: questLines(rawLoreData.relatedTerms, 120)
+    } : null,
+    stats: ['quest', 'item', 'dialogue', 'lore'].includes(type) ? {} : type === 'weapon'
       ? { damage: num(stats.damage, 0, 100000), attackSpeed: num(stats.attackSpeed, 1, 100), range: num(stats.range, 1, 100000), weight: num(stats.weight, 0, 100000), criticalChance: num(stats.criticalChance, 0, 100) }
       : type === 'character'
         ? { health: num(stats.health, 100, 100000), stamina: num(stats.stamina, 100, 100000), strength: num(stats.strength, 10, 9999), dexterity: num(stats.dexterity, 0, 9999), intelligence: num(stats.intelligence, 10, 9999), defense: num(stats.defense, 0, 100000), movementSpeed: num(stats.movementSpeed, 1, 100) }
@@ -1171,7 +2011,7 @@ function normalizeContentSuggestion(raw, type, subtype) {
 
 function renderContentSuggestion(item) {
   const rarities = { common: 'Comum', uncommon: 'Incomum', rare: 'Raro', epic: 'Épico', legendary: 'Lendário' };
-  const stats = item.type === 'quest' ? [] : item.type === 'weapon'
+  const stats = ['quest', 'item', 'dialogue', 'lore'].includes(item.type) ? [] : item.type === 'weapon'
     ? [['Dano', item.stats.damage], ['Velocidade', item.stats.attackSpeed], ['Alcance', item.stats.range], ['Peso', item.stats.weight], ['Chance crítica', item.stats.criticalChance + '%']]
     : item.type === 'character'
       ? [['Vida máxima', item.stats.health], ['Stamina máxima', item.stats.stamina], ['Força', item.stats.strength], ['Destreza', item.stats.dexterity], ['Inteligência', item.stats.intelligence], ['Defesa', item.stats.defense], ['Velocidade', item.stats.movementSpeed]]
@@ -1188,17 +2028,23 @@ function renderContentSuggestion(item) {
   const reqHtml = reqs.length ? reqs.map(row => row[0] + ': ' + row[1]).join(' · ') : 'Sem requisitos sugeridos.';
   const subtype = CONTENT_LABELS[item.subtype] || item.subtype;
   const questData = item.questData || {};
+  const itemData = item.itemData || {};
+  const dialogueData = item.dialogueData || {};
+  const loreData = item.loreData || {};
+  const itemDataMarkup = item.type === 'item' ? '<div class="content-ai-preview-section"><strong>Inventário e economia</strong><p>' + (itemData.stackable ? 'Empilhável' : 'Não empilhável') + ' · limite: ' + esc(itemData.maxStack) + ' · peso: ' + esc(itemData.weight) + ' · compra: ' + esc(itemData.buyPrice) + ' · venda: ' + esc(itemData.sellPrice) + '</p></div>' : '';
   const questList = (label, values) => values?.length ? '<p><b>' + label + ':</b> ' + values.map(esc).join(' · ') + '</p>' : '';
   const questMarkup = item.type === 'quest' ? '<div class="content-ai-preview-section"><strong>Estrutura da missão</strong><p>Nível recomendado: ' + esc(questData.recommendedLevel) + ' · XP: ' + esc(questData.experienceReward) + ' · Moedas: ' + esc(questData.currencyReward) + ' · ' + (questData.repeatable ? 'Repetível' : 'Não repetível') + '</p>' + questList('Objetivos', questData.objectives) + questList('Pré-requisitos', questData.prerequisites) + questList('Recompensas', questData.rewards) + '</div>' : '';
+  const dialogueMarkup = item.type === 'dialogue' ? '<div class="content-ai-preview-section"><strong>Rascunho do diálogo</strong><p><b>Personagem:</b> ' + esc(dialogueData.speaker) + ' · <b>Tom:</b> ' + esc(dialogueData.tone) + '</p><p>' + esc(dialogueData.text).replace(/\r?\n/g, '<br>') + '</p>' + questList('Condições', dialogueData.conditions) + questList('Escolhas', dialogueData.choices) + '</div>' : '';
+  const loreMarkup = item.type === 'lore' ? '<div class="content-ai-preview-section"><strong>Entrada de lore</strong><p><b>Autor:</b> ' + esc(loreData.author) + ' · <b>Época:</b> ' + esc(loreData.era) + ' · <b>Local:</b> ' + esc(loreData.location) + '</p><p>' + esc(loreData.content).replace(/\r?\n/g, '<br>') + '</p>' + questList('Termos relacionados', loreData.relatedTerms) + '</div>' : '';
+  const isNarrativeSuggestion = ['dialogue', 'lore'].includes(item.type);
   $('#game-content-ai-preview').innerHTML =
     '<div class="content-ai-preview-heading"><strong>Prévia da sugestão</strong><span>Não foi salva</span></div>' +
     '<h3>' + esc(item.name) + '</h3><div class="content-ai-preview-meta">' + esc(subtype) + ' · ' + esc(rarities[item.rarity]) + '</div>' +
     '<p class="content-ai-preview-description">' + esc(item.description || 'Sem descrição sugerida.') + '</p>' +
-    '<div class="content-ai-preview-section"><strong>Detalhes visuais</strong>' + visualHtml + '</div>' +
+    (isNarrativeSuggestion ? '' : '<div class="content-ai-preview-section"><strong>Detalhes visuais</strong>' + visualHtml + '</div>') +
     (stats.length ? '<div class="content-ai-preview-section"><strong>Atributos sugeridos</strong><div class="content-ai-value-grid">' + statHtml + '</div></div>' : '') +
-    questMarkup +
-    '<div class="content-ai-preview-section"><strong>Requisitos</strong><p>' + escapeHtml(reqHtml) + '</p></div>' +
-    '<p class="content-ai-disclaimer">Números iniciais: revise o equilíbrio conforme as regras do seu jogo.</p>';
+    questMarkup + itemDataMarkup + dialogueMarkup + loreMarkup +
+    (isNarrativeSuggestion ? '' : '<div class="content-ai-preview-section"><strong>Requisitos</strong><p>' + escapeHtml(reqHtml) + '</p></div><p class="content-ai-disclaimer">Números iniciais: revise o equilíbrio conforme as regras do seu jogo.</p>');
   $('#game-content-ai-preview').classList.remove('hidden');
   $('#game-content-ai-apply').classList.remove('hidden');
 }
@@ -1225,7 +2071,11 @@ async function generateGameContentSuggestion(mode = 'description') {
   const subtype = $('#game-content-subtype').value;
   const project = state.projects.find(entry => entry.id === $('#game-content-project').value);
   const names = state.gameContent.filter(entry => entry.projectId === $('#game-content-project').value).slice(0, 12).map(entry => entry.name);
-  const schema = type === 'weapon'
+  const schema = type === 'dialogue'
+    ? '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","dialogueData":{"speaker":"...","text":"...","tone":"...","trigger":"...","conditions":["..."],"choices":["..."]}}'
+    : type === 'lore'
+      ? '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","loreData":{"author":"...","era":"...","location":"...","content":"...","relatedTerms":["..."]}}'
+      : type === 'weapon'
     ? '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","visual":{"materials":"...","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{"damage":0,"attackSpeed":1,"range":1,"weight":0,"criticalChance":0}}'
     : type === 'enemy'
        ? '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","visual":{"materials":"...","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{"enemyHealth":100,"enemyDamage":10,"enemyAttackSpeed":1,"enemyDefense":0,"enemyMovementSpeed":1,"detectionRange":1000,"attackRange":150,"xpReward":0}}'
@@ -1233,6 +2083,8 @@ async function generateGameContentSuggestion(mode = 'description') {
        ? '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","visual":{"materials":"...","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{"power":0,"resourceCost":0,"cooldown":0,"duration":0,"range":0,"areaRadius":0,"castTime":0,"tickInterval":0,"maxStacks":1}}'
      : type === 'quest'
        ? '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","visual":{"materials":"","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{},"questData":{"objectives":["..."],"prerequisites":[],"rewards":["..."],"recommendedLevel":1,"experienceReward":0,"currencyReward":0,"repeatable":false}}'
+     : type === 'item'
+       ? '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","visual":{"materials":"...","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{},"itemData":{"stackable":true,"maxStack":99,"weight":0,"buyPrice":0,"sellPrice":0}}'
      : type === 'character'
       ? '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","visual":{"materials":"...","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{"health":100,"stamina":100,"strength":10,"dexterity":10,"intelligence":10,"defense":0,"movementSpeed":1}}'
       : '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","visual":{"materials":"...","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{"defense":0,"weight":0,"physicalResistance":0,"magicResistance":0}}';
@@ -1307,7 +2159,14 @@ function applyContentSuggestion() {
   $('#game-content-requirement-strength').value = item.requirements.strength ?? '';
   $('#game-content-requirement-dexterity').value = item.requirements.dexterity ?? '';
   $('#game-content-requirement-intelligence').value = item.requirements.intelligence ?? '';
-  if (item.type === 'weapon') {
+  if (item.type === 'item') {
+    const itemData = item.itemData || {};
+    $('#content-item-stackable').checked = itemData.stackable !== false;
+    $('#content-item-max-stack').value = itemData.maxStack ?? 99;
+    $('#content-item-weight').value = itemData.weight ?? 0;
+    $('#content-item-buy-price').value = itemData.buyPrice ?? 0;
+    $('#content-item-sell-price').value = itemData.sellPrice ?? 0;
+  } else if (item.type === 'weapon') {
     $('#content-damage').value = item.stats.damage;
     $('#content-attack-speed').value = item.stats.attackSpeed;
     $('#content-range').value = item.stats.range;
@@ -1349,6 +2208,21 @@ function applyContentSuggestion() {
     $('#content-quest-experience-reward').value = questData.experienceReward;
     $('#content-quest-currency-reward').value = questData.currencyReward;
     $('#content-quest-repeatable').checked = questData.repeatable === true;
+  } else if (item.type === 'dialogue') {
+    const data = item.dialogueData || {};
+    $('#content-dialogue-speaker').value = data.speaker || '';
+    $('#content-dialogue-text').value = data.text || '';
+    $('#content-dialogue-tone').value = data.tone || '';
+    $('#content-dialogue-trigger').value = data.trigger || '';
+    $('#content-dialogue-conditions').value = (data.conditions || []).join('\n');
+    $('#content-dialogue-choices').value = (data.choices || []).join('\n');
+  } else if (item.type === 'lore') {
+    const data = item.loreData || {};
+    $('#content-lore-author').value = data.author || '';
+    $('#content-lore-era').value = data.era || '';
+    $('#content-lore-location').value = data.location || '';
+    $('#content-lore-content').value = data.content || '';
+    $('#content-lore-related-terms').value = (data.relatedTerms || []).join('\n');
   } else {
     $('#content-defense').value = item.stats.defense;
     $('#content-armor-weight').value = item.stats.weight;
@@ -1385,7 +2259,7 @@ async function saveGameContent(event) {
           tickInterval: $('#content-skill-tick-interval').value,
           maxStacks: $('#content-skill-max-stacks').value
         }
-      : type === 'quest'
+       : ['quest', 'item', 'recipe', 'dialogue', 'lore'].includes(type)
         ? {}
       : type === 'enemy'
       ? {
@@ -1437,10 +2311,29 @@ async function saveGameContent(event) {
       objectives: $('#content-quest-objectives').value.split(/\r?\n/).map(line => line.trim()).filter(Boolean),
       prerequisites: $('#content-quest-prerequisites').value.split(/\r?\n/).map(line => line.trim()).filter(Boolean),
       rewards: $('#content-quest-rewards').value.split(/\r?\n/).map(line => line.trim()).filter(Boolean),
+      rewardItems: collectQuestRewardItemRows(),
       recommendedLevel: $('#content-quest-recommended-level').value,
       experienceReward: $('#content-quest-experience-reward').value,
       currencyReward: $('#content-quest-currency-reward').value,
       repeatable: $('#content-quest-repeatable').checked
+    } : null,
+    enemyData: type === 'enemy' ? { lootDrops: collectEnemyLootRows() } : null,
+    itemData: type === 'item' ? {
+      stackable: $('#content-item-stackable').checked,
+      maxStack: $('#content-item-max-stack').value,
+      weight: $('#content-item-weight').value,
+      buyPrice: $('#content-item-buy-price').value,
+      sellPrice: $('#content-item-sell-price').value
+    } : null,
+    recipeData: type === 'recipe' ? { ingredients: collectRecipeItemRows('ingredient'), outputs: collectRecipeItemRows('output'), station: $('#content-recipe-station').value, requiredSkillId: $('#content-recipe-required-skill').value || null, minLevel: $('#content-recipe-required-level').value, craftingTimeSeconds: $('#content-recipe-time').value } : null,
+    dialogueData: type === 'dialogue' ? {
+      speaker: $('#content-dialogue-speaker').value, text: $('#content-dialogue-text').value, tone: $('#content-dialogue-tone').value, trigger: $('#content-dialogue-trigger').value,
+      conditions: $('#content-dialogue-conditions').value.split(/\r?\n/).map(line => line.trim()).filter(Boolean),
+      choices: $('#content-dialogue-choices').value.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+    } : null,
+    loreData: type === 'lore' ? {
+      author: $('#content-lore-author').value, era: $('#content-lore-era').value, location: $('#content-lore-location').value, content: $('#content-lore-content').value,
+      relatedTerms: $('#content-lore-related-terms').value.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
     } : null,
     linkedAssetId: $('#game-content-model').value || null,
     linkedImageAssetId: $('#game-content-image').value || null
@@ -2138,7 +3031,7 @@ function buildAssistantProjectContext(projectId) {
   const items = state.gameContent.filter(item => item.projectId === projectId);
   const projectAssets = state.assets.filter(asset => asset.projectId === projectId);
   const subtypeLabels = GAME_CONTENT_FOLDER_SUBTYPES;
-  const typeLabels = { weapon: 'Arma', armor: 'Armadura', character: 'Personagem', enemy: 'Inimigo', skill: 'Habilidade / efeito' };
+  const typeLabels = { weapon: 'Arma', armor: 'Armadura', character: 'Personagem', enemy: 'Inimigo', skill: 'Habilidade / efeito', quest: 'Missão', item: 'Item' };
   const rarityLabels = { common: 'Comum', uncommon: 'Incomum', rare: 'Raro', epic: 'Épico', legendary: 'Lendário' };
 
   const lines = [
@@ -2154,6 +3047,9 @@ function buildAssistantProjectContext(projectId) {
       const model = state.assets.find(asset => asset.id === item.linkedAssetId);
       const image = state.assets.find(asset => asset.id === item.linkedImageAssetId);
       const stats = Object.entries(item.stats || {}).map(([key, value]) => `${key}: ${value}`).join(', ');
+      const itemData = item.itemData || {};
+      const itemSummary = item.type === 'item' ? `empilhável: ${itemData.stackable ? 'sim' : 'não'}; limite por pilha: ${itemData.maxStack || 1}; peso: ${itemData.weight || 0}; compra: ${itemData.buyPrice || 0}; venda: ${itemData.sellPrice || 0}` : '';
+      const lootSummary = item.type === 'enemy' && item.enemyData?.lootDrops?.length ? `loot: ${item.enemyData.lootDrops.map(drop => `${drop.name} (${drop.chance}%, ${drop.minQuantity}-${drop.maxQuantity})`).join('; ')}` : '';
       const visual = item.visual || {};
       const visualSummary = [
         visual.materials ? `materiais: ${visual.materials}` : '',
@@ -2169,6 +3065,8 @@ function buildAssistantProjectContext(projectId) {
         `raridade: ${rarityLabels[item.rarity] || item.rarity}`,
         `pasta: ${item.folderPath || gameContentFolderPath(item.type, item.subtype, item.name)}`,
         `atributos: ${stats || 'não cadastrados'}`,
+        itemSummary ? `dados de inventário: ${itemSummary}` : '',
+        lootSummary ? lootSummary : '',
         `descrição: ${item.description || 'não informada'}`,
         `detalhes visuais: ${visualSummary || 'não informados'}`,
         `requisitos: ${requirementSummary || 'não definidos'}`,
@@ -2465,8 +3363,59 @@ function bindEvents() {
   $('#backup-validate-button').addEventListener('click', validateWorkspaceBackup);
   $('#backup-restore-button').addEventListener('click', restoreWorkspaceBackup);
   $('#game-content-new').addEventListener('click', () => openGameContentModal());
+  $('#game-content-inventory-open').addEventListener('click', openInventoryModal);
+  $('#inventory-project').addEventListener('change', () => {
+    const projectId = $('#inventory-project').value;
+    state.inventory = null;
+    state.inventoryProfile = null;
+    state.inventoryProfileEditorDirty = false;
+    loadProjectInventory(projectId);
+    loadProjectProfile(projectId);
+  });
+  $('#inventory-profile-form').addEventListener('submit', saveInventoryProfile);
+  $('#inventory-profile-attributes').addEventListener('click', event => {
+    const button = event.target.closest('[data-profile-allocate]');
+    if (button && !button.disabled) allocateProfileAttribute(button.dataset.profileAllocate);
+  });
+  $('#inventory-xp-award').addEventListener('click', awardInventoryExperience);
+  $('#inventory-xp-source').addEventListener('change', () => {
+    $('#inventory-xp-award').disabled = !state.inventoryProfile?.profile || state.inventoryProfileEditorDirty || state.inventoryExperienceBusy || !$('#inventory-xp-source').value;
+  });
+  $('#inventory-profile-character').addEventListener('change', () => { state.inventoryProfileEditorDirty = true; renderInventoryProfileEditor(); });
+  $('#inventory-profile-level').addEventListener('change', () => { state.inventoryProfileEditorDirty = true; renderInventoryProfileEditor(); });
+  $('#inventory-profile-skills').addEventListener('change', () => { state.inventoryProfileEditorDirty = true; renderInventoryProfileEditor(); });
+  $('#inventory-adjust-form').addEventListener('submit', submitInventoryAdjustment);
+  $('#inventory-currency-form').addEventListener('submit', submitInventoryCurrencyAdjustment);
+  $('#inventory-craft-form').addEventListener('submit', submitInventoryCraft);
+  $('#inventory-recipe-select').addEventListener('change', renderInventoryRecipePreview);
+  $('#inventory-craft-quantity').addEventListener('input', renderInventoryRecipePreview);
   $('#game-content-empty-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-form').addEventListener('submit', saveGameContent);
+  $('#content-enemy-loot-add').addEventListener('click', addEnemyLootRow);
+  $('#content-quest-reward-add').addEventListener('click', addQuestRewardItemRow);
+  $('#content-quest-reward-items').addEventListener('click', event => {
+    const remove = event.target.closest('[data-quest-reward-remove]');
+    if (!remove) return;
+    remove.closest('[data-quest-reward-row]')?.remove();
+    if (!$('#content-quest-reward-items').querySelector('[data-quest-reward-row]')) renderQuestRewardItemRows([]);
+  });
+  $('#content-enemy-loot-list').addEventListener('click', event => {
+    const removeButton = event.target.closest('[data-enemy-loot-remove]');
+    if (!removeButton) return;
+    removeButton.closest('[data-enemy-loot-row]')?.remove();
+    if (!$('#content-enemy-loot-list').querySelector('[data-enemy-loot-row]')) renderEnemyLootRows([]);
+  });
+  $('#content-recipe-ingredient-add').addEventListener('click', () => addRecipeItemRow('ingredient'));
+  $('#content-recipe-output-add').addEventListener('click', () => addRecipeItemRow('output'));
+  ['ingredient', 'output'].forEach(kind => {
+    const listId = kind === 'ingredient' ? 'content-recipe-ingredients' : 'content-recipe-outputs';
+    $('#' + listId).addEventListener('click', event => {
+      const remove = event.target.closest('[data-recipe-' + kind + '-remove]');
+      if (!remove) return;
+      remove.closest('[data-recipe-' + kind + '-row]')?.remove();
+      if (!$('#' + listId).querySelector('[data-recipe-' + kind + '-row]')) renderRecipeItemRows(kind, []);
+    });
+  });
   $('#game-content-detail-edit').addEventListener('click', () => {
     const itemId = $('#game-content-detail-edit').dataset.contentEdit;
     $('#game-content-detail-modal').close();
@@ -2508,12 +3457,23 @@ function bindEvents() {
     if (state.contentSuggestion || state.contentGenerationBusy) clearContentSuggestion('Descrição alterada. Gere uma nova sugestão para usar esse texto.');
   });
   $('#game-content-project').addEventListener('change', () => {
+    const previousLootRows = collectEnemyLootRows(true);
+    const previousQuestRewards = collectQuestRewardItemRows(true);
+    const previousRecipeIngredients = collectRecipeItemRows('ingredient', true);
+    const previousRecipeOutputs = collectRecipeItemRows('output', true);
+    const previousRecipeSkill = $('#content-recipe-required-skill').value;
     startContentAiSession();
     clearContentSuggestion('Projeto alterado. Gere uma nova sugestão para este projeto.');
     populateContentModelSelect($('#game-content-project').value);
     populateContentImageSelect($('#game-content-project').value);
+    renderEnemyLootRows(previousLootRows);
+    renderQuestRewardItemRows(previousQuestRewards);
+    renderRecipeItemRows('ingredient', previousRecipeIngredients);
+    renderRecipeItemRows('output', previousRecipeOutputs);
+    populateRecipeRequiredSkillSelect(previousRecipeSkill);
     updateGameContentFolderPreview();
   });
+  $('#content-item-stackable').addEventListener('change', updateContentTypeFields);
   $('#game-content-type').addEventListener('change', () => {
     startContentAiSession();
     clearContentSuggestion('Tipo alterado. Gere uma nova sugestão para o novo tipo de item.');
@@ -2609,6 +3569,11 @@ function bindEvents() {
   });
   $('#mobile-menu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
   document.addEventListener('click', event => {
+    const inventoryAdjust = event.target.closest('[data-inventory-adjust]');
+    if (inventoryAdjust) {
+      adjustProjectInventory(inventoryAdjust.dataset.inventoryAdjust, Number(inventoryAdjust.dataset.delta));
+      return;
+    }
     const projectDelete = event.target.closest('[data-delete-project]');
     if (projectDelete) {
       event.preventDefault();

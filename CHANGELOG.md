@@ -1,3 +1,102 @@
+# 0.5.75 — 10/12/2026
+
+- Adiciona carteira persistente de moedas separada do estoque de itens, com saldo e histórico de até 100 movimentações por projeto.
+- A recompensa em moedas da missão é creditada junto com XP, itens e conclusão da missão, em uma única gravação; missões não repetíveis não pagam duas vezes.
+- O endpoint de inventário retorna saldo e histórico; um endpoint de ajuste manual aceita créditos e débitos, valida limite e impede saldo negativo.
+- A interface mostra carteira, histórico e controles de ajuste no painel Inventário e Fabricação.
+- Projetos e backups antigos continuam compatíveis: a carteira começa com saldo zero quando ainda não existe.
+
+# 0.5.74 — 10/12/2026
+
+- Missões agora podem vincular até 20 itens do catálogo como recompensas, cada um com quantidade de 1 a 9.999.
+- Concluir uma missão pelo fluxo de XP entrega os itens ao inventário do projeto na mesma gravação que registra XP e conclusão, respeitando missões não repetíveis.
+- Referências são validadas por projeto; renomeações sincronizam as fichas; itens vinculados ou com estoque não podem ser excluídos, convertidos ou movidos de projeto.
+- CSV geral exporta as referências estruturadas e a interface permite selecionar itens, quantidades e visualizar as recompensas recebidas.
+- Testes cobrem validação, duplicação, edição parcial, exportação, renomeação, proteção de vínculo e entrega ao inventário.
+
+# 0.5.73 — 10/12/2026
+
+- Adiciona diálogos e entradas de lore como tipos próprios do Game Content Studio, com categorias e formulários estruturados.
+- Integra sugestões revisáveis do ATLAS, busca, visualização, duplicação e edição dos dados narrativos.
+- Valida limites de texto e listas, preserva PATCH parcial e exporta os novos campos no CSV geral.
+- Bloqueia geração automática de referência visual para conteúdo narrativo e mantém esses registros fora do preset Unreal.
+- Acrescenta testes de integração para persistência, validação de listas, exportação e duplicação independente.
+
+# 0.5.72 — 10/12/2026
+
+- Adicionados atributos secundários derivados e retornados pela API do perfil: vida máxima, stamina máxima, defesa, mana, ataque físico, poder mágico e chance crítica.
+- Fórmulas iniciais: cada ponto distribuído em Força concede +5 vida máxima, +1 defesa e +2 ataque físico; Destreza concede +3 stamina e +0,5% chance crítica; Inteligência concede +5 mana e +2 poder mágico.
+- Os cálculos usam somente os pontos distribuídos; os valores-base cadastrados permanecem intactos.
+- A interface mostra os valores derivados e atualiza os números após a distribuição de atributos.
+- Corrigida a apresentação de pontos quando o usuário seleciona outro personagem no editor antes de salvar: alocações de um personagem não são exibidas como se pertencessem a outro.
+- Perfis existentes continuam compatíveis e recebem valores derivados calculados sem migração de banco.
+
+# 0.5.71 — 10/12/2026
+
+- Cada nível conquistado concede 3 pontos de atributo, acumulados no perfil.
+- Adicionada API para distribuir pontos entre força, destreza e inteligência, com validação de saldo e limite por atributo.
+- O perfil guarda pontos disponíveis e alocações sem modificar a ficha-base do personagem.
+- Requisitos de habilidades consideram atributos efetivos (base + pontos distribuídos), tanto na interface quanto no servidor.
+- A interface exibe atributos-base, bônus distribuído, valor efetivo e controles de +1 ponto.
+- Perfis antigos são compatíveis: começam com zero pontos disponíveis e zero distribuídos.
+
+# 0.5.70 — 10/12/2026
+
+- Adicionado endpoint para conceder XP a partir de inimigos derrotados e missões concluídas, usando `xpReward` e `experienceReward`.
+- Progressão automática: cada próximo nível exige nível atual × 100 XP; o excedente é transportado para o próximo nível, até o limite 9.999.
+- Perfil armazena XP parcial, XP total, histórico recente e IDs de missões não repetíveis já recompensadas.
+- Missões não repetíveis não concedem a recompensa duas vezes; missões repetíveis e inimigos podem conceder XP em novas ocorrências.
+- Interface mostra barra de progresso, XP total e histórico e inclui simulação de recompensas antes da ligação com eventos da Unreal.
+- Alterar o nível manualmente continua disponível para testes e reinicia o XP parcial quando o personagem ou nível é trocado.
+
+# 0.5.69 — 10/12/2026
+
+- Adicionado perfil de personagem persistente por projeto, com personagem jogável ativo, nível configurável e lista de habilidades aprendidas.
+- A API valida os requisitos de nível e atributos-base de cada habilidade antes de permitir que ela seja marcada como aprendida.
+- A fabricação exige nível mínimo e habilidade aprendida quando a receita define esses requisitos; a regra é aplicada no servidor.
+- A prévia informa bloqueios de progressão e desativa a fabricação quando o perfil não atende aos requisitos.
+- O histórico registra personagem e nível usados na operação. Personagens ativos e habilidades aprendidas ficam protegidos contra exclusão ou conversão acidental.
+- Nível é manual; XP e distribuição automática de atributos ainda não estão implementados. Estação física e tempo continuam informativos.
+
+# 0.5.68 — 10/12/2026
+
+- Adicionada janela de Inventário e Fabricação ao Game Content Studio, com seleção de projeto, estoque atual, ajuste manual de quantidades e atalhos de entrada/saída de uma unidade.
+- A tela de fabricação permite selecionar receita, definir lote de 1 a 999, conferir ingredientes disponíveis/necessários e visualizar os resultados antes de fabricar.
+- O histórico recente de fabricação agora fica visível na interface. O estoque e as operações continuam salvos por projeto.
+- Requisitos de estação, habilidade, nível e tempo aparecem como informação; não são aplicados como bloqueio até existir um perfil de personagem integrado.
+- O preset Unreal permanece inalterado e reservado para a etapa final.
+
+# 0.5.67 — 10/12/2026
+
+- Adicionado inventário persistente por projeto, com consulta e ajuste de quantidades de itens do catálogo.
+- Adicionada execução de receitas por API, com fabricação em lote, validação de estoque, consumo de ingredientes e entrega de resultados.
+- Cada fabricação registra materiais consumidos, resultados produzidos, receita, quantidade e data; histórico limitado às últimas 500 operações.
+- Estoque insuficiente e limites excedidos são rejeitados sem gravar uma fabricação parcial. Bancos existentes recebem os novos campos automaticamente.
+- A execução considera materiais e quantidades; requisitos de nível/habilidade e tempo ainda dependem de um futuro perfil de personagem e sistema de fabricação em runtime.
+
+# 0.5.66 — 10/12/2026
+
+- Adicionado o tipo Receita ao Game Content Studio, com categorias de ferraria, alquimia, culinária, refinamento e encantamento.
+- Receitas vinculam até 20 ingredientes e 10 resultados a itens do mesmo projeto, com quantidades, estação, habilidade exigida, nível mínimo e tempo de fabricação validados no servidor.
+- Renomear itens e habilidades sincroniza os nomes salvos nas receitas; exclusão, conversão de tipo ou mudança de projeto de referências em uso é bloqueada.
+- O CSV geral exporta ingredientes, resultados e requisitos. O consumo automático do inventário e a execução das receitas permanecem planejados para etapa posterior.
+- O preset Unreal continua restrito a armas e armaduras.
+
+# 0.5.65 — 10/12/2026
+
+- Adicionado o tipo Item ao Game Content Studio, com categorias para materiais, consumíveis, itens de missão, moedas e outros itens.
+- Cada item registra empilhamento, limite de pilha, peso e valores de compra/venda com validação no servidor.
+- As tabelas de loot aceitam referências por ID para itens do mesmo projeto; renomear um item mantém o nome da referência sincronizado, e itens em uso não podem ser excluídos ou movidos/conversões de tipo.
+- Compatibilidade mantida com drops anteriores sem `itemId`; o CSV geral exporta os metadados de item e a relação de loot.
+- O preset Unreal permanece inalterado e continua restrito a armas e armaduras.
+
+# 0.5.64 — 10/12/2026
+
+- O Game Content Studio permite cadastrar uma tabela de até 20 drops por inimigo, com nome, chance percentual e quantidades mínima/máxima.
+- A API valida chance entre 0 e 100%, quantidades inteiras entre 1 e 9.999 e máximo não inferior ao mínimo; fichas antigas permanecem compatíveis.
+- A ficha do inimigo exibe o loot e o CSV geral exporta a estrutura. Os drops são nomes textuais, sem vínculo por ID a itens do catálogo.
+- O preset Unreal não foi alterado e continua restrito a armas e armaduras.
+
 # 0.5.63 — 10/12/2026
 
 - O Game Content Studio agora cadastra missões principais, secundárias, diárias, semanais, contratos, eventos e tutoriais.

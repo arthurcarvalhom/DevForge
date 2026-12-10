@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101218" />
-  <meta name="devforge-version" content="0.5.63" />
+  <meta name="devforge-version" content="0.5.72" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.62" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.62-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.72" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.75-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -32,7 +32,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.62</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.72</span></div>
       </div>
     </aside>
 
@@ -107,8 +107,8 @@
 
       <section class="view" id="view-content">
         <div class="page-heading compact-heading">
-          <div><div class="eyebrow">DADOS DO JOGO</div><h1>Game Content Studio</h1><p>Cadastre armas, armaduras e personagens com atributos de gameplay separados dos arquivos 3D.</p></div>
-          <button class="button button-primary" id="game-content-new">＋ Novo item</button>
+          <div><div class="eyebrow">DADOS DO JOGO</div><h1>Game Content Studio</h1><p>Cadastre equipamentos, personagens, inimigos, itens, missões, habilidades e receitas com dados estruturados separados dos arquivos 3D.</p></div>
+          <div class="content-heading-actions"><button class="button button-secondary" id="game-content-inventory-open" type="button">▤ Inventário e fabricação</button><button class="button button-primary" id="game-content-new">＋ Novo item</button></div>
         </div>
 
         <section class="image-generation-workbench" aria-labelledby="game-content-image-title">
@@ -136,12 +136,12 @@
         <div class="toolbar content-toolbar">
           <label class="search-box"><span>⌕</span><input type="search" id="game-content-search" placeholder="Buscar por nome, descrição ou tipo..." /></label>
           <select id="game-content-project-filter" aria-label="Filtrar conteúdo por projeto"><option value="">Todos os projetos</option></select>
-          <select id="game-content-type-filter" aria-label="Filtrar por tipo de conteúdo"><option value="">Todos os tipos de conteúdo</option><option value="weapon">Armas</option><option value="armor">Armaduras</option><option value="character">Personagens</option><option value="enemy">Inimigos</option><option value="skill">Habilidades / efeitos</option><option value="quest">Missões</option></select>
+          <select id="game-content-type-filter" aria-label="Filtrar por tipo de conteúdo"><option value="">Todos os tipos de conteúdo</option><option value="weapon">Armas</option><option value="armor">Armaduras</option><option value="character">Personagens</option><option value="enemy">Inimigos</option><option value="skill">Habilidades / efeitos</option><option value="quest">Missões</option><option value="item">Itens</option><option value="recipe">Receitas</option><option value="dialogue">Diálogos</option><option value="lore">Lore</option></select>
           <select id="game-content-folder-filter" aria-label="Filtrar por pasta"><option value="">Todas as pastas</option></select>
         </div>
         <p class="asset-results-count" id="game-content-count" aria-live="polite">0 itens</p>
         <div class="content-grid" id="game-content-grid"></div>
-        <div class="empty-state hidden" id="game-content-empty"><div class="empty-art">⚔</div><h3 id="game-content-empty-title">Seu catálogo ainda está vazio</h3><p id="game-content-empty-text">Cadastre sua primeira arma, armadura, personagem ou inimigo para começar a estruturar o conteúdo do jogo.</p><button class="button button-primary" type="button" id="game-content-empty-new">Cadastrar primeiro item</button></div>
+        <div class="empty-state hidden" id="game-content-empty"><div class="empty-art">⚔</div><h3 id="game-content-empty-title">Seu catálogo ainda está vazio</h3><p id="game-content-empty-text">Cadastre armas, armaduras, personagens, inimigos, habilidades, missões, itens e receitas para estruturar o conteúdo do jogo.</p><button class="button button-primary" type="button" id="game-content-empty-new">Cadastrar primeiro item</button></div>
       </section>
 
 
@@ -238,7 +238,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.5.62</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.5.72</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -303,7 +303,7 @@
       </div>
       <label class="field-label">Projeto<select id="game-content-project" required></select></label>
       <div class="content-form-row">
-        <label class="field-label">Tipo<select id="game-content-type"><option value="weapon">Arma</option><option value="armor">Armadura</option><option value="character">Personagem</option><option value="enemy">Inimigo</option><option value="skill">Habilidade / efeito</option><option value="quest">Missão</option></select></label>
+        <label class="field-label">Tipo<select id="game-content-type"><option value="weapon">Arma</option><option value="armor">Armadura</option><option value="character">Personagem</option><option value="enemy">Inimigo</option><option value="skill">Habilidade / efeito</option><option value="quest">Missão</option><option value="item">Item</option><option value="recipe">Receita de fabricação</option><option value="dialogue">Diálogo</option><option value="lore">Lore</option></select></label>
         <label class="field-label">Categoria<select id="game-content-subtype"></select></label>
       </div>
       <div class="content-form-row">
@@ -326,7 +326,7 @@
           <button class="button button-primary button-wide hidden" id="game-content-ai-apply" type="button">Aplicar sugestão ao formulário</button>
         </div>
       </details>
-      <section class="content-stat-fields">
+      <section id="game-content-visual-fields" class="content-stat-fields">
         <div class="detail-section-heading"><strong id="game-content-visual-heading">Detalhes visuais</strong><span>Aparência do conteúdo</span></div>
         <div class="content-form-grid">
           <label class="field-label">Materiais <span class="optional">(opcional)</span><input id="game-content-visual-materials" maxlength="180" placeholder="Ex.: aço escurecido, couro, madeira" /></label>
@@ -334,7 +334,7 @@
           <label class="field-label content-field-full">Descrição da aparência <span class="optional">(opcional)</span><textarea id="game-content-visual-details" rows="3" maxlength="700" placeholder="Formato, ornamentos, desgaste, acabamento e outros detalhes visuais..."></textarea></label>
         </div>
       </section>
-      <section class="content-stat-fields">
+      <section id="game-content-requirement-fields" class="content-stat-fields">
         <div class="detail-section-heading"><strong>Requisitos de uso</strong><span>Deixe vazio quando não houver exigência</span></div>
         <div class="content-form-grid">
           <label class="field-label">Nível mínimo<input id="game-content-requirement-level" type="number" min="0" max="9999" step="1" placeholder="Sem requisito" /></label>
@@ -351,6 +351,16 @@
       <label class="field-label">Escolher arquivo de imagem<input id="game-content-image-file" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.svg,image/png,image/jpeg,image/webp,image/gif,image/svg+xml" /></label>
       <button class="button button-secondary button-wide" id="game-content-upload-image" type="button">Enviar imagem e associar</button>
       <small class="content-image-upload-status" id="game-content-image-upload-status">Escolha uma imagem para adicioná-la à pasta deste item. Máximo: 10 MB.</small>
+      <section id="item-data-fields" class="content-stat-fields hidden">
+        <div class="detail-section-heading"><strong>Inventário e economia</strong><span>Como o item funciona na mochila e no comércio</span></div>
+        <div class="content-form-grid">
+          <label class="field-label"><span><input id="content-item-stackable" type="checkbox" checked /> Pode ser empilhado</span></label>
+          <label class="field-label">Limite por pilha<input id="content-item-max-stack" type="number" min="1" max="9999" step="1" value="99" /></label>
+          <label class="field-label">Peso por unidade<input id="content-item-weight" type="number" min="0" max="100000" step="0.01" value="0" /></label>
+          <label class="field-label">Valor de compra<input id="content-item-buy-price" type="number" min="0" max="100000000" step="0.01" value="0" /></label>
+          <label class="field-label">Valor de venda<input id="content-item-sell-price" type="number" min="0" max="100000000" step="0.01" value="0" /></label>
+        </div>
+      </section>
       <section id="weapon-stat-fields" class="content-stat-fields">
         <div class="detail-section-heading"><strong>Atributos da arma</strong><span>Valores de gameplay</span></div>
         <div class="content-form-grid">
@@ -395,6 +405,12 @@
           <label class="field-label">Recompensa de XP<input id="content-enemy-xp" type="number" min="0" max="10000000" step="1" value="0" /></label>
         </div>
       </section>
+      <section id="enemy-loot-fields" class="content-stat-fields hidden">
+        <div class="detail-section-heading"><strong>Tabela de loot</strong><span>Até 20 itens deixados pelo inimigo</span></div>
+        <div id="content-enemy-loot-list" class="enemy-loot-list"></div>
+        <button class="button button-secondary" id="content-enemy-loot-add" type="button">Adicionar drop</button>
+        <p class="content-model-help">Selecione um item já cadastrado no mesmo projeto. Drops antigos escritos como texto continuam preservados até serem vinculados.</p>
+      </section>
       <section id="skill-stat-fields" class="content-stat-fields hidden">
         <div class="detail-section-heading"><strong>Atributos da habilidade / efeito</strong><span>Valores iniciais de gameplay</span></div>
         <div class="content-form-grid">
@@ -409,6 +425,26 @@
           <label class="field-label">Acúmulos máximos<input id="content-skill-max-stacks" type="number" min="0" max="1000" step="1" value="1" /></label>
         </div>
       </section>
+      <section id="recipe-data-fields" class="content-stat-fields hidden">
+        <div class="detail-section-heading"><strong>Receita de fabricação</strong><span>Materiais e resultados vinculados ao catálogo</span></div>
+        <div class="content-form-grid">
+          <label class="field-label">Estação de fabricação <span class="optional">(opcional)</span><input id="content-recipe-station" maxlength="100" placeholder="Ex.: Forja, bancada de alquimia, fogueira" /></label>
+          <label class="field-label">Habilidade exigida <span class="optional">(opcional)</span><select id="content-recipe-required-skill"><option value="">Nenhuma habilidade exigida</option></select></label>
+          <label class="field-label">Nível mínimo<input id="content-recipe-required-level" type="number" min="0" max="9999" step="1" value="0" /></label>
+          <label class="field-label">Tempo de fabricação (segundos)<input id="content-recipe-time" type="number" min="0" max="86400" step="0.1" value="0" /></label>
+        </div>
+        <div class="recipe-form-group">
+          <div class="detail-section-heading"><strong>Ingredientes necessários</strong><span>Até 20 materiais</span></div>
+          <div id="content-recipe-ingredients" class="recipe-item-list"></div>
+          <button class="button button-secondary" id="content-recipe-ingredient-add" type="button">Adicionar ingrediente</button>
+        </div>
+        <div class="recipe-form-group">
+          <div class="detail-section-heading"><strong>Resultados produzidos</strong><span>Até 10 itens por fabricação</span></div>
+          <div id="content-recipe-outputs" class="recipe-item-list"></div>
+          <button class="button button-secondary" id="content-recipe-output-add" type="button">Adicionar resultado</button>
+        </div>
+        <p class="content-model-help">Todos os ingredientes e resultados devem existir como Itens no mesmo projeto. Esta ficha organiza os dados; o consumo automático do inventário e a execução da fabricação no jogo serão integrados em etapa posterior.</p>
+      </section>
       <section id="quest-data-fields" class="content-stat-fields hidden">
         <div class="detail-section-heading"><strong>Estrutura da missão</strong><span>Objetivos, progressão e recompensas</span></div>
         <div class="content-form-grid">
@@ -418,14 +454,137 @@
           <label class="field-label content-field-full">Objetivos <span class="optional">(um por linha, até 20)</span><textarea id="content-quest-objectives" rows="4" maxlength="4000" placeholder="Investigar a mina abandonada&#10;Derrotar o guardião"></textarea></label>
           <label class="field-label content-field-full">Pré-requisitos <span class="optional">(um por linha)</span><textarea id="content-quest-prerequisites" rows="3" maxlength="4000" placeholder="Concluir a missão anterior&#10;Alcançar o nível recomendado"></textarea></label>
           <label class="field-label content-field-full">Recompensas adicionais <span class="optional">(um por linha)</span><textarea id="content-quest-rewards" rows="3" maxlength="4000" placeholder="Chave da mina&#10;Acesso à região subterrânea"></textarea></label>
+          <div class="field-label content-field-full">
+            <strong>Itens do catálogo como recompensa</strong>
+            <span class="optional">Os itens são adicionados automaticamente ao inventário quando a recompensa da missão é recebida. Até 20 registros.</span>
+            <div id="content-quest-reward-items" class="recipe-item-list"><p class="content-detail-empty">Nenhum item vinculado. Adicione itens do catálogo para concedê-los ao concluir a missão.</p></div>
+            <button id="content-quest-reward-add" class="button button-secondary" type="button">Adicionar item de recompensa</button>
+          </div>
           <label class="field-label"><span><input id="content-quest-repeatable" type="checkbox" /> Missão repetível</span></label>
         </div>
       </section>
-      <p class="content-form-note">O modelo 3D é uma referência ao arquivo do Asset Manager. A exportação estruturada para Unreal Engine e Unity será adicionada em uma etapa futura.</p>
+      <section id="dialogue-data-fields" class="content-stat-fields hidden">
+        <div class="detail-section-heading"><strong>Estrutura do diálogo</strong><span>Falante, texto e ramificações</span></div>
+        <div class="content-form-grid">
+          <label class="field-label">Personagem / falante<input id="content-dialogue-speaker" maxlength="120" placeholder="Ex.: Capitã Elara" /></label>
+          <label class="field-label">Tom da fala<input id="content-dialogue-tone" maxlength="120" placeholder="Ex.: desconfiado, acolhedor, urgente" /></label>
+          <label class="field-label content-field-full">Gatilho / contexto<input id="content-dialogue-trigger" maxlength="180" placeholder="Ex.: primeira conversa após aceitar a missão" /></label>
+          <label class="field-label content-field-full">Texto do diálogo<textarea id="content-dialogue-text" rows="7" maxlength="6000" placeholder="Escreva a fala completa do personagem..."></textarea></label>
+          <label class="field-label content-field-full">Condições <span class="optional">(uma por linha, até 20)</span><textarea id="content-dialogue-conditions" rows="3" maxlength="4000" placeholder="O jogador concluiu a missão anterior"></textarea></label>
+          <label class="field-label content-field-full">Escolhas de resposta <span class="optional">(uma por linha, até 20)</span><textarea id="content-dialogue-choices" rows="3" maxlength="4400" placeholder="Quem é você?&#10;Conte-me sobre a região."></textarea></label>
+        </div>
+      </section>
+      <section id="lore-data-fields" class="content-stat-fields hidden">
+        <div class="detail-section-heading"><strong>Registro de lore</strong><span>Contexto histórico e texto do mundo</span></div>
+        <div class="content-form-grid">
+          <label class="field-label">Autor / origem<input id="content-lore-author" maxlength="120" placeholder="Ex.: Arquivistas de Aster" /></label>
+          <label class="field-label">Época<input id="content-lore-era" maxlength="120" placeholder="Ex.: Era das Cinzas" /></label>
+          <label class="field-label content-field-full">Local relacionado<input id="content-lore-location" maxlength="120" placeholder="Ex.: Biblioteca de Aster" /></label>
+          <label class="field-label content-field-full">Conteúdo<textarea id="content-lore-content" rows="9" maxlength="12000" placeholder="Registre a história, a lenda, o documento ou a descrição deste elemento do mundo..."></textarea></label>
+          <label class="field-label content-field-full">Termos relacionados <span class="optional">(um por linha, até 20)</span><textarea id="content-lore-related-terms" rows="3" maxlength="2400" placeholder="Aster&#10;Guerra dos Três Reinos"></textarea></label>
+        </div>
+      </section>
+      <p class="content-form-note">Diálogos e lore são registros narrativos. Você pode associar imagens pelo Asset Manager, mas não há geração automática de imagem-base ou modelo 3D para esses tipos.</p>
       <div class="modal-actions"><button class="button button-secondary" type="button" data-close-dialog>Cancelar</button><button class="button button-primary" id="game-content-save" type="submit">Salvar item</button></div>
     </form>
   </dialog>
 
+
+
+  <dialog class="modal inventory-modal" id="game-content-inventory-modal">
+    <div class="inventory-shell">
+      <div class="modal-heading">
+        <div><div class="eyebrow">GAME CONTENT STUDIO · GAMEPLAY</div><h2>Inventário e fabricação</h2><p class="inventory-intro" id="inventory-project-name">Estoque persistente por projeto.</p></div>
+        <button class="icon-button" type="button" data-close-dialog aria-label="Fechar">×</button>
+      </div>
+      <div class="inventory-toolbar">
+        <label class="field-label">Projeto
+          <select id="inventory-project" aria-label="Projeto do inventário"></select>
+        </label>
+        <div class="inventory-summary">
+          <div><span>TIPOS EM ESTOQUE</span><strong id="inventory-stat-types">0</strong></div>
+          <div><span>UNIDADES</span><strong id="inventory-stat-units">0</strong></div>
+          <div><span>FABRICAÇÕES RECENTES</span><strong id="inventory-stat-crafts">0</strong></div>
+        </div>
+      </div>
+      <p class="inventory-status" id="inventory-status" aria-live="polite">Selecione um projeto.</p>
+      <section class="inventory-currency-panel">
+        <div class="inventory-currency-heading">
+          <div><strong>Carteira do projeto</strong><small>Saldo compartilhado e persistente de moedas.</small></div>
+          <strong id="inventory-currency-balance">0 moedas</strong>
+        </div>
+        <form class="inventory-currency-form" id="inventory-currency-form">
+          <label class="field-label">Alteração de moedas<input id="inventory-currency-delta" type="number" min="-999999" max="999999" step="1" value="1" required /></label>
+          <label class="field-label">Motivo (opcional)<input id="inventory-currency-note" type="text" maxlength="120" placeholder="Ex.: ajuste de teste" /></label>
+          <button class="button button-secondary" id="inventory-currency-submit" type="submit">Ajustar moedas</button>
+        </form>
+        <div class="inventory-currency-history" id="inventory-currency-history"><div class="inventory-empty">As movimentações de moedas aparecerão aqui.</div></div>
+      </section>
+      <section class="inventory-profile-panel">
+        <div class="inventory-panel-heading"><div><h3>Perfil do personagem</h3><p>O personagem ativo define os atributos usados para liberar habilidades e receitas.</p></div><span class="inventory-panel-symbol">♙</span></div>
+        <form id="inventory-profile-form">
+          <div class="inventory-profile-controls">
+            <label class="field-label">Personagem jogável<select id="inventory-profile-character" required><option value="">Cadastre um personagem primeiro</option></select></label>
+            <label class="field-label">Nível atual<input id="inventory-profile-level" type="number" min="1" max="9999" step="1" value="1" required /></label>
+          </div>
+          <div class="inventory-profile-stats" id="inventory-profile-stats"><p class="inventory-empty">Selecione um personagem jogável para usar os atributos-base.</p></div>
+          <section class="inventory-attributes-panel">
+            <div class="inventory-attributes-heading"><strong>Distribuição de atributos</strong><span><b id="inventory-profile-attribute-points">0</b> pontos disponíveis</span></div>
+            <div class="inventory-profile-attributes" id="inventory-profile-attributes"><div class="inventory-empty">Salve o perfil para distribuir pontos.</div></div>
+            <small class="inventory-footnote">Cada nível conquistado concede 3 pontos. A distribuição é permanente nesta versão e passa a contar nos requisitos das habilidades.</small>
+          </section>
+          <section class="inventory-derived-stats-panel">
+            <div class="inventory-derived-stats-heading"><strong>Atributos secundários calculados</strong><span>Atualizados pelos pontos distribuídos</span></div>
+            <div class="inventory-profile-derived-stats" id="inventory-profile-derived-stats"><div class="inventory-empty">Selecione um personagem para calcular os atributos secundários.</div></div>
+            <small class="inventory-footnote">Fórmula inicial: Força +1 = +5 vida máxima, +1 defesa e +2 ataque físico; Destreza +1 = +3 stamina e +0,5% chance crítica; Inteligência +1 = +5 mana e +2 poder mágico. Os bônus usam somente pontos distribuídos e não alteram a ficha-base.</small>
+          </section>
+          <div class="inventory-profile-skills-heading"><strong>Habilidades aprendidas</strong><small>Marque somente habilidades cujos requisitos sejam atendidos pelo nível e atributos do personagem.</small></div>
+          <div class="inventory-profile-skills" id="inventory-profile-skills"><div class="inventory-empty">Carregando habilidades...</div></div>
+          <div class="inventory-profile-save-row"><small id="inventory-profile-status" aria-live="polite">Carregando perfil...</small><button class="button button-primary" id="inventory-profile-save" type="submit" disabled>Salvar perfil</button></div>
+        </form>
+        <section class="inventory-xp-panel">
+          <div class="inventory-xp-heading"><div><strong>Experiência e evolução</strong><small id="inventory-profile-xp-level">Sem perfil</small></div><strong id="inventory-profile-xp-value">Salve o perfil para iniciar</strong></div>
+          <div class="inventory-xp-track" role="progressbar" aria-label="Progresso de experiência" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="inventory-profile-xp-progress"></span></div>
+          <div class="inventory-xp-total" id="inventory-profile-xp-total">0 XP total</div>
+          <div class="inventory-xp-award-controls">
+            <label class="field-label">Simular recompensa de XP
+              <select id="inventory-xp-source"><option value="">Cadastre inimigos ou missões com XP</option></select>
+            </label>
+            <button class="button button-secondary" id="inventory-xp-award" type="button" disabled>Conceder XP</button>
+          </div>
+          <small class="inventory-footnote">Esta ação simula a recompensa de um inimigo derrotado ou missão concluída. O endpoint já está pronto para receber esses eventos quando o runtime da Unreal for integrado.</small>
+          <div class="inventory-xp-history" id="inventory-profile-xp-history"><div class="inventory-empty">As recompensas de XP aparecerão aqui.</div></div>
+        </section>
+      </section>
+      <div class="inventory-columns">
+        <section class="inventory-panel">
+          <div class="inventory-panel-heading"><div><h3>Estoque do projeto</h3><p>Itens cadastrados no catálogo e suas quantidades atuais.</p></div><span class="inventory-panel-symbol">▤</span></div>
+          <div class="inventory-list" id="inventory-list"><div class="inventory-empty">Carregando estoque...</div></div>
+          <form class="inventory-adjust-form" id="inventory-adjust-form">
+            <label class="field-label">Item do catálogo<select id="inventory-adjust-item" required><option value="">Cadastre um Item primeiro</option></select></label>
+            <label class="field-label">Alteração de quantidade<input id="inventory-adjust-delta" type="number" min="-999999" max="999999" step="1" value="1" required /></label>
+            <button class="button button-secondary" id="inventory-adjust-submit" type="submit">Atualizar estoque</button>
+          </form>
+          <small class="inventory-footnote">Use valores positivos para adicionar e negativos para retirar. O estoque é agregado por item nesta versão.</small>
+        </section>
+        <section class="inventory-panel">
+          <div class="inventory-panel-heading"><div><h3>Fabricação</h3><p>Escolha uma receita e confira o consumo antes de executar.</p></div><span class="inventory-panel-symbol">⚒</span></div>
+          <form id="inventory-craft-form">
+            <label class="field-label">Receita<select id="inventory-recipe-select" required><option value="">Cadastre uma Receita primeiro</option></select></label>
+            <label class="field-label inventory-craft-count">Quantidade de lotes<input id="inventory-craft-quantity" type="number" min="1" max="999" step="1" value="1" required /></label>
+            <div class="inventory-recipe-preview" id="inventory-recipe-preview"><div class="inventory-empty">Selecione uma receita cadastrada.</div></div>
+            <button class="button button-primary button-wide" id="inventory-craft-submit" type="submit" disabled>Fabricar</button>
+          </form>
+          <small class="inventory-footnote">A fabricação consome ingredientes e adiciona os resultados numa única operação. Nível e habilidade são validados pelo perfil; a presença da estação e a espera do tempo ainda são etapas futuras.</small>
+        </section>
+      </div>
+      <section class="inventory-history-panel">
+        <div class="inventory-panel-heading"><div><h3>Histórico de fabricação</h3><p>Últimas operações salvas deste projeto.</p></div></div>
+        <div class="inventory-history" id="inventory-history"><div class="inventory-empty">Nenhuma fabricação registrada.</div></div>
+      </section>
+      <div class="inventory-dialog-footer"><button class="button button-secondary" type="button" data-close-dialog>Fechar</button></div>
+    </div>
+  </dialog>
 
   <dialog class="modal content-detail-modal" id="game-content-detail-modal">
     <div class="content-detail-shell">
@@ -504,6 +663,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.63-ui" defer></script>
+  <script src="/app.js?v=0.5.75-ui" defer></script>
 </body>
 </html>
