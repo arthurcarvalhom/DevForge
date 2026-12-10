@@ -1,3 +1,11 @@
+# 0.5.75 — 10/12/2026
+
+- Adiciona carteira persistente de moedas separada do estoque de itens, com saldo e histórico de até 100 movimentações por projeto.
+- A recompensa em moedas da missão é creditada junto com XP, itens e conclusão da missão, em uma única gravação; missões não repetíveis não pagam duas vezes.
+- O endpoint de inventário retorna saldo e histórico; um endpoint de ajuste manual aceita créditos e débitos, valida limite e impede saldo negativo.
+- A interface mostra carteira, histórico e controles de ajuste no painel Inventário e Fabricação.
+- Projetos e backups antigos continuam compatíveis: a carteira começa com saldo zero quando ainda não existe.
+
 # 0.5.74 — 10/12/2026
 
 - Missões agora podem vincular até 20 itens do catálogo como recompensas, cada um com quantidade de 1 a 9.999.
