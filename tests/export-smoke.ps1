@@ -205,7 +205,7 @@ try {
   Assert-True ([int]$restored.asset.versionCount -eq 3) 'A restauração não preservou o histórico completo.'
   Assert-True ([int]$restored.restoredFromVersion -eq 1) 'A resposta não identificou a versão de origem.'
   Assert-True ($restored.version.note -eq 'Restaurada a partir da v1') 'A nota da versão restaurada está incorreta.'
-  $restoredPath = Join-Path $storageDir $restored.version.storageName
+  $restoredPath = Join-Path $storageRoot $restored.version.storageName
   Assert-True (Test-Path $restoredPath) 'O arquivo restaurado não foi criado no armazenamento.'
   $restoredBytes = [System.IO.File]::ReadAllBytes($restoredPath)
   Assert-True ([Convert]::ToBase64String($restoredBytes) -eq [Convert]::ToBase64String($modelV1)) 'A restauração não preservou os bytes da versão original.'
