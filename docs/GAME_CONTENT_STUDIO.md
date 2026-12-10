@@ -1,3 +1,13 @@
+## Carteira de moedas por projeto (0.5.75)
+
+- Cada projeto possui uma carteira persistente independente, separada do estoque de itens. O saldo é um inteiro não negativo, limitado a 999.999.999 moedas.
+- Ao receber XP pela conclusão de uma missão, o sistema credita também o campo `currencyReward` da missão, junto com os itens vinculados e o registro de conclusão, na mesma gravação.
+- Missões não repetíveis não podem pagar moedas duas vezes; missões repetíveis pagam a cada conclusão registrada.
+- `GET /api/projects/:projectId/inventory` retorna `currencyBalance` e `currencyHistory`, além do estoque e histórico de fabricação.
+- `POST /api/projects/:projectId/inventory/currency/adjust` aceita `delta` inteiro positivo ou negativo (até 999.999 por operação) e uma observação opcional. O saldo nunca pode ficar negativo.
+- A interface permite visualizar o saldo e as movimentações recentes e fazer ajustes manuais para testes.
+- Projetos existentes ou backups anteriores não precisam de migração: a carteira ausente é interpretada como saldo zero. A exclusão do projeto também remove sua carteira.
+
 ## Recompensas de missão vinculadas (0.5.74)
 
 - Cada missão pode apontar para até 20 registros do tipo Item do mesmo projeto, com quantidade inteira entre 1 e 9.999.
