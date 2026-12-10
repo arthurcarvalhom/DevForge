@@ -81,3 +81,21 @@ test('detecta início inválido e diálogo vazio', () => {
   assert.ok(empty.issues.some(issue => issue.code === 'empty-dialogue'));
   assert.ok(invalidStart.issues.some(issue => issue.code === 'invalid-start'));
 });
+
+
+test('detecta identificadores duplicados e limite excedido de escolhas', () => {
+  const tooManyChoices = Array.from({ length: 9 }, (_, index) => choice('Opção ' + index));
+  const result = analyzeDialogueFlow(graph([
+    node('fala_1', tooManyChoices),
+    node('fala_1')
+  ]));
+  assert.ok(result.issues.some(issue => issue.code === 'duplicate-node-id'));
+  assert.ok(result.issues.some(issue => issue.code === 'too-many-choices'));
+});
+
+test('identifica personagem que não pertence aos participantes', () => {
+  const result = analyzeDialogueFlow(graph([
+    node('fala_1', [], 'Mensagem.', 'Viajante')
+  ]));
+  assert.ok(result.issues.some(issue => issue.code === 'unknown-speaker'));
+});
