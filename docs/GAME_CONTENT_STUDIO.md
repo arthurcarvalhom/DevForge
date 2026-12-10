@@ -1,3 +1,12 @@
+## Receitas de fabricação (0.5.66)
+
+- `recipe` é um tipo próprio do Game Content Studio, com categorias de ferraria, alquimia, culinária, refinamento e encantamento.
+- Cada receita exige ao menos um ingrediente e um resultado. São aceitos até 20 ingredientes e 10 resultados; cada linha referencia um registro `item` do mesmo projeto e guarda quantidade inteira de 1 a 9.999.
+- A ficha também registra estação de fabricação, habilidade exigida (referência opcional a uma `skill` do mesmo projeto), nível mínimo e tempo em segundos.
+- O servidor sincroniza os nomes de ingredientes/resultados e da habilidade quando os registros vinculados são renomeados. Referências em uso impedem exclusão, troca de tipo ou mudança de projeto.
+- O CSV geral exporta listas de ingredientes e resultados em JSON, IDs, estação, habilidade, nível e tempo. Duplicar uma receita cria uma ficha independente sem alterar os itens referenciados.
+- Esta versão estrutura e exporta dados; ainda não consome itens do inventário nem executa a fabricação dentro do jogo. O preset Unreal segue limitado a armas e armaduras.
+
 ## Itens do catálogo e loot referenciado (0.5.65)
 
 - O tipo `item` reúne minérios, madeira, pedra, couro, ervas, gemas, essências, materiais processados, poções, alimentos, pergaminhos, itens de missão, moedas e outros itens.

@@ -1,3 +1,11 @@
+# 0.5.66 — 10/12/2026
+
+- Adicionado o tipo Receita ao Game Content Studio, com categorias de ferraria, alquimia, culinária, refinamento e encantamento.
+- Receitas vinculam até 20 ingredientes e 10 resultados a itens do mesmo projeto, com quantidades, estação, habilidade exigida, nível mínimo e tempo de fabricação validados no servidor.
+- Renomear itens e habilidades sincroniza os nomes salvos nas receitas; exclusão, conversão de tipo ou mudança de projeto de referências em uso é bloqueada.
+- O CSV geral exporta ingredientes, resultados e requisitos. O consumo automático do inventário e a execução das receitas permanecem planejados para etapa posterior.
+- O preset Unreal continua restrito a armas e armaduras.
+
 # 0.5.65 — 10/12/2026
 
 - Adicionado o tipo Item ao Game Content Studio, com categorias para materiais, consumíveis, itens de missão, moedas e outros itens.

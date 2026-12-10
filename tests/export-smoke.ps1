@@ -70,7 +70,7 @@ try {
     }
   }
   Assert-True $ready 'O servidor de teste não ficou pronto.'
-  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.65') 'A API não informou a versão 0.5.65.'
+  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.66') 'A API não informou a versão 0.5.66.'
 
   $projectJson = @{ name = 'Export Smoke'; description = 'Projeto temporário para validar o ZIP.' } | ConvertTo-Json -Compress
   $projectResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/projects') -ContentType 'application/json' -Body $projectJson
@@ -625,6 +625,101 @@ try {
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $secondCatalogItemResult.item.id) | Out-Null
 
 
+
+  $recipeIngredient = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body (@{
+    projectId = $projectId; type = 'item'; subtype = 'ore'; name = 'Minério de Ferro';
+    itemData = @{ stackable = $true; maxStack = 99; weight = 0.2; buyPrice = 5; sellPrice = 2 }
+  } | ConvertTo-Json -Depth 8 -Compress)
+  $recipeSecondIngredient = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body (@{
+    projectId = $projectId; type = 'item'; subtype = 'wood'; name = 'Carvão Vegetal';
+    itemData = @{ stackable = $true; maxStack = 99; weight = 0.1; buyPrice = 2; sellPrice = 1 }
+  } | ConvertTo-Json -Depth 8 -Compress)
+  $recipeOutput = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body (@{
+    projectId = $projectId; type = 'item'; subtype = 'crafted_material'; name = 'Barra de Ferro';
+    itemData = @{ stackable = $true; maxStack = 50; weight = 0.5; buyPrice = 12; sellPrice = 8 }
+  } | ConvertTo-Json -Depth 8 -Compress)
+  $recipeSkill = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body (@{
+    projectId = $projectId; type = 'skill'; subtype = 'passive'; name = 'Metalurgia Básica';
+  } | ConvertTo-Json -Depth 8 -Compress)
+  $recipeObject = @{
+    projectId = $projectId; type = 'recipe'; subtype = 'smithing'; name = 'Fundir Barra de Ferro';
+    description = 'Receita de teste da ferraria.';
+    recipeData = @{
+      ingredients = @(@{ itemId = $recipeIngredient.item.id; quantity = 3 }, @{ itemId = $recipeSecondIngredient.item.id; quantity = 1 });
+      outputs = @(@{ itemId = $recipeOutput.item.id; quantity = 1 });
+      station = 'Forja'; requiredSkillId = $recipeSkill.item.id; minLevel = 5; craftingTimeSeconds = 4.5
+    }
+  }
+  $recipeResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body ($recipeObject | ConvertTo-Json -Depth 8 -Compress)
+  Assert-True ($recipeResult.item.type -eq 'recipe' -and $recipeResult.item.subtype -eq 'smithing') 'A API não cadastrou o novo tipo Receita.'
+  Assert-True ($recipeResult.item.recipeData.ingredients.Count -eq 2 -and $recipeResult.item.recipeData.outputs[0].itemId -eq $recipeOutput.item.id) 'A receita não preservou materiais e resultados vinculados.'
+  Assert-True ($recipeResult.item.recipeData.station -eq 'Forja' -and $recipeResult.item.recipeData.requiredSkillId -eq $recipeSkill.item.id -and [double]$recipeResult.item.recipeData.craftingTimeSeconds -eq 4.5) 'A receita não salvou estação, habilidade ou tempo.'
+
+  $invalidRecipe = $recipeObject.Clone()
+  $invalidRecipe.name = 'Receita com material inválido'
+  $invalidRecipe.recipeData = @{ ingredients = @(@{ itemId = $itemResult.item.id; quantity = 1 }); outputs = @(@{ itemId = $recipeOutput.item.id; quantity = 1 }) }
+  $invalidRecipeRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body ($invalidRecipe | ConvertTo-Json -Depth 8 -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $invalidRecipeRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'Referência a arma em vez de Item deveria retornar HTTP 400 na receita.'
+  }
+  Assert-True $invalidRecipeRejected 'A API aceitou ingrediente que não é um Item do catálogo.'
+
+  $lockedRecipeIngredient = $false
+  try {
+    Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $recipeIngredient.item.id) -ErrorAction Stop | Out-Null
+  } catch {
+    $lockedRecipeIngredient = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Item usado por receita deveria retornar HTTP 409 ao excluir.'
+  }
+  Assert-True $lockedRecipeIngredient 'A API permitiu excluir um ingrediente usado por receita.'
+  $lockedRecipeSkill = $false
+  try {
+    Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $recipeSkill.item.id) -ErrorAction Stop | Out-Null
+  } catch {
+    $lockedRecipeSkill = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Habilidade usada por receita deveria retornar HTTP 409 ao excluir.'
+  }
+  Assert-True $lockedRecipeSkill 'A API permitiu excluir uma habilidade exigida por receita.'
+
+  Invoke-RestMethod -Method Patch -Uri ($baseUrl + '/api/game-content/' + $recipeIngredient.item.id) -ContentType 'application/json' -Body (@{ name = 'Minério de Ferro Lavado' } | ConvertTo-Json -Compress) | Out-Null
+  Invoke-RestMethod -Method Patch -Uri ($baseUrl + '/api/game-content/' + $recipeSkill.item.id) -ContentType 'application/json' -Body (@{ name = 'Metalurgia Intermediária' } | ConvertTo-Json -Compress) | Out-Null
+  $recipeItemsAfterRename = Invoke-RestMethod -Uri ($baseUrl + '/api/game-content')
+  $recipeAfterRename = @($recipeItemsAfterRename.items | Where-Object { $_.id -eq $recipeResult.item.id })[0]
+  Assert-True ($recipeAfterRename.recipeData.ingredients[0].name -eq 'Minério de Ferro Lavado') 'Renomear ingrediente não atualizou seu nome salvo na receita.'
+  Assert-True ($recipeAfterRename.recipeData.requiredSkillName -eq 'Metalurgia Intermediária') 'Renomear habilidade não atualizou o nome salvo na receita.'
+
+  $recipeDuplicate = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content/' + $recipeResult.item.id + '/duplicate')
+  Assert-True ($recipeDuplicate.item.recipeData.ingredients.Count -eq 2 -and $recipeDuplicate.item.recipeData.outputs[0].itemId -eq $recipeOutput.item.id) 'A duplicação não preservou a receita.'
+  $recipeCloneUpdate = @{ recipeData = @{
+    ingredients = @(@{ itemId = $recipeSecondIngredient.item.id; quantity = 4 });
+    outputs = @(@{ itemId = $recipeOutput.item.id; quantity = 2 });
+    station = 'Forja Avançada'; requiredSkillId = $recipeSkill.item.id; minLevel = 9; craftingTimeSeconds = 8
+  } } | ConvertTo-Json -Depth 8 -Compress
+  Invoke-RestMethod -Method Patch -Uri ($baseUrl + '/api/game-content/' + $recipeDuplicate.item.id) -ContentType 'application/json' -Body $recipeCloneUpdate | Out-Null
+
+  $recipeExportZip = Join-Path $testRoot 'recipe-export.zip'
+  Invoke-WebRequest -UseBasicParsing -Uri ($baseUrl + '/api/projects/' + $projectId + '/export') -OutFile $recipeExportZip | Out-Null
+  $recipeExportFolder = Join-Path $testRoot 'recipe-export'
+  [System.IO.Compression.ZipFile]::ExtractToDirectory($recipeExportZip, $recipeExportFolder)
+  $recipeCsvRows = @(Import-Csv -Path (Join-Path $recipeExportFolder 'game-content.csv') -Delimiter ';' -Encoding utf8)
+  $recipeCsvRow = @($recipeCsvRows | Where-Object { $_.id -eq $recipeResult.item.id })[0]
+  Assert-True ($recipeCsvRow.tipo -eq 'recipe' -and $recipeCsvRow.receita_ingredientes -like '*itemId*' -and $recipeCsvRow.receita_resultados -like '*Barra de Ferro*') 'O CSV não exportou as listas vinculadas da receita.'
+  Assert-True ($recipeCsvRow.receita_estacao -eq 'Forja' -and [double]$recipeCsvRow.receita_tempo_segundos -eq 4.5) 'O CSV não exportou estação e tempo.'
+  $recipeItemsAfterClone = Invoke-RestMethod -Uri ($baseUrl + '/api/game-content')
+  $originalRecipeAfterClone = @($recipeItemsAfterClone.items | Where-Object { $_.id -eq $recipeResult.item.id })[0]
+  $recipeCloneAfterEdit = @($recipeItemsAfterClone.items | Where-Object { $_.id -eq $recipeDuplicate.item.id })[0]
+  Assert-True ($originalRecipeAfterClone.recipeData.ingredients[0].itemId -eq $recipeIngredient.item.id -and $originalRecipeAfterClone.recipeData.outputs[0].quantity -eq 1) 'Editar a cópia alterou a receita original.'
+  Assert-True ($recipeCloneAfterEdit.recipeData.ingredients.Count -eq 1 -and $recipeCloneAfterEdit.recipeData.ingredients[0].itemId -eq $recipeSecondIngredient.item.id -and $recipeCloneAfterEdit.recipeData.outputs[0].quantity -eq 2) 'A cópia não recebeu alterações independentes.'
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $recipeDuplicate.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $recipeResult.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $recipeIngredient.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $recipeSecondIngredient.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $recipeOutput.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $recipeSkill.item.id) | Out-Null
+
   $skillObject = @{
     projectId = $projectId
     type = 'skill'
@@ -800,7 +895,7 @@ try {
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questDuplicate.item.id) | Out-Null
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questResult.item.id) | Out-Null
 
-  Write-Host 'PASS: personagens, inimigos, habilidades/efeitos, missões e itens; loot por ID, dados de pilha, bloqueio de exclusão, CSV e duplicação independente, preset Unreal, backups, metadados, integridade e histórico validados.'
+  Write-Host 'PASS: personagens, inimigos, habilidades/efeitos, missões, itens e receitas; loot/fabricação por ID, validação, proteções de referência, CSV e duplicação independente, preset Unreal, backups, metadados, integridade e histórico validados.'
 } finally {
   if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
   $env:HOST = $oldHost
