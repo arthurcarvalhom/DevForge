@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101218" />
-  <meta name="devforge-version" content="0.5.63" />
+  <meta name="devforge-version" content="0.5.64" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.62" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.62-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.64" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.64-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -394,6 +394,12 @@
           <label class="field-label">Alcance de ataque<input id="content-enemy-attack-range" type="number" min="0" max="100000" step="0.1" value="150" /></label>
           <label class="field-label">Recompensa de XP<input id="content-enemy-xp" type="number" min="0" max="10000000" step="1" value="0" /></label>
         </div>
+      </section>
+      <section id="enemy-loot-fields" class="content-stat-fields hidden">
+        <div class="detail-section-heading"><strong>Tabela de loot</strong><span>Até 20 itens deixados pelo inimigo</span></div>
+        <div id="content-enemy-loot-list" class="enemy-loot-list"></div>
+        <button class="button button-secondary" id="content-enemy-loot-add" type="button">Adicionar drop</button>
+        <p class="content-model-help">Informe o nome do item, a chance entre 0 e 100% e as quantidades mínima e máxima. Entradas sem nome não serão salvas.</p>
       </section>
       <section id="skill-stat-fields" class="content-stat-fields hidden">
         <div class="detail-section-heading"><strong>Atributos da habilidade / efeito</strong><span>Valores iniciais de gameplay</span></div>

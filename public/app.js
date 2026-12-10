@@ -814,6 +814,7 @@ function openGameContentDetails(itemId) {
   const stats = item.stats || {};
   const requirements = item.requirements || {};
   const questData = item.questData || {};
+  const enemyData = item.enemyData || {};
   const statRows = item.type === 'quest' ? [] : item.type === 'weapon'
     ? [['Dano', stats.damage], ['Velocidade de ataque', stats.attackSpeed], ['Alcance', stats.range], ['Peso', stats.weight], ['Chance crítica', stats.criticalChance]]
     : item.type === 'character'
@@ -883,12 +884,18 @@ function openGameContentDetails(itemId) {
   const questMarkup = item.type === 'quest'
     ? '<section class="content-detail-section"><h3>Configuração da missão</h3><div class="content-detail-requirements"><span><strong>Nível recomendado</strong> ' + esc(formatGameNumber(questData.recommendedLevel)) + '</span><span><strong>XP</strong> ' + esc(formatGameNumber(questData.experienceReward)) + '</span><span><strong>Moedas</strong> ' + esc(formatGameNumber(questData.currencyReward)) + '</span><span><strong>Repetível</strong> ' + (questData.repeatable ? 'Sim' : 'Não') + '</span></div></section>' + questListMarkup('Objetivos', questData.objectives) + questListMarkup('Pré-requisitos', questData.prerequisites) + questListMarkup('Recompensas', questData.rewards)
     : '';
+  const lootDrops = Array.isArray(enemyData.lootDrops) ? enemyData.lootDrops : [];
+  const enemyLootMarkup = item.type === 'enemy'
+    ? '<section class="content-detail-section"><h3>Tabela de loot</h3>' + (lootDrops.length
+      ? '<div class="content-detail-loot-list">' + lootDrops.map(drop => '<div class="content-detail-loot-row"><strong>' + esc(drop.name) + '</strong><span>' + esc(formatGameNumber(drop.chance)) + '% de chance · quantidade ' + esc(drop.minQuantity === drop.maxQuantity ? drop.minQuantity : drop.minQuantity + '–' + drop.maxQuantity) + '</span></div>').join('') + '</div>'
+      : '<p class="content-detail-empty">Nenhum drop cadastrado.</p>') + '</section>'
+    : '';
   const requirementsMarkup = requirementRows.length
     ? '<section class="content-detail-section"><h3>Requisitos de uso</h3><div class="content-detail-requirements">' + requirementRows.map(([label, value]) => '<span><strong>' + label + '</strong> ' + esc(formatGameNumber(value)) + '</span>').join('') + '</div></section>'
     : '';
   const folder = item.folderPath || gameContentFolderPath(item.type, item.subtype, item.name);
   $('#game-content-detail-information').innerHTML =
-    description + visualMarkup + questMarkup + statsMarkup + requirementsMarkup +
+    description + visualMarkup + questMarkup + enemyLootMarkup + statsMarkup + requirementsMarkup +
     '<div class="content-detail-footnote"><span>Projeto</span><strong>' + esc(project?.name || 'Projeto não encontrado') + '</strong><span>Pasta virtual</span><strong>' + esc(folder) + '</strong></div>';
   $('#game-content-detail-edit').dataset.contentEdit = item.id;
   $('#game-content-detail-delete').dataset.contentDelete = item.id;
@@ -911,6 +918,7 @@ function renderGameContent() {
     const text = [
       item.name, item.description || '', visual.materials || '', visual.colors || '', visual.details || '',
       (item.questData?.objectives || []).join(' '), (item.questData?.prerequisites || []).join(' '), (item.questData?.rewards || []).join(' '),
+      (item.enemyData?.lootDrops || []).map(drop => drop.name).join(' '),
       project?.name || '', CONTENT_LABELS[item.subtype] || item.subtype, CONTENT_LABELS[item.rarity] || item.rarity
     ].join(' ').toLowerCase();
     return projectOk && typeOk && folderOk && (!query || text.includes(query));
@@ -966,6 +974,7 @@ function updateContentTypeFields() {
   $('#enemy-stat-fields').classList.toggle('hidden', type !== 'enemy');
   $('#skill-stat-fields').classList.toggle('hidden', type !== 'skill');
   $('#quest-data-fields').classList.toggle('hidden', type !== 'quest');
+  $('#enemy-loot-fields').classList.toggle('hidden', type !== 'enemy');
   $('#game-content-model-link-field').classList.toggle('hidden', ['skill', 'quest'].includes(type));
   if (['skill', 'quest'].includes(type)) $('#game-content-model').value = '';
   $('#game-content-visual-heading').textContent = type === 'skill' ? 'Visual e identidade do efeito' : (type === 'quest' ? 'Identidade visual da missão' : 'Detalhes visuais');
@@ -1006,6 +1015,44 @@ function startContentAiSession() {
   }
   state.contentAiSessionKey = 'content-suggestion:' + token;
   return state.contentAiSessionKey;
+}
+
+function collectEnemyLootRows(includeEmpty = false) {
+  return [...$('#content-enemy-loot-list').querySelectorAll('[data-enemy-loot-row]')]
+    .map(row => ({
+      name: row.querySelector('[data-loot-name]').value.trim(),
+      chance: row.querySelector('[data-loot-chance]').value || '100',
+      minQuantity: row.querySelector('[data-loot-min]').value || '1',
+      maxQuantity: row.querySelector('[data-loot-max]').value || '1'
+    }))
+    .filter(drop => includeEmpty || drop.name);
+}
+
+function renderEnemyLootRows(drops = []) {
+  const list = $('#content-enemy-loot-list');
+  const entries = Array.isArray(drops) ? drops.slice(0, 20) : [];
+  if (!entries.length) {
+    list.innerHTML = '<p class="content-detail-empty">Nenhum drop cadastrado. Use “Adicionar drop” para criar a tabela deste inimigo.</p>';
+    return;
+  }
+  list.innerHTML = entries.map(drop =>
+    '<div class="enemy-loot-row" data-enemy-loot-row>' +
+      '<label class="field-label">Item<input data-loot-name maxlength="120" value="' + escapeHtml(drop.name || '') + '" placeholder="Ex.: Fragmento de osso" /></label>' +
+      '<label class="field-label">Chance (%)<input data-loot-chance type="number" min="0" max="100" step="0.01" required value="' + escapeHtml(drop.chance ?? 100) + '" /></label>' +
+      '<label class="field-label">Qtd. mínima<input data-loot-min type="number" min="1" max="9999" step="1" required value="' + escapeHtml(drop.minQuantity ?? 1) + '" /></label>' +
+      '<label class="field-label">Qtd. máxima<input data-loot-max type="number" min="1" max="9999" step="1" required value="' + escapeHtml(drop.maxQuantity ?? drop.minQuantity ?? 1) + '" /></label>' +
+      '<button class="button button-secondary enemy-loot-remove" type="button" data-enemy-loot-remove>Remover</button>' +
+    '</div>'
+  ).join('');
+}
+
+function addEnemyLootRow() {
+  const list = $('#content-enemy-loot-list');
+  const entries = collectEnemyLootRows(true);
+  if (entries.length >= 20) return toast('A tabela de loot aceita no máximo 20 itens.', 'error');
+  entries.push({ name: '', chance: 100, minQuantity: 1, maxQuantity: 1 });
+  renderEnemyLootRows(entries);
+  list.querySelector('[data-enemy-loot-row]:last-child [data-loot-name]')?.focus();
 }
 
 function openGameContentModal(itemId = null) {
@@ -1085,6 +1132,7 @@ function openGameContentModal(itemId = null) {
   $('#content-quest-experience-reward').value = questData.experienceReward ?? 0;
   $('#content-quest-currency-reward').value = questData.currencyReward ?? 0;
   $('#content-quest-repeatable').checked = questData.repeatable === true;
+  renderEnemyLootRows(item?.enemyData?.lootDrops || []);
   updateContentTypeFields();
   populateContentSubtypes(item?.type || 'weapon', item?.subtype || '');
   $('#game-content-modal').showModal();
@@ -1442,6 +1490,7 @@ async function saveGameContent(event) {
       currencyReward: $('#content-quest-currency-reward').value,
       repeatable: $('#content-quest-repeatable').checked
     } : null,
+    enemyData: type === 'enemy' ? { lootDrops: collectEnemyLootRows() } : null,
     linkedAssetId: $('#game-content-model').value || null,
     linkedImageAssetId: $('#game-content-image').value || null
   };
@@ -2467,6 +2516,13 @@ function bindEvents() {
   $('#game-content-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-empty-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-form').addEventListener('submit', saveGameContent);
+  $('#content-enemy-loot-add').addEventListener('click', addEnemyLootRow);
+  $('#content-enemy-loot-list').addEventListener('click', event => {
+    const removeButton = event.target.closest('[data-enemy-loot-remove]');
+    if (!removeButton) return;
+    removeButton.closest('[data-enemy-loot-row]')?.remove();
+    if (!$('#content-enemy-loot-list').querySelector('[data-enemy-loot-row]')) renderEnemyLootRows([]);
+  });
   $('#game-content-detail-edit').addEventListener('click', () => {
     const itemId = $('#game-content-detail-edit').dataset.contentEdit;
     $('#game-content-detail-modal').close();

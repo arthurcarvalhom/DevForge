@@ -1,3 +1,10 @@
+# 0.5.64 — 10/12/2026
+
+- O Game Content Studio permite cadastrar uma tabela de até 20 drops por inimigo, com nome, chance percentual e quantidades mínima/máxima.
+- A API valida chance entre 0 e 100%, quantidades inteiras entre 1 e 9.999 e máximo não inferior ao mínimo; fichas antigas permanecem compatíveis.
+- A ficha do inimigo exibe o loot e o CSV geral exporta a estrutura. Os drops são nomes textuais, sem vínculo por ID a itens do catálogo.
+- O preset Unreal não foi alterado e continua restrito a armas e armaduras.
+
 # 0.5.63 — 10/12/2026
 
 - O Game Content Studio agora cadastra missões principais, secundárias, diárias, semanais, contratos, eventos e tutoriais.

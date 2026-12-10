@@ -1,3 +1,11 @@
+## Tabela de loot por inimigo (0.5.64)
+
+- Cada ficha de inimigo pode armazenar até 20 drops, cada um com nome, chance percentual e quantidades mínima e máxima.
+- O servidor normaliza os registros e valida chance de 0 a 100%, quantidades inteiras de 1 a 9.999 e quantidade máxima maior ou igual à mínima.
+- Registros antigos sem `enemyData` continuam válidos. A duplicação cria uma tabela independente e o CSV geral inclui a estrutura dos drops.
+- Os nomes são descrições textuais; vínculo por ID a itens, materiais ou receitas será tratado em uma etapa própria do catálogo.
+- O preset Unreal permanece inalterado nesta etapa.
+
 ## Correção final e localizada da máscara da espada (0.5.48)
 
 - O fechamento 3×3 que havia sido aplicado ao objeto inteiro na 0.5.47 foi removido. Ele agora atua apenas na região geométrica da lâmina entre a ponta e a guarda.

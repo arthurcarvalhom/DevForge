@@ -28,7 +28,7 @@ const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
 const MAX_PROJECT_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_BACKUP_ARCHIVE_BYTES = MAX_PROJECT_EXPORT_BYTES + 32 * 1024 * 1024;
-const APP_VERSION = '0.5.63';
+const APP_VERSION = '0.5.64';
 let activeApiRequests = 0;
 let backupRestoreLock = false;
 let backupRestoreDrain = null;
@@ -445,6 +445,46 @@ function buildGameContentRecord(body, store, existing = null) {
     };
   }
 
+  const incomingEnemyData = body.enemyData && typeof body.enemyData === 'object' && !Array.isArray(body.enemyData)
+    ? body.enemyData
+    : null;
+  const existingEnemyData = existing?.enemyData || {};
+  const enemyDataField = key => incomingEnemyData && Object.hasOwn(incomingEnemyData, key)
+    ? incomingEnemyData[key]
+    : existingEnemyData[key];
+  let enemyData = null;
+  if (type === 'enemy') {
+    const rawLootDrops = enemyDataField('lootDrops');
+    if (rawLootDrops !== undefined && rawLootDrops !== null && !Array.isArray(rawLootDrops)) {
+      throw Object.assign(new Error('A tabela de loot precisa ser uma lista de itens.'), { statusCode: 400 });
+    }
+    const lootEntries = Array.isArray(rawLootDrops) ? rawLootDrops : [];
+    if (lootEntries.length > 20) {
+      throw Object.assign(new Error('A tabela de loot aceita no máximo 20 itens.'), { statusCode: 400 });
+    }
+    const lootDrops = lootEntries.map(entry => {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+        throw Object.assign(new Error('Cada drop da tabela de loot precisa ser um objeto válido.'), { statusCode: 400 });
+      }
+      const name = cleanText(entry.name, 120);
+      if (!name) return null;
+      const chance = entry.chance === undefined || entry.chance === null || entry.chance === '' ? 100 : Number(entry.chance);
+      const minQuantity = entry.minQuantity === undefined || entry.minQuantity === null || entry.minQuantity === '' ? 1 : Number(entry.minQuantity);
+      const maxQuantity = entry.maxQuantity === undefined || entry.maxQuantity === null || entry.maxQuantity === '' ? minQuantity : Number(entry.maxQuantity);
+      if (!Number.isFinite(chance) || chance < 0 || chance > 100) {
+        throw Object.assign(new Error('A chance de cada drop precisa estar entre 0 e 100%.'), { statusCode: 400 });
+      }
+      if (!Number.isInteger(minQuantity) || minQuantity < 1 || minQuantity > 9999) {
+        throw Object.assign(new Error('A quantidade mínima de cada drop precisa ser um inteiro entre 1 e 9.999.'), { statusCode: 400 });
+      }
+      if (!Number.isInteger(maxQuantity) || maxQuantity < minQuantity || maxQuantity > 9999) {
+        throw Object.assign(new Error('A quantidade máxima precisa ser um inteiro maior ou igual à quantidade mínima e não pode passar de 9.999.'), { statusCode: 400 });
+      }
+      return { name, chance, minQuantity, maxQuantity };
+    }).filter(Boolean);
+    enemyData = { lootDrops };
+  }
+
   const now = new Date().toISOString();
   return {
     id: existing?.id || randomUUID(),
@@ -458,6 +498,7 @@ function buildGameContentRecord(body, store, existing = null) {
     visual,
     requirements,
     questData,
+    enemyData,
     linkedAssetId,
     linkedImageAssetId,
     generationBaseImageAssetId,
@@ -537,7 +578,7 @@ function buildGameContentExportCsv(items) {
     'dano', 'velocidade_ataque', 'alcance', 'defesa', 'peso',
     'resistencia_fisica', 'resistencia_magica', 'chance_critica',
     'vida_maxima', 'stamina_maxima', 'forca', 'destreza', 'inteligencia', 'velocidade_movimento',
-    'vida_inimigo', 'dano_inimigo', 'velocidade_ataque_inimigo', 'defesa_inimigo', 'velocidade_movimento_inimigo', 'alcance_deteccao', 'alcance_ataque', 'recompensa_xp',
+    'vida_inimigo', 'dano_inimigo', 'velocidade_ataque_inimigo', 'defesa_inimigo', 'velocidade_movimento_inimigo', 'alcance_deteccao', 'alcance_ataque', 'recompensa_xp', 'tabela_loot_inimigo',
     'potencia_habilidade', 'custo_recurso', 'recarga_segundos', 'duracao_segundos', 'alcance_habilidade', 'raio_area', 'conjuracao_segundos', 'intervalo_pulsos', 'maximo_acumulos',
     'objetivos_missao', 'pre_requisitos_missao', 'recompensas_missao', 'nivel_recomendado', 'recompensa_xp_missao', 'recompensa_moeda_missao', 'missao_repetivel',
     'nivel_requerido', 'forca_requerida', 'destreza_requerida', 'inteligencia_requerida',
@@ -554,7 +595,7 @@ function buildGameContentExportCsv(items) {
       stats.damage, stats.attackSpeed, stats.range, stats.defense, stats.weight,
       stats.physicalResistance, stats.magicResistance, stats.criticalChance,
       stats.health, stats.stamina, stats.strength, stats.dexterity, stats.intelligence, stats.movementSpeed,
-      stats.enemyHealth, stats.enemyDamage, stats.enemyAttackSpeed, stats.enemyDefense, stats.enemyMovementSpeed, stats.detectionRange, stats.attackRange, stats.xpReward,
+      stats.enemyHealth, stats.enemyDamage, stats.enemyAttackSpeed, stats.enemyDefense, stats.enemyMovementSpeed, stats.detectionRange, stats.attackRange, stats.xpReward, JSON.stringify(item.enemyData?.lootDrops || []),
       stats.power, stats.resourceCost, stats.cooldown, stats.duration, stats.range, stats.areaRadius, stats.castTime, stats.tickInterval, stats.maxStacks,
       (item.questData?.objectives || []).join(' | '), (item.questData?.prerequisites || []).join(' | '), (item.questData?.rewards || []).join(' | '),
       item.questData?.recommendedLevel, item.questData?.experienceReward, item.questData?.currencyReward, item.questData?.repeatable,

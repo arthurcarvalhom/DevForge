@@ -461,6 +461,7 @@ try {
     description = 'Demônio de elite de teste.'
     rarity = 'epic'
     stats = @{ enemyHealth = 3400; enemyDamage = 85; enemyAttackSpeed = 0.8; enemyDefense = 42; enemyMovementSpeed = 1.25; detectionRange = 1800; attackRange = 250; xpReward = 320 }
+    enemyData = @{ lootDrops = @(@{ name = 'Cinzas Antigas'; chance = 100; minQuantity = 2; maxQuantity = 4 }, @{ name = 'Fragmento do Abismo'; chance = 12.5; minQuantity = 1; maxQuantity = 1 }) }
     visual = @{ materials = 'Pele rochosa e placas de obsidiana'; colors = 'Carvão e vermelho'; details = 'Chifres curvos e marcas incandescentes.' }
     requirements = @{ level = $null; strength = $null; dexterity = $null; intelligence = $null }
   }
@@ -475,6 +476,10 @@ try {
   Assert-True ([int]$enemyResult.item.stats.detectionRange -eq 1800) 'O alcance de detecção não foi salvo.'
   Assert-True ([int]$enemyResult.item.stats.attackRange -eq 250) 'O alcance de ataque não foi salvo.'
   Assert-True ([int]$enemyResult.item.stats.xpReward -eq 320) 'A recompensa de XP não foi salva.'
+  Assert-True ($enemyResult.item.enemyData.lootDrops.Count -eq 2) 'A tabela de loot não preservou os dois drops.'
+  Assert-True ($enemyResult.item.enemyData.lootDrops[0].name -eq 'Cinzas Antigas') 'O nome do primeiro drop foi alterado.'
+  Assert-True ([double]$enemyResult.item.enemyData.lootDrops[1].chance -eq 12.5) 'A chance percentual do segundo drop foi alterada.'
+  Assert-True ([int]$enemyResult.item.enemyData.lootDrops[0].minQuantity -eq 2 -and [int]$enemyResult.item.enemyData.lootDrops[0].maxQuantity -eq 4) 'A faixa de quantidade do primeiro drop foi alterada.'
 
   $invalidEnemy = $enemyObject.Clone()
   $invalidEnemy.name = 'Inimigo com atributo inválido'
@@ -489,6 +494,30 @@ try {
   }
   Assert-True $invalidEnemyRejected 'A API aceitou vida de inimigo acima do limite.'
 
+  $invalidLoot = $enemyObject.Clone()
+  $invalidLoot.name = 'Inimigo com chance de loot inválida'
+  $invalidLoot.enemyData = @{ lootDrops = @(@{ name = 'Drop Inválido'; chance = 100.1; minQuantity = 1; maxQuantity = 1 }) }
+  $invalidLootRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body ($invalidLoot | ConvertTo-Json -Depth 8 -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $invalidLootRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'Chance acima de 100% deveria retornar HTTP 400.'
+  }
+  Assert-True $invalidLootRejected 'A API aceitou chance de drop acima de 100%.'
+
+  $tooManyLoot = $enemyObject.Clone()
+  $tooManyLoot.name = 'Inimigo com drops demais'
+  $tooManyLoot.enemyData = @{ lootDrops = @(1..21 | ForEach-Object { @{ name = "Drop $_"; chance = 10; minQuantity = 1; maxQuantity = 1 } }) }
+  $tooManyLootRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body ($tooManyLoot | ConvertTo-Json -Depth 8 -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $tooManyLootRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'Mais de 20 drops deveriam retornar HTTP 400.'
+  }
+  Assert-True $tooManyLootRejected 'A API aceitou mais de 20 drops.'
+
   $enemyExportZip = Join-Path $testRoot 'enemy-export.zip'
   Invoke-WebRequest -UseBasicParsing -Uri ($baseUrl + '/api/projects/' + $projectId + '/export') -OutFile $enemyExportZip | Out-Null
   $enemyExportFolder = Join-Path $testRoot 'enemy-export'
@@ -502,6 +531,7 @@ try {
   Assert-True ([int]$enemyCsvRow.alcance_deteccao -eq 1800) 'O CSV não exportou detecção.'
   Assert-True ([int]$enemyCsvRow.alcance_ataque -eq 250) 'O CSV não exportou alcance de ataque.'
   Assert-True ([int]$enemyCsvRow.recompensa_xp -eq 320) 'O CSV não exportou recompensa de XP.'
+  Assert-True ($enemyCsvRow.tabela_loot_inimigo -like '*Cinzas Antigas*' -and $enemyCsvRow.tabela_loot_inimigo -like '*Fragmento do Abismo*') 'O CSV não exportou a tabela de loot do inimigo.'
   $enemyUnrealRows = @(Import-Csv -Path (Join-Path $enemyExportFolder 'unreal\GameContent.csv') -Delimiter ',' -Encoding utf8)
   Assert-True ($enemyUnrealRows.Count -eq 1) 'O preset Unreal recebeu inimigo antes da fase final.'
   Assert-True ($enemyUnrealRows[0].DevForgeId -eq $itemResult.item.id) 'O preset Unreal deixou de exportar a arma suportada.'
@@ -509,13 +539,15 @@ try {
   $enemyDuplicate = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content/' + $enemyResult.item.id + '/duplicate')
   Assert-True ($enemyDuplicate.item.type -eq 'enemy') 'A duplicação não preservou o tipo Inimigo.'
   Assert-True ([int]$enemyDuplicate.item.stats.enemyHealth -eq 3400) 'A duplicação não preservou atributos do inimigo.'
-  $enemyCloneUpdate = @{ stats = @{ enemyHealth = 999 } } | ConvertTo-Json -Depth 5 -Compress
+  $enemyCloneUpdate = @{ stats = @{ enemyHealth = 999 }; enemyData = @{ lootDrops = @(@{ name = 'Drop exclusivo da cópia'; chance = 7.5; minQuantity = 3; maxQuantity = 5 }) } } | ConvertTo-Json -Depth 5 -Compress
   Invoke-RestMethod -Method Patch -Uri ($baseUrl + '/api/game-content/' + $enemyDuplicate.item.id) -ContentType 'application/json' -Body $enemyCloneUpdate | Out-Null
   $enemyItemsAfterEdit = Invoke-RestMethod -Uri ($baseUrl + '/api/game-content')
   $originalEnemyAfterEdit = @($enemyItemsAfterEdit.items | Where-Object { $_.id -eq $enemyResult.item.id })[0]
   $enemyCloneAfterEdit = @($enemyItemsAfterEdit.items | Where-Object { $_.id -eq $enemyDuplicate.item.id })[0]
   Assert-True ([int]$originalEnemyAfterEdit.stats.enemyHealth -eq 3400) 'Editar a cópia alterou a vida original.'
   Assert-True ([int]$enemyCloneAfterEdit.stats.enemyHealth -eq 999) 'A vida da cópia não foi atualizada.'
+  Assert-True ($originalEnemyAfterEdit.enemyData.lootDrops[0].name -eq 'Cinzas Antigas') 'Editar o loot da cópia alterou o inimigo original.'
+  Assert-True ($enemyCloneAfterEdit.enemyData.lootDrops.Count -eq 1 -and $enemyCloneAfterEdit.enemyData.lootDrops[0].name -eq 'Drop exclusivo da cópia') 'A tabela de loot da cópia não foi atualizada independentemente.'
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $enemyDuplicate.item.id) | Out-Null
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $enemyResult.item.id) | Out-Null
 
