@@ -1275,8 +1275,13 @@ async function awardInventoryExperience() {
     state.inventoryProfile = { projectId, profile: result.profile, character: result.character };
     state.inventoryProfileEditorDirty = false;
     const gainedLevels = Number(result.award?.levelsGained) || 0;
+    const receivedItems = Array.isArray(result.inventoryRewards) ? result.inventoryRewards : [];
+    if (receivedItems.length) await loadProjectInventory(projectId);
+    const itemSummary = receivedItems.length
+      ? ' Itens recebidos: ' + receivedItems.map(reward => reward.name + ' × ' + reward.quantity).join(', ') + '.'
+      : '';
     toast('+' + Number(result.award?.amount || 0).toLocaleString('pt-BR') + ' XP concedido.' +
-      (gainedLevels > 0 ? ' Você avançou ' + gainedLevels + ' nível(is)!' : ''));
+      (gainedLevels > 0 ? ' Você avançou ' + gainedLevels + ' nível(is)!' : '') + itemSummary);
   } catch (error) {
     toast(error.message, 'error');
   } finally {
@@ -1426,8 +1431,14 @@ function openGameContentDetails(itemId) {
     statRows.map(([label, value]) => '<div><span>' + label + '</span><strong>' + esc(formatGameNumber(value)) + (label.includes('Chance') || label.includes('Resistência') ? '%' : '') + '</strong></div>').join('') +
     '</div></section>' : '';
   const questListMarkup = (label, values) => values?.length ? '<section class="content-detail-section"><h3>' + label + '</h3><ul>' + values.map(value => '<li>' + esc(value) + '</li>').join('') + '</ul></section>' : '';
+  const questRewardItemsMarkup = (questData.rewardItems || []).length
+    ? '<section class="content-detail-section"><h3>Itens concedidos</h3><ul>' + questData.rewardItems.map(reward => {
+        const linked = state.gameContent.find(candidate => candidate.id === reward.itemId && candidate.projectId === item.projectId && candidate.type === 'item');
+        return '<li>' + esc(linked?.name || reward.name || 'Item não encontrado') + ' <span>× ' + esc(formatGameNumber(reward.quantity)) + '</span></li>';
+      }).join('') + '</ul><p class="content-model-help">Os itens entram no inventário quando a recompensa da missão é recebida.</p></section>'
+    : '';
   const questMarkup = item.type === 'quest'
-    ? '<section class="content-detail-section"><h3>Configuração da missão</h3><div class="content-detail-requirements"><span><strong>Nível recomendado</strong> ' + esc(formatGameNumber(questData.recommendedLevel)) + '</span><span><strong>XP</strong> ' + esc(formatGameNumber(questData.experienceReward)) + '</span><span><strong>Moedas</strong> ' + esc(formatGameNumber(questData.currencyReward)) + '</span><span><strong>Repetível</strong> ' + (questData.repeatable ? 'Sim' : 'Não') + '</span></div></section>' + questListMarkup('Objetivos', questData.objectives) + questListMarkup('Pré-requisitos', questData.prerequisites) + questListMarkup('Recompensas', questData.rewards)
+    ? '<section class="content-detail-section"><h3>Configuração da missão</h3><div class="content-detail-requirements"><span><strong>Nível recomendado</strong> ' + esc(formatGameNumber(questData.recommendedLevel)) + '</span><span><strong>XP</strong> ' + esc(formatGameNumber(questData.experienceReward)) + '</span><span><strong>Moedas</strong> ' + esc(formatGameNumber(questData.currencyReward)) + '</span><span><strong>Repetível</strong> ' + (questData.repeatable ? 'Sim' : 'Não') + '</span></div></section>' + questListMarkup('Objetivos', questData.objectives) + questListMarkup('Pré-requisitos', questData.prerequisites) + questListMarkup('Recompensas', questData.rewards) + questRewardItemsMarkup
     : '';
   const lootDrops = Array.isArray(enemyData.lootDrops) ? enemyData.lootDrops : [];
   const enemyLootMarkup = item.type === 'enemy'
@@ -1484,7 +1495,7 @@ function renderGameContent() {
     const visual = item.visual || {};
     const text = [
       item.name, item.description || '', visual.materials || '', visual.colors || '', visual.details || '',
-      (item.questData?.objectives || []).join(' '), (item.questData?.prerequisites || []).join(' '), (item.questData?.rewards || []).join(' '),
+      (item.questData?.objectives || []).join(' '), (item.questData?.prerequisites || []).join(' '), (item.questData?.rewards || []).join(' '), (item.questData?.rewardItems || []).map(reward => reward.name).join(' '),
       item.dialogueData?.speaker || '', item.dialogueData?.text || '', item.dialogueData?.tone || '', item.dialogueData?.trigger || '',
       (item.dialogueData?.conditions || []).join(' '), (item.dialogueData?.choices || []).join(' '),
       item.loreData?.author || '', item.loreData?.era || '', item.loreData?.location || '', item.loreData?.content || '', (item.loreData?.relatedTerms || []).join(' '),
@@ -1653,6 +1664,50 @@ function renderEnemyLootRows(drops = []) {
   }).join('');
 }
 
+function collectQuestRewardItemRows(includeEmpty = false) {
+  return [...$('#content-quest-reward-items').querySelectorAll('[data-quest-reward-row]')]
+    .map(row => ({
+      itemId: row.querySelector('[data-quest-reward-item]').value,
+      quantity: row.querySelector('[data-quest-reward-quantity]').value || '1'
+    }))
+    .filter(reward => includeEmpty || reward.itemId);
+}
+
+function renderQuestRewardItemRows(rewards = []) {
+  const list = $('#content-quest-reward-items');
+  const entries = Array.isArray(rewards) ? rewards.slice(0, 20) : [];
+  const catalog = state.gameContent
+    .filter(entry => entry.type === 'item' && entry.projectId === $('#game-content-project').value)
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  if (!entries.length) {
+    list.innerHTML = '<p class="content-detail-empty">Nenhum item vinculado. Adicione itens do catálogo para concedê-los ao concluir a missão.</p>';
+    return;
+  }
+  list.innerHTML = entries.map(reward => {
+    const linked = catalog.find(entry => entry.id === reward.itemId);
+    const options = catalog.map(entry =>
+      '<option value="' + escapeHtml(entry.id) + '"' + (entry.id === reward.itemId ? ' selected' : '') + '>' +
+      escapeHtml(entry.name) + ' · ' + escapeHtml(CONTENT_LABELS[entry.subtype] || entry.subtype) + '</option>'
+    ).join('');
+    const missing = reward.itemId && !linked
+      ? '<option value="' + escapeHtml(reward.itemId) + '" selected disabled>Item não disponível neste projeto</option>'
+      : '';
+    return '<div class="recipe-item-row" data-quest-reward-row>' +
+      '<label class="field-label">Item da recompensa<select data-quest-reward-item required><option value="">Selecione um item</option>' + options + missing + '</select></label>' +
+      '<label class="field-label">Quantidade<input data-quest-reward-quantity type="number" min="1" max="9999" step="1" required value="' + escapeHtml(reward.quantity ?? 1) + '" /></label>' +
+      '<button class="button button-secondary recipe-item-remove" type="button" data-quest-reward-remove>Remover</button>' +
+    '</div>';
+  }).join('');
+}
+
+function addQuestRewardItemRow() {
+  const rows = collectQuestRewardItemRows(true);
+  if (rows.length >= 20) return toast('Uma missão aceita no máximo 20 itens de recompensa.', 'error');
+  rows.push({ itemId: '', quantity: 1 });
+  renderQuestRewardItemRows(rows);
+  $('#content-quest-reward-items').querySelector('[data-quest-reward-row]:last-child [data-quest-reward-item]')?.focus();
+}
+
 function collectRecipeItemRows(kind, includeEmpty = false) {
   const listId = kind === 'ingredient' ? 'content-recipe-ingredients' : 'content-recipe-outputs';
   return [...$('#' + listId).querySelectorAll('[data-recipe-' + kind + '-row]')]
@@ -1786,6 +1841,7 @@ function openGameContentModal(itemId = null) {
   $('#content-quest-experience-reward').value = questData.experienceReward ?? 0;
   $('#content-quest-currency-reward').value = questData.currencyReward ?? 0;
   $('#content-quest-repeatable').checked = questData.repeatable === true;
+  renderQuestRewardItemRows(questData.rewardItems || []);
   const dialogueData = item?.dialogueData || {};
   $('#content-dialogue-speaker').value = dialogueData.speaker || '';
   $('#content-dialogue-text').value = dialogueData.text || '';
@@ -2209,6 +2265,7 @@ async function saveGameContent(event) {
       objectives: $('#content-quest-objectives').value.split(/\r?\n/).map(line => line.trim()).filter(Boolean),
       prerequisites: $('#content-quest-prerequisites').value.split(/\r?\n/).map(line => line.trim()).filter(Boolean),
       rewards: $('#content-quest-rewards').value.split(/\r?\n/).map(line => line.trim()).filter(Boolean),
+      rewardItems: collectQuestRewardItemRows(),
       recommendedLevel: $('#content-quest-recommended-level').value,
       experienceReward: $('#content-quest-experience-reward').value,
       currencyReward: $('#content-quest-currency-reward').value,
@@ -3288,6 +3345,13 @@ function bindEvents() {
   $('#game-content-empty-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-form').addEventListener('submit', saveGameContent);
   $('#content-enemy-loot-add').addEventListener('click', addEnemyLootRow);
+  $('#content-quest-reward-add').addEventListener('click', addQuestRewardItemRow);
+  $('#content-quest-reward-items').addEventListener('click', event => {
+    const remove = event.target.closest('[data-quest-reward-remove]');
+    if (!remove) return;
+    remove.closest('[data-quest-reward-row]')?.remove();
+    if (!$('#content-quest-reward-items').querySelector('[data-quest-reward-row]')) renderQuestRewardItemRows([]);
+  });
   $('#content-enemy-loot-list').addEventListener('click', event => {
     const removeButton = event.target.closest('[data-enemy-loot-remove]');
     if (!removeButton) return;
@@ -3347,6 +3411,7 @@ function bindEvents() {
   });
   $('#game-content-project').addEventListener('change', () => {
     const previousLootRows = collectEnemyLootRows(true);
+    const previousQuestRewards = collectQuestRewardItemRows(true);
     const previousRecipeIngredients = collectRecipeItemRows('ingredient', true);
     const previousRecipeOutputs = collectRecipeItemRows('output', true);
     const previousRecipeSkill = $('#content-recipe-required-skill').value;
@@ -3355,6 +3420,7 @@ function bindEvents() {
     populateContentModelSelect($('#game-content-project').value);
     populateContentImageSelect($('#game-content-project').value);
     renderEnemyLootRows(previousLootRows);
+    renderQuestRewardItemRows(previousQuestRewards);
     renderRecipeItemRows('ingredient', previousRecipeIngredients);
     renderRecipeItemRows('output', previousRecipeOutputs);
     populateRecipeRequiredSkillSelect(previousRecipeSkill);
