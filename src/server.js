@@ -9,6 +9,7 @@ import { Transform } from 'node:stream';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { writeJsonAtomically } from './store-persistence.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const execFileAsync = promisify(execFile);
@@ -129,9 +130,7 @@ async function readStore() {
 }
 
 async function writeStore(store) {
-  const tempFile = `${DB_FILE}.tmp`;
-  await fsp.writeFile(tempFile, JSON.stringify(store, null, 2), 'utf8');
-  await fsp.rename(tempFile, DB_FILE);
+  await writeJsonAtomically(DB_FILE, store);
 }
 
 function sendJson(res, statusCode, payload) {

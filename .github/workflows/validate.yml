@@ -16,6 +16,8 @@ jobs:
           node-version: 20
       - name: Validate server syntax
         run: node --check src/server.js
+      - name: Test atomic store persistence
+        run: node --test tests/store-persistence.test.js
       - name: Validate workspace syntax
         run: node --check public/app.js
       - uses: actions/setup-python@v5
