@@ -103,7 +103,7 @@ async function ensureStorage() {
   try {
     await fsp.access(DB_FILE);
   } catch {
-    await fsp.writeFile(DB_FILE, JSON.stringify({ projects: [], assets: [], gameContent: [], projectInventories: {}, projectProfiles: {}, craftingHistory: [], atlasConversationId: null }, null, 2));
+    await fsp.writeFile(DB_FILE, JSON.stringify({ projects: [], assets: [], gameContent: [], projectInventories: {}, projectWallets: {}, projectProfiles: {}, craftingHistory: [], atlasConversationId: null }, null, 2));
   }
 }
 
@@ -116,6 +116,12 @@ async function readStore() {
       assets: Array.isArray(parsed.assets) ? parsed.assets : [],
       gameContent: Array.isArray(parsed.gameContent) ? parsed.gameContent : [],
       projectInventories: parsed.projectInventories && typeof parsed.projectInventories === 'object' && !Array.isArray(parsed.projectInventories) ? parsed.projectInventories : {},
+      projectWallets: parsed.projectWallets && typeof parsed.projectWallets === 'object' && !Array.isArray(parsed.projectWallets)
+        ? Object.fromEntries(Object.entries(parsed.projectWallets).map(([projectId, wallet]) => [projectId, {
+            balance: Number.isSafeInteger(wallet?.balance) && wallet.balance >= 0 && wallet.balance <= 999999999 ? wallet.balance : 0,
+            history: Array.isArray(wallet?.history) ? wallet.history.slice(-100) : []
+          }]))
+        : {},
       projectProfiles: parsed.projectProfiles && typeof parsed.projectProfiles === 'object' && !Array.isArray(parsed.projectProfiles) ? parsed.projectProfiles : {},
       craftingHistory: Array.isArray(parsed.craftingHistory) ? parsed.craftingHistory.slice(-500) : [],
       atlasConversationId: typeof parsed.atlasConversationId === 'string' ? parsed.atlasConversationId : null,
@@ -2188,6 +2194,17 @@ async function handleApi(req, res, url) {
     if (sourceType === 'quest' && !repeatableQuest && completedQuestIds.includes(sourceId)) {
       return sendError(res, 409, 'A recompensa desta missão não repetível já foi recebida neste projeto.');
     }
+    const currencyAmount = sourceType === 'quest' ? Number(source.questData?.currencyReward) || 0 : 0;
+    if (!Number.isInteger(currencyAmount) || currencyAmount < 0 || currencyAmount > 10000000) {
+      return sendError(res, 409, 'Esta missão possui uma recompensa de moedas inválida. Corrija a ficha antes de concluir.');
+    }
+    const wallet = store.projectWallets[projectId] && typeof store.projectWallets[projectId] === 'object'
+      ? store.projectWallets[projectId] : { balance: 0, history: [] };
+    const currencyBalanceBefore = Number.isSafeInteger(wallet.balance) && wallet.balance >= 0 ? wallet.balance : 0;
+    const currencyBalanceAfter = currencyBalanceBefore + currencyAmount;
+    if (!Number.isSafeInteger(currencyBalanceAfter) || currencyBalanceAfter > 999999999) {
+      return sendError(res, 409, 'O saldo máximo de moedas do projeto seria ultrapassado por esta recompensa.');
+    }
     const requestedRewards = new Map();
     const questRewardItems = sourceType === 'quest' && Array.isArray(source.questData?.rewardItems) ? source.questData.rewardItems : [];
     for (const reward of questRewardItems) {
@@ -2225,7 +2242,7 @@ async function handleApi(req, res, url) {
     }
     if (level >= 9999) experience = 0;
     const now = new Date().toISOString();
-    const record = { id: randomUUID(), sourceType, sourceId, sourceName: source.name, amount, levelBefore, levelAfter: level, levelsGained, rewardItems: inventoryRewards.map(({ itemId, name, quantity }) => ({ itemId, name, quantity })), createdAt: now };
+    const record = { id: randomUUID(), sourceType, sourceId, sourceName: source.name, amount, levelBefore, levelAfter: level, levelsGained, rewardItems: inventoryRewards.map(({ itemId, name, quantity }) => ({ itemId, name, quantity })), currencyReward: currencyAmount, currencyBalanceAfter, createdAt: now };
     profile.level = level;
     profile.experience = experience;
     profile.totalExperience = totalExperience + amount;
@@ -2240,9 +2257,18 @@ async function handleApi(req, res, url) {
       const inventory = store.projectInventories[projectId] ||= {};
       for (const reward of inventoryRewards) inventory[reward.itemId] = reward.nextQuantity;
     }
+    if (currencyAmount > 0) {
+      wallet.balance = currencyBalanceAfter;
+      wallet.history = [...(Array.isArray(wallet.history) ? wallet.history : []), {
+        id: randomUUID(), type: 'quest_reward', sourceId, sourceName: source.name,
+        amount: currencyAmount, balanceBefore: currencyBalanceBefore, balanceAfter: currencyBalanceAfter, createdAt: now
+      }].slice(-100);
+      store.projectWallets[projectId] = wallet;
+    }
     await writeStore(store);
     return sendJson(res, 200, {
-      ok: true, projectId, award: record, inventoryRewards: record.rewardItems, profile,
+      ok: true, projectId, award: record, inventoryRewards: record.rewardItems,
+      currencyReward: { amount: currencyAmount, balance: currencyBalanceAfter }, profile,
       character: { id: character.id, name: character.name, stats: character.stats || {} },
       nextLevelExperience: level >= 9999 ? 0 : level * 100,
       derivedStats: buildProfileDerivedStats(character, profile)
@@ -2251,6 +2277,7 @@ async function handleApi(req, res, url) {
 
   const projectInventoryMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/inventory$/i);
   const projectInventoryAdjustMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/inventory\/adjust$/i);
+  const projectCurrencyAdjustMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/inventory\/currency\/adjust$/i);
   const projectCraftMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/craft$/i);
 
   if (projectInventoryMatch && req.method === 'GET') {
@@ -2266,7 +2293,40 @@ async function handleApi(req, res, url) {
         ? { itemId, name: item.name, subtype: item.subtype, quantity, stackable: item.itemData?.stackable !== false, maxStack: item.itemData?.maxStack || 99, weight: item.itemData?.weight || 0 }
         : null;
     }).filter(Boolean).sort((a,b) => a.name.localeCompare(b.name, 'pt-BR'));
-    return sendJson(res, 200, { projectId, items, totalEntries: items.length, history: store.craftingHistory.filter(entry => entry.projectId === projectId).slice(-30).reverse() });
+    const wallet = store.projectWallets[projectId] && typeof store.projectWallets[projectId] === 'object' ? store.projectWallets[projectId] : { balance: 0, history: [] };
+    return sendJson(res, 200, {
+      projectId, items, totalEntries: items.length,
+      currencyBalance: Number.isSafeInteger(wallet.balance) && wallet.balance >= 0 ? wallet.balance : 0,
+      currencyHistory: (Array.isArray(wallet.history) ? wallet.history : []).slice(-30).reverse(),
+      history: store.craftingHistory.filter(entry => entry.projectId === projectId).slice(-30).reverse()
+    });
+  }
+
+  if (projectCurrencyAdjustMatch && req.method === 'POST') {
+    let body;
+    try { body = await readJson(req, 8 * 1024); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    const projectId = projectCurrencyAdjustMatch[1];
+    const delta = Number(body.delta);
+    if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 999999) {
+      return sendError(res, 400, 'Informe uma alteração inteira de moedas entre -999.999 e 999.999, diferente de zero.');
+    }
+    const store = await readStore();
+    if (!store.projects.some(entry => entry.id === projectId)) return sendError(res, 404, 'Projeto não encontrado.');
+    const wallet = store.projectWallets[projectId] ||= { balance: 0, history: [] };
+    const balanceBefore = Number.isSafeInteger(wallet.balance) && wallet.balance >= 0 ? wallet.balance : 0;
+    const balanceAfter = balanceBefore + delta;
+    if (balanceAfter < 0) return sendError(res, 409, 'Saldo insuficiente para retirar essa quantidade de moedas.');
+    if (balanceAfter > 999999999) return sendError(res, 409, 'O saldo máximo de moedas é 999.999.999.');
+    const transaction = {
+      id: randomUUID(), type: 'manual_adjustment', sourceName: cleanText(body.note, 120) || 'Ajuste manual',
+      amount: delta, balanceBefore, balanceAfter, createdAt: new Date().toISOString()
+    };
+    wallet.balance = balanceAfter;
+    wallet.history = [...(Array.isArray(wallet.history) ? wallet.history : []), transaction].slice(-100);
+    store.projectWallets[projectId] = wallet;
+    await writeStore(store);
+    return sendJson(res, 200, { projectId, balance: balanceAfter, transaction });
   }
 
   if (projectInventoryAdjustMatch && req.method === 'POST') {
@@ -2749,6 +2809,7 @@ async function handleApi(req, res, url) {
     store.gameContent = store.gameContent.filter(item => item.projectId !== projectId);
     delete store.projectProfiles[projectId];
     delete store.projectInventories[projectId];
+    delete store.projectWallets[projectId];
     store.craftingHistory = store.craftingHistory.filter(entry => entry.projectId !== projectId);
     await writeStore(store);
 
