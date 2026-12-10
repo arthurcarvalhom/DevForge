@@ -28,7 +28,7 @@ const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
 const MAX_PROJECT_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_BACKUP_ARCHIVE_BYTES = MAX_PROJECT_EXPORT_BYTES + 32 * 1024 * 1024;
-const APP_VERSION = '0.5.58';
+const APP_VERSION = '0.5.59';
 let activeApiRequests = 0;
 let backupRestoreLock = false;
 let backupRestoreDrain = null;
@@ -2150,6 +2150,43 @@ async function handleApi(req, res, url) {
     syncGameContentAssetFolders(store, item);
     await writeStore(store);
     return sendJson(res, 201, { item });
+  }
+
+
+  const gameContentDuplicateMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)\/duplicate$/i);
+  if (gameContentDuplicateMatch && req.method === 'POST') {
+    const sourceId = gameContentDuplicateMatch[1];
+    if (activeImageGenerations.has(sourceId) || activeModelGenerations.has(sourceId)) {
+      return sendError(res, 409, 'Este item está sendo processado. Aguarde a geração terminar antes de duplicá-lo.');
+    }
+    const store = await readStore();
+    const source = store.gameContent.find(item => item.id === sourceId);
+    if (!source) return sendError(res, 404, 'Item de jogo não encontrado.');
+
+    const existingNames = new Set(store.gameContent
+      .filter(item => item.projectId === source.projectId)
+      .map(item => String(item.name || '').toLocaleLowerCase('pt-BR')));
+    const baseName = cleanText(source.name, 120);
+    let copyName = '';
+    for (let number = 1; number <= 9999; number += 1) {
+      const suffix = number === 1 ? ' (Cópia)' : ' (Cópia ' + number + ')';
+      copyName = baseName.slice(0, 120 - suffix.length).trimEnd() + suffix;
+      if (!existingNames.has(copyName.toLocaleLowerCase('pt-BR'))) break;
+      copyName = '';
+    }
+    if (!copyName) return sendError(res, 409, 'Não foi possível encontrar um nome disponível para a cópia.');
+
+    let duplicate;
+    try {
+      duplicate = buildGameContentRecord({ ...source, name: copyName }, store);
+    } catch (error) {
+      return sendError(res, error.statusCode || 400, error.message);
+    }
+    store.gameContent.push(duplicate);
+    // Os assets continuam compartilhados por referência. Não movemos suas pastas
+    // para a cópia, evitando alterar a organização do item original.
+    await writeStore(store);
+    return sendJson(res, 201, { item: duplicate, sourceId });
   }
 
   const referenceGenerationMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)\/generate-reference$/i);

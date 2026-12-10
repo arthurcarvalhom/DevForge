@@ -122,6 +122,33 @@ try {
   $itemResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $itemJson
   Assert-True ([bool]$itemResult.item.id) 'O item de Game Content não foi criado.'
 
+
+  $duplicateOne = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content/' + $itemResult.item.id + '/duplicate')
+  Assert-True ([bool]$duplicateOne.item.id) 'A duplicação não criou um identificador.'
+  Assert-True ($duplicateOne.item.id -ne $itemResult.item.id) 'A cópia reutilizou o identificador do item original.'
+  Assert-True ($duplicateOne.item.name -eq 'Espada Export Smoke (Cópia)') 'O nome da primeira cópia está incorreto.'
+  Assert-True ($duplicateOne.item.folderPath -ne $itemResult.item.folderPath) 'A cópia não recebeu uma pasta própria.'
+  Assert-True ([int]$duplicateOne.item.stats.damage -eq 42) 'A cópia não preservou os atributos de gameplay.'
+  Assert-True ($duplicateOne.item.visual.materials -eq 'Aço') 'A cópia não preservou os detalhes visuais.'
+  Assert-True ($duplicateOne.item.linkedAssetId -eq $modelAsset.id) 'A cópia perdeu o vínculo com o modelo.'
+  Assert-True ($duplicateOne.item.linkedImageAssetId -eq $imageAsset.id) 'A cópia perdeu o vínculo com a imagem.'
+  Assert-True ($duplicateOne.item.generationBaseImageAssetId -eq $imageAsset.id) 'A cópia perdeu o vínculo com a imagem-base.'
+
+  $duplicateTwo = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content/' + $itemResult.item.id + '/duplicate')
+  Assert-True ($duplicateTwo.item.name -eq 'Espada Export Smoke (Cópia 2)') 'A duplicação não criou um nome exclusivo para a cópia seguinte.'
+  $cloneUpdate = @{ stats = @{ damage = 55 } } | ConvertTo-Json -Depth 5 -Compress
+  Invoke-RestMethod -Method Patch -Uri ($baseUrl + '/api/game-content/' + $duplicateOne.item.id) -ContentType 'application/json' -Body $cloneUpdate | Out-Null
+  $itemsAfterCloneEdit = Invoke-RestMethod -Uri ($baseUrl + '/api/game-content')
+  $originalAfterCloneEdit = @($itemsAfterCloneEdit.items | Where-Object { $_.id -eq $itemResult.item.id })[0]
+  $cloneAfterEdit = @($itemsAfterCloneEdit.items | Where-Object { $_.id -eq $duplicateOne.item.id })[0]
+  Assert-True ([int]$originalAfterCloneEdit.stats.damage -eq 42) 'Editar a cópia alterou o dano do item original.'
+  Assert-True ([int]$cloneAfterEdit.stats.damage -eq 55) 'A alteração de dano da cópia não foi salva.'
+  Assert-True ($originalAfterCloneEdit.name -eq 'Espada Export Smoke') 'O nome do item original foi alterado durante a duplicação.'
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $duplicateOne.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $duplicateTwo.item.id) | Out-Null
+  $itemsAfterCloneCleanup = Invoke-RestMethod -Uri ($baseUrl + '/api/game-content')
+  Assert-True (@($itemsAfterCloneCleanup.items).Count -eq 1) 'A limpeza das cópias de teste alterou o catálogo original.'
+
   Add-Type -AssemblyName System.IO.Compression.FileSystem
 
   $defaultZip = Join-Path $testRoot 'current-only.zip'
@@ -356,7 +383,7 @@ try {
   $restoredBackupSummary = Invoke-RestMethod -Uri ($baseUrl + '/api/backup/summary')
   Assert-True ([int]$restoredBackupSummary.summary.storageFileCount -eq 5) 'A restauração não recuperou todos os cinco arquivos armazenados.'
 
-  Write-Host 'PASS: restauração de backup, rejeição de ZIP adulterado, metadados PNG/GLB, SHA-256, integridade, ZIP, CSV, binários, vínculos e histórico validados.'
+  Write-Host 'PASS: duplicação independente do Game Content, restauração de backup, rejeição de ZIP adulterado, metadados PNG/GLB, SHA-256, integridade, ZIP, CSV, binários, vínculos e histórico validados.'
 } finally {
   if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
   $env:HOST = $oldHost

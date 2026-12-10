@@ -1286,6 +1286,29 @@ async function saveGameContent(event) {
   }
 }
 
+
+async function duplicateGameContent(itemId) {
+  const item = state.gameContent.find(entry => entry.id === itemId);
+  if (!item) return;
+  const button = $('#game-content-detail-duplicate');
+  button.disabled = true;
+  button.textContent = 'Duplicando...';
+  try {
+    const result = await api('/api/game-content/' + encodeURIComponent(itemId) + '/duplicate', {
+      method: 'POST'
+    });
+    $('#game-content-detail-modal').close();
+    await loadGameContent();
+    openGameContentDetails(result.item.id);
+    toast('Cópia criada: ' + result.item.name + '. Você pode editar os atributos sem alterar o item original.');
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Duplicar item';
+  }
+}
+
 async function deleteGameContent(itemId) {
   const item = state.gameContent.find(entry => entry.id === itemId);
   if (!item || !confirm(`Excluir "${item.name}" do catálogo de conteúdo do jogo?`)) return;
@@ -2269,6 +2292,10 @@ function bindEvents() {
     const itemId = $('#game-content-detail-edit').dataset.contentEdit;
     $('#game-content-detail-modal').close();
     openGameContentModal(itemId);
+  });
+  $('#game-content-detail-duplicate').addEventListener('click', () => {
+    const itemId = $('#game-content-detail-modal').dataset.itemId;
+    duplicateGameContent(itemId);
   });
   $('#game-content-image-item').addEventListener('change', () => {
     syncReferenceImageProviderControls();

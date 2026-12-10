@@ -1,3 +1,11 @@
+# 0.5.59 — 10/12/2026
+
+- Adicionada ação para duplicar armas e armaduras a partir da ficha do Game Content Studio.
+- A cópia recebe novo identificador, nome exclusivo no projeto, pasta virtual própria e timestamps novos.
+- Atributos, requisitos, descrição, detalhes visuais e vínculos com modelo, imagem e imagem-base são copiados.
+- Os arquivos do Asset Manager permanecem compartilhados por referência; duplicar um item não duplica arquivos nem move as pastas do item original.
+- O teste Windows verifica cópias sucessivas, nomes únicos, preservação dos vínculos e independência ao editar atributos da cópia.
+
 # 0.5.58 — 09/12/2026
 
 - Adicionada validação de backup ZIP antes da restauração: estrutura permitida, caminhos seguros, manifesto, tamanho e SHA-256 de todos os arquivos.
