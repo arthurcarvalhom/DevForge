@@ -2363,16 +2363,16 @@ async function handleApi(req, res, url) {
     activeImageGenerations.add(itemId);
     try {
       let body;
-    try { body = await readJson(req, 12 * 1024); }
-    catch (error) { return sendError(res, error.statusCode || 400, error.message, error.code); }
+      try { body = await readJson(req, 12 * 1024); }
+      catch (error) { return sendError(res, error.statusCode || 400, error.message, error.code); }
 
-    const localStatus = await getComfyUIStatus();
-    if (!localStatus.connected) return sendError(res, 503, 'ComfyUI local está fechado ou indisponível. Abra o servidor local na porta 8188.');
-    if (localStatus.checkpointAvailable === false) {
-      return sendError(res, 409, 'O ComfyUI está aberto, mas não encontrou nenhum checkpoint utilizável em models/checkpoints.');
-    }
+      const localStatus = await getComfyUIStatus();
+      if (!localStatus.connected) return sendError(res, 503, 'ComfyUI local está fechado ou indisponível. Abra o servidor local na porta 8188.');
+      if (localStatus.checkpointAvailable === false) {
+        return sendError(res, 409, 'O ComfyUI está aberto, mas não encontrou nenhum checkpoint utilizável em models/checkpoints.');
+      }
 
-    let createdStorageName = null;
+      let createdStorageName = null;
       try {
         const store = await readStore();
         const item = store.gameContent.find(entry => entry.id === itemId);
