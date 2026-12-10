@@ -1,3 +1,12 @@
+# 0.5.69 — 10/12/2026
+
+- Adicionado perfil de personagem persistente por projeto, com personagem jogável ativo, nível configurável e lista de habilidades aprendidas.
+- A API valida os requisitos de nível e atributos-base de cada habilidade antes de permitir que ela seja marcada como aprendida.
+- A fabricação exige nível mínimo e habilidade aprendida quando a receita define esses requisitos; a regra é aplicada no servidor.
+- A prévia informa bloqueios de progressão e desativa a fabricação quando o perfil não atende aos requisitos.
+- O histórico registra personagem e nível usados na operação. Personagens ativos e habilidades aprendidas ficam protegidos contra exclusão ou conversão acidental.
+- Nível é manual; XP e distribuição automática de atributos ainda não estão implementados. Estação física e tempo continuam informativos.
+
 # 0.5.68 — 10/12/2026
 
 - Adicionada janela de Inventário e Fabricação ao Game Content Studio, com seleção de projeto, estoque atual, ajuste manual de quantidades e atalhos de entrada/saída de uma unidade.

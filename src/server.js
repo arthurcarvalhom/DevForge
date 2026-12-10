@@ -28,7 +28,7 @@ const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
 const MAX_PROJECT_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_BACKUP_ARCHIVE_BYTES = MAX_PROJECT_EXPORT_BYTES + 32 * 1024 * 1024;
-const APP_VERSION = '0.5.68';
+const APP_VERSION = '0.5.69';
 let activeApiRequests = 0;
 let backupRestoreLock = false;
 let backupRestoreDrain = null;
@@ -103,7 +103,7 @@ async function ensureStorage() {
   try {
     await fsp.access(DB_FILE);
   } catch {
-    await fsp.writeFile(DB_FILE, JSON.stringify({ projects: [], assets: [], gameContent: [], projectInventories: {}, craftingHistory: [], atlasConversationId: null }, null, 2));
+    await fsp.writeFile(DB_FILE, JSON.stringify({ projects: [], assets: [], gameContent: [], projectInventories: {}, projectProfiles: {}, craftingHistory: [], atlasConversationId: null }, null, 2));
   }
 }
 
@@ -116,6 +116,7 @@ async function readStore() {
       assets: Array.isArray(parsed.assets) ? parsed.assets : [],
       gameContent: Array.isArray(parsed.gameContent) ? parsed.gameContent : [],
       projectInventories: parsed.projectInventories && typeof parsed.projectInventories === 'object' && !Array.isArray(parsed.projectInventories) ? parsed.projectInventories : {},
+      projectProfiles: parsed.projectProfiles && typeof parsed.projectProfiles === 'object' && !Array.isArray(parsed.projectProfiles) ? parsed.projectProfiles : {},
       craftingHistory: Array.isArray(parsed.craftingHistory) ? parsed.craftingHistory.slice(-500) : [],
       atlasConversationId: typeof parsed.atlasConversationId === 'string' ? parsed.atlasConversationId : null,
       atlasTaskConversations: parsed.atlasTaskConversations && typeof parsed.atlasTaskConversations === 'object' && !Array.isArray(parsed.atlasTaskConversations)
@@ -1921,6 +1922,79 @@ async function handleApi(req, res, url) {
 
 
 
+
+  const projectProfileMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/profile$/i);
+  if (projectProfileMatch && ['GET', 'PUT'].includes(req.method)) {
+    const projectId = projectProfileMatch[1];
+    const store = await readStore();
+    if (!store.projects.some(entry => entry.id === projectId)) return sendError(res, 404, 'Projeto não encontrado.');
+
+    if (req.method === 'GET') {
+      const profile = store.projectProfiles[projectId] || null;
+      const character = profile
+        ? store.gameContent.find(item => item.id === profile.characterId && item.projectId === projectId && item.type === 'character' && item.subtype === 'playable')
+        : null;
+      return sendJson(res, 200, {
+        projectId,
+        profile,
+        character: character ? { id: character.id, name: character.name, stats: character.stats || {} } : null
+      });
+    }
+
+    let body;
+    try { body = await readJson(req, 16 * 1024); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    const characterId = cleanText(body.characterId, 64);
+    const character = store.gameContent.find(item =>
+      item.id === characterId && item.projectId === projectId && item.type === 'character' && item.subtype === 'playable'
+    );
+    if (!character) return sendError(res, 400, 'Selecione um personagem jogável cadastrado no mesmo projeto.');
+
+    const level = Number(body.level);
+    if (!Number.isInteger(level) || level < 1 || level > 9999) {
+      return sendError(res, 400, 'O nível do personagem precisa ser um inteiro entre 1 e 9.999.');
+    }
+    if (body.skillIds !== undefined && !Array.isArray(body.skillIds)) {
+      return sendError(res, 400, 'As habilidades aprendidas precisam ser enviadas como uma lista.');
+    }
+    const skillIds = Array.isArray(body.skillIds) ? body.skillIds.map(value => cleanText(value, 64)).filter(Boolean) : [];
+    if (skillIds.length > 100) return sendError(res, 400, 'O perfil aceita até 100 habilidades aprendidas.');
+    if (new Set(skillIds).size !== skillIds.length) return sendError(res, 400, 'Não repita uma habilidade na lista do perfil.');
+
+    const characterStats = character.stats || {};
+    const labels = { level: 'nível', strength: 'força', dexterity: 'destreza', intelligence: 'inteligência' };
+    for (const skillId of skillIds) {
+      const skill = store.gameContent.find(item =>
+        item.id === skillId && item.projectId === projectId && item.type === 'skill'
+      );
+      if (!skill) return sendError(res, 400, 'Uma habilidade selecionada não existe no catálogo deste projeto.');
+      const requirements = skill.requirements || {};
+      const checks = [
+        ['level', level],
+        ['strength', Number(characterStats.strength) || 0],
+        ['dexterity', Number(characterStats.dexterity) || 0],
+        ['intelligence', Number(characterStats.intelligence) || 0]
+      ];
+      const unmet = checks.filter(([key, actual]) => requirements[key] !== null && requirements[key] !== undefined && Number(requirements[key]) > actual);
+      if (unmet.length) {
+        return sendError(res, 409, 'Não é possível aprender ' + skill.name + ': requisito de ' +
+          unmet.map(([key]) => labels[key] + ' ' + requirements[key]).join(', ') + ' não atendido.');
+      }
+    }
+
+    const previous = store.projectProfiles[projectId];
+    const profile = {
+      characterId,
+      level,
+      skillIds,
+      createdAt: previous?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    store.projectProfiles[projectId] = profile;
+    await writeStore(store);
+    return sendJson(res, 200, { projectId, profile, character: { id: character.id, name: character.name, stats: character.stats || {} } });
+  }
+
   const projectInventoryMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/inventory$/i);
   const projectInventoryAdjustMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/inventory\/adjust$/i);
   const projectCraftMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/craft$/i);
@@ -1975,6 +2049,19 @@ async function handleApi(req, res, url) {
     if (!store.projects.some(entry => entry.id === projectId)) return sendError(res, 404, 'Projeto não encontrado.');
     const recipe = store.gameContent.find(entry => entry.id === recipeId && entry.projectId === projectId && entry.type === 'recipe');
     if (!recipe || !recipe.recipeData) return sendError(res, 404, 'Receita não encontrada neste projeto.');
+    const recipeData = recipe.recipeData;
+    const requiresProfile = Number(recipeData.minLevel) > 0 || Boolean(recipeData.requiredSkillId);
+    const profile = store.projectProfiles[projectId] || null;
+    const activeCharacter = profile
+      ? store.gameContent.find(item => item.id === profile.characterId && item.projectId === projectId && item.type === 'character' && item.subtype === 'playable')
+      : null;
+    if (requiresProfile && !activeCharacter) return sendError(res, 409, 'Configure um personagem jogável no perfil do inventário antes de fabricar esta receita.');
+    if (Number(recipeData.minLevel) > 0 && Number(profile?.level || 0) < Number(recipeData.minLevel)) {
+      return sendError(res, 409, 'Nível insuficiente: esta receita exige nível ' + recipeData.minLevel + '. Seu personagem está no nível ' + Number(profile?.level || 0) + '.');
+    }
+    if (recipeData.requiredSkillId && !(profile?.skillIds || []).includes(recipeData.requiredSkillId)) {
+      return sendError(res, 409, 'Habilidade exigida ainda não aprendida: ' + (recipeData.requiredSkillName || 'habilidade da receita') + '.');
+    }
     const inventory = store.projectInventories[projectId] ||= {};
     const required = recipe.recipeData.ingredients.map(line => ({
       itemId: line.itemId, name: line.name, quantity: line.quantity * craftCount,
@@ -1998,6 +2085,7 @@ async function handleApi(req, res, url) {
     }
     const transaction = {
       id: randomUUID(), projectId, recipeId, recipeName: recipe.name, quantity: craftCount,
+      characterId: activeCharacter?.id || null, characterName: activeCharacter?.name || '', characterLevel: profile?.level || null,
       consumed: required.map(({itemId,name,quantity}) => ({itemId,name,quantity})),
       produced: produced.map(({itemId,name,quantity}) => ({itemId,name,quantity})),
       createdAt: new Date().toISOString()
@@ -2405,6 +2493,9 @@ async function handleApi(req, res, url) {
     const [project] = store.projects.splice(projectIndex, 1);
     store.assets = store.assets.filter(asset => asset.projectId !== projectId);
     store.gameContent = store.gameContent.filter(item => item.projectId !== projectId);
+    delete store.projectProfiles[projectId];
+    delete store.projectInventories[projectId];
+    store.craftingHistory = store.craftingHistory.filter(entry => entry.projectId !== projectId);
     await writeStore(store);
 
     await Promise.all(storageNames.map(storageName =>
@@ -3104,9 +3195,36 @@ async function handleApi(req, res, url) {
     if (referencedItem && (updated.type !== 'item' || updated.projectId !== previousItem.projectId)) {
       return sendError(res, 409, 'Este item está sendo usado em loot ou receita. Remova os vínculos antes de mudar seu tipo ou projeto.');
     }
-    const referencedSkill = previousItem.type === 'skill' && store.gameContent.some(entry => entry.type === 'recipe' && entry.recipeData?.requiredSkillId === previousItem.id);
+    const referencedSkill = previousItem.type === 'skill' && (
+      store.gameContent.some(entry => entry.type === 'recipe' && entry.recipeData?.requiredSkillId === previousItem.id) ||
+      (store.projectProfiles[previousItem.projectId]?.skillIds || []).includes(previousItem.id)
+    );
     if (referencedSkill && (updated.type !== 'skill' || updated.projectId !== previousItem.projectId)) {
-      return sendError(res, 409, 'Esta habilidade é exigida por uma receita. Remova o vínculo antes de mudar seu tipo ou projeto.');
+      return sendError(res, 409, 'Esta habilidade é exigida por receita ou está aprendida em um perfil. Remova os vínculos antes de mudar seu tipo ou projeto.');
+    }
+    const activeProfile = previousItem.type === 'character' ? store.projectProfiles[previousItem.projectId] : null;
+    if (activeProfile?.characterId === previousItem.id && (updated.type !== 'character' || updated.subtype !== 'playable' || updated.projectId !== previousItem.projectId)) {
+      return sendError(res, 409, 'Este personagem está ativo no perfil do projeto. Troque o personagem ativo antes de mudar seu tipo ou projeto.');
+    }
+    if (activeProfile?.characterId === previousItem.id && updated.type === 'character') {
+      const checks = [['strength', 'força'], ['dexterity', 'destreza'], ['intelligence', 'inteligência']];
+      for (const skillId of activeProfile.skillIds || []) {
+        const skill = store.gameContent.find(item => item.id === skillId && item.projectId === previousItem.projectId && item.type === 'skill');
+        const unmet = checks.filter(([key]) => Number(skill?.requirements?.[key] || 0) > Number(updated.stats?.[key] || 0));
+        if (unmet.length) return sendError(res, 409, 'Os novos atributos não atendem mais aos requisitos da habilidade ' + (skill?.name || 'aprendida') + '. Atualize o perfil antes de reduzir esses atributos.');
+      }
+    }
+    if (previousItem.type === 'skill' && updated.type === 'skill') {
+      const profile = store.projectProfiles[previousItem.projectId];
+      if ((profile?.skillIds || []).includes(previousItem.id)) {
+        const character = store.gameContent.find(item => item.id === profile.characterId && item.projectId === previousItem.projectId && item.type === 'character');
+        const stats = character?.stats || {};
+        const requirements = updated.requirements || {};
+        const checks = [['level', Number(profile.level) || 1], ['strength', Number(stats.strength) || 0], ['dexterity', Number(stats.dexterity) || 0], ['intelligence', Number(stats.intelligence) || 0]];
+        if (checks.some(([key, actual]) => requirements[key] !== null && requirements[key] !== undefined && Number(requirements[key]) > actual)) {
+          return sendError(res, 409, 'Os novos requisitos desta habilidade não são atendidos pelo perfil atual. Atualize o perfil antes de alterar a ficha.');
+        }
+      }
     }
     if (previousItem.type === 'item' && updated.type === 'item' && updated.name !== previousItem.name) {
       for (const enemy of store.gameContent.filter(entry => entry.type === 'enemy')) {
@@ -3139,8 +3257,11 @@ async function handleApi(req, res, url) {
       (entry.type === 'enemy' && (entry.enemyData?.lootDrops || []).some(drop => drop.itemId === item.id)) ||
       (entry.type === 'recipe' && [...(entry.recipeData?.ingredients || []), ...(entry.recipeData?.outputs || [])].some(line => line.itemId === item.id))
     )) return sendError(res, 409, 'Este item está vinculado ao loot ou a uma receita. Edite os vínculos antes de excluí-lo.');
-    if (item.type === 'skill' && store.gameContent.some(entry => entry.type === 'recipe' && entry.recipeData?.requiredSkillId === item.id)) {
-      return sendError(res, 409, 'Esta habilidade é exigida por uma receita. Edite a receita antes de excluí-la.');
+    if (item.type === 'skill' && (store.gameContent.some(entry => entry.type === 'recipe' && entry.recipeData?.requiredSkillId === item.id) || (store.projectProfiles[item.projectId]?.skillIds || []).includes(item.id))) {
+      return sendError(res, 409, 'Esta habilidade é exigida por receita ou está aprendida em um perfil. Remova os vínculos antes de excluí-la.');
+    }
+    if (item.type === 'character' && store.projectProfiles[item.projectId]?.characterId === item.id) {
+      return sendError(res, 409, 'Este personagem está ativo no perfil do projeto. Escolha outro personagem antes de excluí-lo.');
     }
     const [removedItem] = store.gameContent.splice(index, 1);
     syncGameContentAssetFolders(store, null, removedItem);

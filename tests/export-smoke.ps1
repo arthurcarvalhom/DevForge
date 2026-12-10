@@ -70,7 +70,7 @@ try {
     }
   }
   Assert-True $ready 'O servidor de teste não ficou pronto.'
-  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.68') 'A API não informou a versão 0.5.68.'
+  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.69') 'A API não informou a versão 0.5.69.'
   $workspaceHtml = Get-Content (Join-Path $repoRoot 'public\index.html') -Raw
   $workspaceJs = Get-Content (Join-Path $repoRoot 'public\app.js') -Raw
   Assert-True ($workspaceHtml.Contains('id="game-content-inventory-open"') -and $workspaceHtml.Contains('id="game-content-inventory-modal"')) 'A janela de inventário não está disponível no Game Content Studio.'
@@ -645,6 +645,11 @@ try {
   } | ConvertTo-Json -Depth 8 -Compress)
   $recipeSkill = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body (@{
     projectId = $projectId; type = 'skill'; subtype = 'passive'; name = 'Metalurgia Básica';
+    requirements = @{ level = 2; strength = 8; dexterity = $null; intelligence = $null }
+  } | ConvertTo-Json -Depth 8 -Compress)
+  $profileCharacter = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body (@{
+    projectId = $projectId; type = 'character'; subtype = 'playable'; name = 'Ferreiro de Teste';
+    stats = @{ health = 120; stamina = 100; strength = 10; dexterity = 8; intelligence = 6; defense = 5; movementSpeed = 1 }
   } | ConvertTo-Json -Depth 8 -Compress)
 
   $recipeObject = @{
@@ -661,6 +666,21 @@ try {
   Assert-True ($recipeResult.item.recipeData.ingredients.Count -eq 2 -and $recipeResult.item.recipeData.outputs[0].itemId -eq $recipeOutput.item.id) 'A receita não preservou materiais e resultados vinculados.'
   Assert-True ($recipeResult.item.recipeData.station -eq 'Forja' -and $recipeResult.item.recipeData.requiredSkillId -eq $recipeSkill.item.id -and [double]$recipeResult.item.recipeData.craftingTimeSeconds -eq 4.5) 'A receita não salvou estação, habilidade ou tempo.'
 
+  $profileUrl = $baseUrl + '/api/projects/' + $projectId + '/profile'
+  $emptyProfile = Invoke-RestMethod -Uri $profileUrl
+  Assert-True ($null -eq $emptyProfile.profile) 'Um projeto novo deveria começar sem perfil ativo.'
+  $invalidProfileRejected = $false
+  try {
+    Invoke-RestMethod -Method Put -Uri $profileUrl -ContentType 'application/json' -Body (@{ characterId = $profileCharacter.item.id; level = 1; skillIds = @($recipeSkill.item.id) } | ConvertTo-Json -Depth 8 -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $invalidProfileRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Habilidade acima do nível do perfil deveria retornar HTTP 409.'
+  }
+  Assert-True $invalidProfileRejected 'O perfil aprendeu uma habilidade sem cumprir o nível mínimo.'
+  $profileSaved = Invoke-RestMethod -Method Put -Uri $profileUrl -ContentType 'application/json' -Body (@{ characterId = $profileCharacter.item.id; level = 3; skillIds = @($recipeSkill.item.id) } | ConvertTo-Json -Depth 8 -Compress)
+  Assert-True ($profileSaved.profile.characterId -eq $profileCharacter.item.id -and $profileSaved.profile.level -eq 3 -and $profileSaved.profile.skillIds.Count -eq 1) 'O perfil não salvou personagem, nível e habilidade aprendida.'
+  $profileRead = Invoke-RestMethod -Uri $profileUrl
+  Assert-True ($profileRead.character.name -eq 'Ferreiro de Teste' -and [int]$profileRead.character.stats.strength -eq 10) 'A consulta do perfil não retornou o personagem e seus atributos-base.'
   $inventoryUrl = $baseUrl + '/api/projects/' + $projectId + '/inventory'
   $adjustUrl = $baseUrl + '/api/projects/' + $projectId + '/inventory/adjust'
   $craftUrl = $baseUrl + '/api/projects/' + $projectId + '/craft'
@@ -677,8 +697,28 @@ try {
     Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Fabricação sem materiais deveria retornar HTTP 409.'
   }
   Assert-True $insufficientCraftRejected 'A fabricação ocorreu sem estoque suficiente.'
+  Invoke-RestMethod -Method Put -Uri $profileUrl -ContentType 'application/json' -Body (@{ characterId = $profileCharacter.item.id; level = 3; skillIds = @($recipeSkill.item.id) } | ConvertTo-Json -Depth 8 -Compress) | Out-Null
+  $levelCraftRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri $craftUrl -ContentType 'application/json' -Body (@{ recipeId = $recipeResult.item.id; quantity = 2 } | ConvertTo-Json -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $levelCraftRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Nível abaixo do requisito deveria retornar HTTP 409.'
+  }
+  Assert-True $levelCraftRejected 'A fabricação ignorou o nível mínimo da receita.'
+  Invoke-RestMethod -Method Put -Uri $profileUrl -ContentType 'application/json' -Body (@{ characterId = $profileCharacter.item.id; level = 5; skillIds = @() } | ConvertTo-Json -Depth 8 -Compress) | Out-Null
+  $skillCraftRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri $craftUrl -ContentType 'application/json' -Body (@{ recipeId = $recipeResult.item.id; quantity = 2 } | ConvertTo-Json -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $skillCraftRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Habilidade não aprendida deveria retornar HTTP 409.'
+  }
+  Assert-True $skillCraftRejected 'A fabricação ignorou a habilidade exigida.'
+  Invoke-RestMethod -Method Put -Uri $profileUrl -ContentType 'application/json' -Body (@{ characterId = $profileCharacter.item.id; level = 5; skillIds = @($recipeSkill.item.id) } | ConvertTo-Json -Depth 8 -Compress) | Out-Null
   $craftResult = Invoke-RestMethod -Method Post -Uri $craftUrl -ContentType 'application/json' -Body (@{ recipeId = $recipeResult.item.id; quantity = 2 } | ConvertTo-Json -Compress)
   Assert-True ($craftResult.ok -and $craftResult.transaction.consumed.Count -eq 2 -and $craftResult.transaction.produced[0].quantity -eq 2) 'A fabricação não registrou o consumo e a produção corretos.'
+  Assert-True ($craftResult.transaction.characterId -eq $profileCharacter.item.id -and $craftResult.transaction.characterName -eq 'Ferreiro de Teste' -and $craftResult.transaction.characterLevel -eq 5) 'O histórico não vinculou a fabricação ao perfil usado.'
   $inventoryAfterCraft = Invoke-RestMethod -Uri $inventoryUrl
   $ironAfterCraft = @($inventoryAfterCraft.items | Where-Object { $_.itemId -eq $recipeIngredient.item.id })[0]
   $coalAfterCraft = @($inventoryAfterCraft.items | Where-Object { $_.itemId -eq $recipeSecondIngredient.item.id })[0]
@@ -693,6 +733,7 @@ try {
   }
   Assert-True $noStockRemoval 'O inventário aceitou estoque negativo.'
   Assert-True ($inventoryAfterCraft.history.Count -ge 1) 'O histórico de fabricação não foi persistido.'
+  Invoke-RestMethod -Method Put -Uri $profileUrl -ContentType 'application/json' -Body (@{ characterId = $profileCharacter.item.id; level = 5; skillIds = @() } | ConvertTo-Json -Depth 8 -Compress) | Out-Null
   Invoke-RestMethod -Method Post -Uri $adjustUrl -ContentType 'application/json' -Body (@{ itemId = $recipeIngredient.item.id; delta = -4 } | ConvertTo-Json -Compress) | Out-Null
   Invoke-RestMethod -Method Post -Uri $adjustUrl -ContentType 'application/json' -Body (@{ itemId = $recipeSecondIngredient.item.id; delta = -3 } | ConvertTo-Json -Compress) | Out-Null
   Invoke-RestMethod -Method Post -Uri $adjustUrl -ContentType 'application/json' -Body (@{ itemId = $recipeOutput.item.id; delta = -2 } | ConvertTo-Json -Compress) | Out-Null

@@ -547,3 +547,31 @@
 .inventory-dialog-footer{display:flex;justify-content:flex-end;margin-top:14px}
 @media(max-width:820px){.inventory-toolbar{grid-template-columns:1fr}.inventory-columns{grid-template-columns:1fr}.inventory-history-row{grid-template-columns:1fr}.content-heading-actions{width:100%;justify-content:flex-start}}
 @media(max-width:560px){.inventory-shell{padding:17px 14px}.inventory-summary{grid-template-columns:1fr}.inventory-summary>div{display:flex;align-items:center;justify-content:space-between}.inventory-summary strong{font-size:16px;margin:0}.inventory-adjust-form{grid-template-columns:1fr}.inventory-recipe-groups{grid-template-columns:1fr}.inventory-item-row{grid-template-columns:minmax(0,1fr) auto}.inventory-item-actions{grid-column:1/-1;justify-content:flex-end}.content-heading-actions .button{flex:1}}
+
+
+/* Game Content Studio 0.5.69 — perfil e requisitos de progressão */
+.inventory-profile-panel{margin:0 0 14px;padding:15px;border:1px solid #393650;border-radius:12px;background:linear-gradient(135deg,#201e30,#191e28)}
+.inventory-profile-controls{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(120px,.5fr);gap:12px;align-items:end}
+.inventory-profile-controls .field-label{margin:4px 0 10px;min-width:0}
+.inventory-profile-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:3px 0 12px}
+.inventory-profile-stats>span{display:block;padding:8px 9px;border:1px solid #38364e;border-radius:7px;background:#252638}
+.inventory-profile-stats small,.inventory-profile-stats strong{display:block}
+.inventory-profile-stats small{color:#969bb0;font-size:8px}
+.inventory-profile-stats strong{margin-top:3px;color:#e4e0fa;font:600 14px var(--display)}
+.inventory-profile-skills-heading{display:grid;gap:3px;margin:8px 0}
+.inventory-profile-skills-heading strong{font-size:10px;color:#e1ddf2}
+.inventory-profile-skills-heading small{font-size:8px;color:#8993a8;line-height:1.5}
+.inventory-profile-skills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.inventory-profile-skill{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 9px;border:1px solid #39384f;border-radius:8px;background:#242638;min-width:0}
+.inventory-profile-skill input{accent-color:#a28cff}
+.inventory-profile-skill span{min-width:0}
+.inventory-profile-skill strong,.inventory-profile-skill small{display:block;overflow-wrap:anywhere}
+.inventory-profile-skill strong{font-size:9px;color:#e2e3ef}
+.inventory-profile-skill small{margin-top:2px;color:#8993a8;font-size:8px;line-height:1.4}
+.inventory-profile-skill em{font-size:8px;font-style:normal;color:#a99cf0;white-space:nowrap}
+.inventory-profile-skill.is-locked{opacity:.58}
+.inventory-profile-skill.is-locked em{color:#ff9b9f}
+.inventory-profile-save-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding-top:10px;border-top:1px solid #39364d}
+.inventory-profile-save-row small{font-size:8px;color:#929bb0;line-height:1.5}
+.inventory-profile-save-row button{min-width:130px}
+@media(max-width:650px){.inventory-profile-controls{grid-template-columns:1fr}.inventory-profile-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.inventory-profile-skills{grid-template-columns:1fr}.inventory-profile-save-row{align-items:stretch;flex-direction:column}.inventory-profile-save-row button{width:100%}}

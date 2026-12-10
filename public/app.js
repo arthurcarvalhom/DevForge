@@ -6,6 +6,10 @@ const state = {
   inventoryProjectId: '',
   inventoryBusy: false,
   inventoryLoading: false,
+  inventoryProfile: null,
+  inventoryProfileLoading: false,
+  inventoryProfileBusy: false,
+  inventoryProfileEditorDirty: false,
   editingContentId: null,
   contentSuggestion: null,
   contentGenerationBusy: false,
@@ -832,16 +836,25 @@ function openInventoryModal() {
   select.value = projectId;
   state.inventoryProjectId = projectId;
   state.inventory = null;
+  state.inventoryProfile = null;
+  state.inventoryProfileEditorDirty = false;
   $('#game-content-inventory-modal').showModal();
   renderInventoryPanel();
-  if (projectId) loadProjectInventory(projectId);
+  renderInventoryProfileEditor();
+  if (projectId) {
+    loadProjectInventory(projectId);
+    loadProjectProfile(projectId);
+  }
 }
 
 async function loadProjectInventory(projectId) {
   if (!projectId) {
     state.inventoryProjectId = '';
     state.inventory = null;
+    state.inventoryProfile = null;
+    state.inventoryProfileEditorDirty = false;
     renderInventoryPanel();
+    renderInventoryProfileEditor();
     return;
   }
   state.inventoryProjectId = projectId;
@@ -883,6 +896,7 @@ function renderInventoryPanel() {
   $('#inventory-status').textContent = state.inventoryLoading
     ? 'Atualizando o estoque do projeto...'
     : (project ? 'Estoque salvo localmente neste projeto.' : 'Crie um projeto antes de usar o inventário.');
+  renderInventoryProfileEditor();
 
   itemSelect.innerHTML = items.length
     ? items.map(item => '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.name) + ' · ' + escapeHtml(CONTENT_LABELS[item.subtype] || item.subtype) + '</option>').join('')
@@ -947,6 +961,17 @@ function renderInventoryRecipePreview() {
   const ingredients = recipe.recipeData?.ingredients || [];
   const outputs = recipe.recipeData?.outputs || [];
   const missing = ingredients.filter(line => (stock.get(line.itemId) || 0) < line.quantity * count);
+  const profile = state.inventoryProfile?.projectId === projectId ? state.inventoryProfile.profile : null;
+  const profileCharacter = profile ? state.gameContent.find(item => item.id === profile.characterId && item.projectId === projectId && item.type === 'character' && item.subtype === 'playable') : null;
+  const progressionErrors = [];
+  if ((recipe.recipeData?.minLevel || 0) > 0) {
+    if (!profileCharacter) progressionErrors.push('Configure um personagem jogável no perfil.');
+    else if (Number(profile.level || 0) < Number(recipe.recipeData.minLevel)) progressionErrors.push('Nível ' + recipe.recipeData.minLevel + ' necessário; seu nível é ' + profile.level + '.');
+  }
+  if (recipe.recipeData?.requiredSkillId) {
+    if (!profileCharacter) progressionErrors.push('Selecione e salve um personagem para verificar a habilidade exigida.');
+    else if (!(profile.skillIds || []).includes(recipe.recipeData.requiredSkillId)) progressionErrors.push('Aprenda a habilidade ' + (recipe.recipeData.requiredSkillName || 'exigida') + ' no perfil.');
+  }
   const ingredientMarkup = ingredients.map(line => {
     const available = stock.get(line.itemId) || 0;
     const required = line.quantity * count;
@@ -971,9 +996,137 @@ function renderInventoryRecipePreview() {
       '<div><strong class="inventory-recipe-heading">Você receberá</strong>' + (outputMarkup || '<p class="inventory-empty">Nenhum resultado definido.</p>') + '</div>' +
     '</div>' +
     (info ? '<small class="inventory-recipe-meta">' + info + '</small>' : '') +
-    (data.requiredSkillName || Number(data.minLevel) > 0 || Number(data.craftingTimeSeconds) > 0 ? '<small class="inventory-recipe-meta">Habilidade, nível e tempo são informativos nesta versão; a validação atual usa os materiais e o estoque.</small>' : '') +
+    (data.craftingTimeSeconds > 0 ? '<small class="inventory-recipe-meta">Tempo de fabricação cadastrado: ' + escapeHtml(formatGameNumber(data.craftingTimeSeconds)) + ' s. O tempo ainda é apenas informativo.</small>' : '') +
+    (data.station ? '<small class="inventory-recipe-meta">Estação exigida: ' + escapeHtml(data.station) + '. A validação da estação física será integrada posteriormente.</small>' : '') +
+    (progressionErrors.length ? '<p class="inventory-craft-readiness is-missing">' + progressionErrors.map(escapeHtml).join(' ') + '</p>' : '<p class="inventory-craft-readiness is-ready">Nível e habilidade atendidos.</p>') +
     '<p class="inventory-craft-readiness ' + (missing.length ? 'is-missing' : 'is-ready') + '">' + (missing.length ? 'Faltam materiais para este lote.' : 'Materiais suficientes para fabricar este lote.') + '</p>';
-  $('#inventory-craft-submit').disabled = state.inventoryBusy || !inventory || !ingredients.length || !outputs.length || missing.length > 0;
+  $('#inventory-craft-submit').disabled = state.inventoryBusy || !inventory || !ingredients.length || !outputs.length || missing.length > 0 || progressionErrors.length > 0;
+}
+
+
+async function loadProjectProfile(projectId) {
+  if (!projectId) return;
+  state.inventoryProfileLoading = true;
+  renderInventoryProfileEditor();
+  try {
+    const result = await api('/api/projects/' + encodeURIComponent(projectId) + '/profile');
+    if ($('#inventory-project').value !== projectId) return;
+    state.inventoryProfile = result;
+    state.inventoryProfileEditorDirty = false;
+  } catch (error) {
+    if ($('#inventory-project').value === projectId) {
+      state.inventoryProfile = null;
+      $('#inventory-profile-status').textContent = 'Não foi possível carregar o perfil: ' + error.message;
+      toast('Falha ao carregar perfil: ' + error.message, 'error');
+    }
+  } finally {
+    state.inventoryProfileLoading = false;
+    renderInventoryProfileEditor();
+    renderInventoryRecipePreview();
+  }
+}
+
+function profileSkillRequirements(skill, character, level) {
+  const requirements = skill.requirements || {};
+  const stats = character?.stats || {};
+  const checks = [
+    ['level', 'nível', level],
+    ['strength', 'força', Number(stats.strength) || 0],
+    ['dexterity', 'destreza', Number(stats.dexterity) || 0],
+    ['intelligence', 'inteligência', Number(stats.intelligence) || 0]
+  ];
+  return checks
+    .filter(([key, , actual]) => requirements[key] !== null && requirements[key] !== undefined && Number(requirements[key]) > actual)
+    .map(([key, label]) => label + ' ' + requirements[key]);
+}
+
+function renderInventoryProfileEditor() {
+  const projectId = $('#inventory-project').value;
+  const characters = state.gameContent.filter(item => item.projectId === projectId && item.type === 'character' && item.subtype === 'playable')
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  const skills = state.gameContent.filter(item => item.projectId === projectId && item.type === 'skill')
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  const saved = state.inventoryProfile?.projectId === projectId ? state.inventoryProfile.profile : null;
+  const keepDraft = state.inventoryProfileEditorDirty && Boolean($('#inventory-profile-character').options.length);
+  const oldCharacterId = keepDraft ? $('#inventory-profile-character').value : '';
+  const oldLevel = keepDraft ? $('#inventory-profile-level').value : '';
+  const skillsContainer = $('#inventory-profile-skills');
+  const oldChecked = keepDraft && skillsContainer
+    ? [...skillsContainer.querySelectorAll('[data-profile-skill]:checked')].map(input => input.value)
+    : [];
+  const hasExistingSkillControls = keepDraft && Boolean(skillsContainer?.querySelector('[data-profile-skill]'));
+  const characterId = keepDraft && characters.some(item => item.id === oldCharacterId)
+    ? oldCharacterId
+    : (saved?.characterId || characters[0]?.id || '');
+  const level = keepDraft ? (Number(oldLevel) || 1) : (Number(saved?.level) || 1);
+  const selectedSkills = hasExistingSkillControls ? oldChecked : (saved?.skillIds || []);
+  const character = characters.find(item => item.id === characterId) || null;
+
+  $('#inventory-profile-character').innerHTML = characters.length
+    ? characters.map(item => '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.name) + '</option>').join('')
+    : '<option value="">Cadastre um personagem jogável primeiro</option>';
+  $('#inventory-profile-character').value = characterId;
+  $('#inventory-profile-level').value = level;
+  const stats = character?.stats || {};
+  $('#inventory-profile-stats').innerHTML = character
+    ? [['Força', stats.strength], ['Destreza', stats.dexterity], ['Inteligência', stats.intelligence], ['Vida', stats.health], ['Stamina', stats.stamina]]
+        .map(row => '<span><small>' + row[0] + '</small><strong>' + escapeHtml(formatGameNumber(row[1] || 0)) + '</strong></span>').join('')
+    : '<p class="inventory-empty">Selecione um personagem jogável para usar os atributos-base.</p>';
+
+  skillsContainer.innerHTML = skills.length
+    ? skills.map(skill => {
+        const unmet = character ? profileSkillRequirements(skill, character, level) : ['selecione um personagem'];
+        const eligible = unmet.length === 0;
+        const checked = eligible && selectedSkills.includes(skill.id);
+        const requirementLabels = [
+          skill.requirements?.level ? 'nível ' + skill.requirements.level : '',
+          skill.requirements?.strength ? 'força ' + skill.requirements.strength : '',
+          skill.requirements?.dexterity ? 'destreza ' + skill.requirements.dexterity : '',
+          skill.requirements?.intelligence ? 'inteligência ' + skill.requirements.intelligence : ''
+        ].filter(Boolean).join(' · ');
+        return '<label class="inventory-profile-skill ' + (eligible ? '' : 'is-locked') + '">' +
+          '<input type="checkbox" data-profile-skill value="' + escapeHtml(skill.id) + '" ' + (checked ? 'checked' : '') + ' ' + (eligible ? '' : 'disabled') + ' />' +
+          '<span><strong>' + escapeHtml(skill.name) + '</strong><small>' +
+            escapeHtml(requirementLabels || 'Sem requisitos adicionais') +
+            (eligible ? '' : ' · Bloqueada: ' + escapeHtml(unmet.join(', '))) +
+          '</small></span><em>' + (checked ? 'Aprendida' : (eligible ? 'Disponível' : 'Bloqueada')) + '</em></label>';
+      }).join('')
+    : '<div class="inventory-empty">Cadastre Habilidades / efeitos no Game Content Studio para liberá-las neste perfil.</div>';
+
+  $('#inventory-profile-status').textContent = state.inventoryProfileLoading
+    ? 'Carregando o perfil salvo...'
+    : (saved
+      ? 'Perfil salvo. Altere personagem, nível ou habilidades e salve para aplicar.'
+      : 'Nenhum perfil salvo. Selecione um personagem e salve para ativar os requisitos de progressão.');
+  $('#inventory-profile-save').disabled = state.inventoryProfileLoading || state.inventoryProfileBusy || !character;
+}
+
+async function saveInventoryProfile(event) {
+  event.preventDefault();
+  const projectId = $('#inventory-project').value;
+  const characterId = $('#inventory-profile-character').value;
+  const level = Number($('#inventory-profile-level').value);
+  const skillIds = [...$('#inventory-profile-skills').querySelectorAll('[data-profile-skill]:checked')].map(input => input.value);
+  if (!projectId || !characterId) return toast('Cadastre e selecione um personagem jogável primeiro.', 'error');
+  if (!Number.isInteger(level) || level < 1 || level > 9999) return toast('O nível precisa ser um inteiro entre 1 e 9.999.', 'error');
+  state.inventoryProfileBusy = true;
+  renderInventoryProfileEditor();
+  try {
+    const result = await api('/api/projects/' + encodeURIComponent(projectId) + '/profile', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ characterId, level, skillIds })
+    });
+    state.inventoryProfile = result;
+    state.inventoryProfileEditorDirty = false;
+    toast('Perfil de personagem salvo.');
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    state.inventoryProfileBusy = false;
+    renderInventoryProfileEditor();
+    renderInventoryRecipePreview();
+  }
 }
 
 async function adjustProjectInventory(itemId, delta) {
@@ -2876,7 +3029,18 @@ function bindEvents() {
   $('#backup-restore-button').addEventListener('click', restoreWorkspaceBackup);
   $('#game-content-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-inventory-open').addEventListener('click', openInventoryModal);
-  $('#inventory-project').addEventListener('change', () => loadProjectInventory($('#inventory-project').value));
+  $('#inventory-project').addEventListener('change', () => {
+    const projectId = $('#inventory-project').value;
+    state.inventory = null;
+    state.inventoryProfile = null;
+    state.inventoryProfileEditorDirty = false;
+    loadProjectInventory(projectId);
+    loadProjectProfile(projectId);
+  });
+  $('#inventory-profile-form').addEventListener('submit', saveInventoryProfile);
+  $('#inventory-profile-character').addEventListener('change', () => { state.inventoryProfileEditorDirty = true; renderInventoryProfileEditor(); });
+  $('#inventory-profile-level').addEventListener('input', () => { state.inventoryProfileEditorDirty = true; renderInventoryProfileEditor(); });
+  $('#inventory-profile-skills').addEventListener('change', () => { state.inventoryProfileEditorDirty = true; renderInventoryProfileEditor(); });
   $('#inventory-adjust-form').addEventListener('submit', submitInventoryAdjustment);
   $('#inventory-craft-form').addEventListener('submit', submitInventoryCraft);
   $('#inventory-recipe-select').addEventListener('change', renderInventoryRecipePreview);

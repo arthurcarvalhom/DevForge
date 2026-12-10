@@ -481,6 +481,19 @@
         </div>
       </div>
       <p class="inventory-status" id="inventory-status" aria-live="polite">Selecione um projeto.</p>
+      <section class="inventory-profile-panel">
+        <div class="inventory-panel-heading"><div><h3>Perfil do personagem</h3><p>O personagem ativo define os atributos usados para liberar habilidades e receitas.</p></div><span class="inventory-panel-symbol">♙</span></div>
+        <form id="inventory-profile-form">
+          <div class="inventory-profile-controls">
+            <label class="field-label">Personagem jogável<select id="inventory-profile-character" required><option value="">Cadastre um personagem primeiro</option></select></label>
+            <label class="field-label">Nível atual<input id="inventory-profile-level" type="number" min="1" max="9999" step="1" value="1" required /></label>
+          </div>
+          <div class="inventory-profile-stats" id="inventory-profile-stats"><p class="inventory-empty">Selecione um personagem jogável para usar os atributos-base.</p></div>
+          <div class="inventory-profile-skills-heading"><strong>Habilidades aprendidas</strong><small>Marque somente habilidades cujos requisitos sejam atendidos pelo nível e atributos do personagem.</small></div>
+          <div class="inventory-profile-skills" id="inventory-profile-skills"><div class="inventory-empty">Carregando habilidades...</div></div>
+          <div class="inventory-profile-save-row"><small id="inventory-profile-status" aria-live="polite">Carregando perfil...</small><button class="button button-primary" id="inventory-profile-save" type="submit" disabled>Salvar perfil</button></div>
+        </form>
+      </section>
       <div class="inventory-columns">
         <section class="inventory-panel">
           <div class="inventory-panel-heading"><div><h3>Estoque do projeto</h3><p>Itens cadastrados no catálogo e suas quantidades atuais.</p></div><span class="inventory-panel-symbol">▤</span></div>
@@ -500,7 +513,7 @@
             <div class="inventory-recipe-preview" id="inventory-recipe-preview"><div class="inventory-empty">Selecione uma receita cadastrada.</div></div>
             <button class="button button-primary button-wide" id="inventory-craft-submit" type="submit" disabled>Fabricar</button>
           </form>
-          <small class="inventory-footnote">A fabricação consome ingredientes e adiciona os resultados numa única operação. Estação, habilidade, nível e tempo ainda não bloqueiam a fabricação.</small>
+          <small class="inventory-footnote">A fabricação consome ingredientes e adiciona os resultados numa única operação. Nível e habilidade são validados pelo perfil; a presença da estação e a espera do tempo ainda são etapas futuras.</small>
         </section>
       </div>
       <section class="inventory-history-panel">
