@@ -70,12 +70,14 @@ try {
     }
   }
   Assert-True $ready 'O servidor de teste não ficou pronto.'
-  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.69') 'A API não informou a versão 0.5.69.'
+  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.70') 'A API não informou a versão 0.5.70.'
   $workspaceHtml = Get-Content (Join-Path $repoRoot 'public\index.html') -Raw
   $workspaceJs = Get-Content (Join-Path $repoRoot 'public\app.js') -Raw
   Assert-True ($workspaceHtml.Contains('id="game-content-inventory-open"') -and $workspaceHtml.Contains('id="game-content-inventory-modal"')) 'A janela de inventário não está disponível no Game Content Studio.'
   Assert-True ($workspaceHtml.Contains('id="inventory-adjust-form"') -and $workspaceHtml.Contains('id="inventory-craft-form"') -and $workspaceHtml.Contains('id="inventory-history"')) 'Os controles de estoque, fabricação ou histórico não foram incluídos.'
   Assert-True ($workspaceJs.Contains('/inventory/adjust') -and $workspaceJs.Contains('/craft') -and $workspaceJs.Contains('data-inventory-adjust')) 'A interface não está conectada às operações de estoque e fabricação.'
+  Assert-True ($workspaceHtml.Contains('id="inventory-xp-source"') -and $workspaceHtml.Contains('id="inventory-profile-xp-progress"') -and $workspaceHtml.Contains('id="inventory-xp-award"')) 'Os controles visuais de experiência não foram incluídos.'
+  Assert-True ($workspaceJs.Contains('/profile/experience') -and $workspaceJs.Contains('awardInventoryExperience')) 'A interface não está conectada à concessão de experiência.'
 
   $projectJson = @{ name = 'Export Smoke'; description = 'Projeto temporário para validar o ZIP.' } | ConvertTo-Json -Compress
   $projectResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/projects') -ContentType 'application/json' -Body $projectJson
@@ -651,6 +653,14 @@ try {
     projectId = $projectId; type = 'character'; subtype = 'playable'; name = 'Ferreiro de Teste';
     stats = @{ health = 120; stamina = 100; strength = 10; dexterity = 8; intelligence = 6; defense = 5; movementSpeed = 1 }
   } | ConvertTo-Json -Depth 8 -Compress)
+  $xpEnemy = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body (@{
+    projectId = $projectId; type = 'enemy'; subtype = 'beast'; name = 'Lobo de Teste';
+    stats = @{ enemyHealth = 80; enemyDamage = 10; enemyAttackSpeed = 1; enemyDefense = 0; enemyMovementSpeed = 1; detectionRange = 500; attackRange = 100; xpReward = 200 }
+  } | ConvertTo-Json -Depth 8 -Compress)
+  $xpQuest = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body (@{
+    projectId = $projectId; type = 'quest'; subtype = 'side'; name = 'Entrega de Teste';
+    questData = @{ objectives = @('Entregar o relatório'); prerequisites = @(); rewards = @(); recommendedLevel = 1; experienceReward = 250; currencyReward = 0; repeatable = $false }
+  } | ConvertTo-Json -Depth 8 -Compress)
 
   $recipeObject = @{
     projectId = $projectId; type = 'recipe'; subtype = 'smithing'; name = 'Fundir Barra de Ferro';
@@ -684,6 +694,28 @@ try {
   $inventoryUrl = $baseUrl + '/api/projects/' + $projectId + '/inventory'
   $adjustUrl = $baseUrl + '/api/projects/' + $projectId + '/inventory/adjust'
   $craftUrl = $baseUrl + '/api/projects/' + $projectId + '/craft'
+
+  $experienceUrl = $baseUrl + '/api/projects/' + $projectId + '/profile/experience'
+  $questAward = Invoke-RestMethod -Method Post -Uri $experienceUrl -ContentType 'application/json' -Body (@{ sourceType = 'quest'; sourceId = $xpQuest.item.id } | ConvertTo-Json -Compress)
+  Assert-True ($questAward.award.amount -eq 250 -and $questAward.profile.level -eq 3 -and $questAward.profile.experience -eq 250) 'A recompensa da missão não adicionou o XP esperado.'
+  $duplicateQuestAwardRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri $experienceUrl -ContentType 'application/json' -Body (@{ sourceType = 'quest'; sourceId = $xpQuest.item.id } | ConvertTo-Json -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $duplicateQuestAwardRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Missão não repetível concluída deveria retornar HTTP 409 na segunda recompensa.'
+  }
+  Assert-True $duplicateQuestAwardRejected 'A missão não repetível concedeu XP mais de uma vez.'
+  $enemyAwardOne = Invoke-RestMethod -Method Post -Uri $experienceUrl -ContentType 'application/json' -Body (@{ sourceType = 'enemy'; sourceId = $xpEnemy.item.id } | ConvertTo-Json -Compress)
+  Assert-True ($enemyAwardOne.award.amount -eq 200 -and $enemyAwardOne.profile.level -eq 4 -and $enemyAwardOne.profile.experience -eq 150 -and $enemyAwardOne.award.levelsGained -eq 1) 'O primeiro inimigo não fez o personagem avançar ao nível 4 com XP excedente correto.'
+  $enemyAwardTwo = Invoke-RestMethod -Method Post -Uri $experienceUrl -ContentType 'application/json' -Body (@{ sourceType = 'enemy'; sourceId = $xpEnemy.item.id } | ConvertTo-Json -Compress)
+  Assert-True ($enemyAwardTwo.profile.level -eq 4 -and $enemyAwardTwo.profile.experience -eq 350) 'O acúmulo de XP no nível 4 está incorreto.'
+  $enemyAwardThree = Invoke-RestMethod -Method Post -Uri $experienceUrl -ContentType 'application/json' -Body (@{ sourceType = 'enemy'; sourceId = $xpEnemy.item.id } | ConvertTo-Json -Compress)
+  Assert-True ($enemyAwardThree.profile.level -eq 5 -and $enemyAwardThree.profile.experience -eq 150 -and $enemyAwardThree.award.levelsGained -eq 1) 'O personagem não evoluiu automaticamente ao nível 5.'
+  $profileAfterExperience = Invoke-RestMethod -Uri $profileUrl
+  Assert-True ($profileAfterExperience.profile.totalExperience -eq 850 -and $profileAfterExperience.profile.experienceHistory.Count -eq 4 -and $profileAfterExperience.profile.completedQuestIds.Count -eq 1) 'O total de XP, histórico ou registro de missão concluída não foi salvo.'
+
+
   $stockIron = Invoke-RestMethod -Method Post -Uri $adjustUrl -ContentType 'application/json' -Body (@{ itemId = $recipeIngredient.item.id; delta = 10 } | ConvertTo-Json -Compress)
   $stockCoal = Invoke-RestMethod -Method Post -Uri $adjustUrl -ContentType 'application/json' -Body (@{ itemId = $recipeSecondIngredient.item.id; delta = 5 } | ConvertTo-Json -Compress)
   Assert-True ($stockIron.quantity -eq 10 -and $stockCoal.quantity -eq 5) 'O ajuste de estoque não atualizou as quantidades.'

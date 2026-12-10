@@ -10,6 +10,7 @@ const state = {
   inventoryProfileLoading: false,
   inventoryProfileBusy: false,
   inventoryProfileEditorDirty: false,
+  inventoryExperienceBusy: false,
   editingContentId: null,
   contentSuggestion: null,
   contentGenerationBusy: false,
@@ -1093,6 +1094,53 @@ function renderInventoryProfileEditor() {
       }).join('')
     : '<div class="inventory-empty">Cadastre Habilidades / efeitos no Game Content Studio para liberá-las neste perfil.</div>';
 
+  const completedQuestIds = saved?.completedQuestIds || [];
+  const xpSources = state.gameContent.filter(item => item.projectId === projectId &&
+    ((item.type === 'enemy' && Number(item.stats?.xpReward) > 0) ||
+     (item.type === 'quest' && Number(item.questData?.experienceReward) > 0)))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  const selectedXpSource = $('#inventory-xp-source').value;
+  $('#inventory-xp-source').innerHTML = xpSources.length
+    ? xpSources.map(item => {
+        const isQuest = item.type === 'quest';
+        const amount = isQuest ? Number(item.questData.experienceReward) : Number(item.stats.xpReward);
+        const completed = isQuest && item.questData?.repeatable !== true && completedQuestIds.includes(item.id);
+        return '<option value="' + item.type + ':' + escapeHtml(item.id) + '" ' + (completed ? 'disabled' : '') + '>' +
+          escapeHtml(item.name) + ' · +' + amount.toLocaleString('pt-BR') + ' XP' +
+          (completed ? ' · recompensa recebida' : (isQuest && item.questData?.repeatable === true ? ' · repetível' : '')) +
+        '</option>';
+      }).join('')
+    : '<option value="">Cadastre um inimigo ou missão com XP</option>';
+  if ([...$('#inventory-xp-source').options].some(option => option.value === selectedXpSource && !option.disabled)) {
+    $('#inventory-xp-source').value = selectedXpSource;
+  }
+  const experience = Math.max(0, Number(saved?.experience) || 0);
+  const totalExperience = Math.max(0, Number(saved?.totalExperience) || 0);
+  const xpNeeded = saved && Number(saved.level) < 9999 ? Number(saved.level) * 100 : 0;
+  const percent = xpNeeded > 0 ? Math.max(0, Math.min(100, experience / xpNeeded * 100)) : (saved ? 100 : 0);
+  $('#inventory-profile-xp-level').textContent = saved ? 'Nível ' + saved.level : 'Sem perfil';
+  $('#inventory-profile-xp-value').textContent = saved
+    ? (Number(saved.level) >= 9999 ? 'Nível máximo' : experience.toLocaleString('pt-BR') + ' / ' + xpNeeded.toLocaleString('pt-BR') + ' XP')
+    : 'Salve o perfil para iniciar';
+  $('#inventory-profile-xp-progress').style.width = percent + '%';
+  $('#inventory-profile-xp-progress').parentElement.setAttribute('aria-valuenow', String(Math.round(percent)));
+  $('#inventory-profile-xp-total').textContent = totalExperience.toLocaleString('pt-BR') + ' XP total';
+  const xpHistory = Array.isArray(saved?.experienceHistory) ? saved.experienceHistory.slice(-5).reverse() : [];
+  $('#inventory-profile-xp-history').innerHTML = xpHistory.length
+    ? xpHistory.map(entry => {
+        const date = new Date(entry.createdAt);
+        const dateLabel = Number.isNaN(date.getTime()) ? 'Data não disponível' :
+          new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(date);
+        return '<div class="inventory-xp-history-row"><span><strong>' + escapeHtml(entry.sourceName || 'Recompensa') + '</strong><small>' +
+          (entry.sourceType === 'quest' ? 'Missão' : 'Inimigo') + ' · ' + dateLabel +
+        '</small></span><span>+' + Number(entry.amount).toLocaleString('pt-BR') + ' XP' +
+          (entry.levelsGained > 0 ? ' · +' + entry.levelsGained + ' nível(is)' : '') +
+        '</span></div>';
+      }).join('')
+    : '<div class="inventory-empty">As recompensas de XP aparecerão aqui.</div>';
+  $('#inventory-xp-award').disabled = !saved || state.inventoryProfileEditorDirty || state.inventoryExperienceBusy ||
+    !xpSources.some(item => !(item.type === 'quest' && item.questData?.repeatable !== true && completedQuestIds.includes(item.id)));
+
   $('#inventory-profile-status').textContent = state.inventoryProfileLoading
     ? 'Carregando o perfil salvo...'
     : (saved
@@ -1124,6 +1172,35 @@ async function saveInventoryProfile(event) {
     toast(error.message, 'error');
   } finally {
     state.inventoryProfileBusy = false;
+    renderInventoryProfileEditor();
+    renderInventoryRecipePreview();
+  }
+}
+
+
+async function awardInventoryExperience() {
+  const projectId = $('#inventory-project').value;
+  if (state.inventoryProfileEditorDirty) return toast('Salve o perfil antes de conceder XP.', 'error');
+  const selected = $('#inventory-xp-source').value;
+  const separator = selected.indexOf(':');
+  if (!projectId || separator <= 0) return toast('Selecione um inimigo ou missão com recompensa de XP.', 'error');
+  state.inventoryExperienceBusy = true;
+  renderInventoryProfileEditor();
+  try {
+    const result = await api('/api/projects/' + encodeURIComponent(projectId) + '/profile/experience', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sourceType: selected.slice(0, separator), sourceId: selected.slice(separator + 1) })
+    });
+    state.inventoryProfile = { projectId, profile: result.profile, character: result.character };
+    state.inventoryProfileEditorDirty = false;
+    const gainedLevels = Number(result.award?.levelsGained) || 0;
+    toast('+' + Number(result.award?.amount || 0).toLocaleString('pt-BR') + ' XP concedido.' +
+      (gainedLevels > 0 ? ' Você avançou ' + gainedLevels + ' nível(is)!' : ''));
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    state.inventoryExperienceBusy = false;
     renderInventoryProfileEditor();
     renderInventoryRecipePreview();
   }
@@ -3038,6 +3115,10 @@ function bindEvents() {
     loadProjectProfile(projectId);
   });
   $('#inventory-profile-form').addEventListener('submit', saveInventoryProfile);
+  $('#inventory-xp-award').addEventListener('click', awardInventoryExperience);
+  $('#inventory-xp-source').addEventListener('change', () => {
+    $('#inventory-xp-award').disabled = !state.inventoryProfile?.profile || state.inventoryProfileEditorDirty || state.inventoryExperienceBusy || !$('#inventory-xp-source').value;
+  });
   $('#inventory-profile-character').addEventListener('change', () => { state.inventoryProfileEditorDirty = true; renderInventoryProfileEditor(); });
   $('#inventory-profile-level').addEventListener('change', () => { state.inventoryProfileEditorDirty = true; renderInventoryProfileEditor(); });
   $('#inventory-profile-skills').addEventListener('change', () => { state.inventoryProfileEditorDirty = true; renderInventoryProfileEditor(); });

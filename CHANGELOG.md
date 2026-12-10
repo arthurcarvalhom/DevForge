@@ -1,3 +1,12 @@
+# 0.5.70 — 10/12/2026
+
+- Adicionado endpoint para conceder XP a partir de inimigos derrotados e missões concluídas, usando `xpReward` e `experienceReward`.
+- Progressão automática: cada próximo nível exige nível atual × 100 XP; o excedente é transportado para o próximo nível, até o limite 9.999.
+- Perfil armazena XP parcial, XP total, histórico recente e IDs de missões não repetíveis já recompensadas.
+- Missões não repetíveis não concedem a recompensa duas vezes; missões repetíveis e inimigos podem conceder XP em novas ocorrências.
+- Interface mostra barra de progresso, XP total e histórico e inclui simulação de recompensas antes da ligação com eventos da Unreal.
+- Alterar o nível manualmente continua disponível para testes e reinicia o XP parcial quando o personagem ou nível é trocado.
+
 # 0.5.69 — 10/12/2026
 
 - Adicionado perfil de personagem persistente por projeto, com personagem jogável ativo, nível configurável e lista de habilidades aprendidas.

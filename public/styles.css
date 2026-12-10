@@ -575,3 +575,26 @@
 .inventory-profile-save-row small{font-size:8px;color:#929bb0;line-height:1.5}
 .inventory-profile-save-row button{min-width:130px}
 @media(max-width:650px){.inventory-profile-controls{grid-template-columns:1fr}.inventory-profile-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.inventory-profile-skills{grid-template-columns:1fr}.inventory-profile-save-row{align-items:stretch;flex-direction:column}.inventory-profile-save-row button{width:100%}}
+
+
+/* Game Content Studio 0.5.70 — experiência e evolução */
+.inventory-xp-panel{margin-top:13px;padding:13px;border:1px solid #3a3852;border-radius:10px;background:#1c2030}
+.inventory-xp-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.inventory-xp-heading>div strong,.inventory-xp-heading>div small{display:block}
+.inventory-xp-heading>div strong{font-size:10px;color:#e4e0f6}
+.inventory-xp-heading>div small{margin-top:3px;color:#9099ad;font-size:8px}
+.inventory-xp-heading>strong{font:600 12px var(--display);color:#c7baff;text-align:right}
+.inventory-xp-track{height:9px;margin-top:10px;border:1px solid #3b3b55;border-radius:99px;background:#11151f;overflow:hidden}
+.inventory-xp-track span{display:block;width:0;height:100%;border-radius:99px;background:linear-gradient(90deg,#7862e7,#b6a6ff);transition:width .2s}
+.inventory-xp-total{margin-top:5px;text-align:right;color:#747f96;font-size:8px}
+.inventory-xp-award-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:12px}
+.inventory-xp-award-controls .field-label{min-width:0;margin:5px 0}
+.inventory-xp-award-controls button{min-width:132px;margin-bottom:5px}
+.inventory-xp-history{display:grid;gap:6px;margin-top:10px;padding-top:9px;border-top:1px solid #35364a}
+.inventory-xp-history-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 8px;border:1px solid #33364a;border-radius:7px;background:#222638}
+.inventory-xp-history-row>span:first-child{min-width:0}
+.inventory-xp-history-row strong,.inventory-xp-history-row small{display:block;overflow-wrap:anywhere}
+.inventory-xp-history-row strong{font-size:8px;color:#dce0ed}
+.inventory-xp-history-row small{margin-top:2px;font-size:7px;color:#818ba2}
+.inventory-xp-history-row>span:last-child{white-space:nowrap;color:#b7a8ff;font-size:8px;font-weight:700;text-align:right}
+@media(max-width:560px){.inventory-xp-heading{flex-direction:column}.inventory-xp-heading>strong{text-align:left}.inventory-xp-award-controls{grid-template-columns:1fr}.inventory-xp-award-controls button{width:100%}}

@@ -28,7 +28,7 @@ const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
 const MAX_PROJECT_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_BACKUP_ARCHIVE_BYTES = MAX_PROJECT_EXPORT_BYTES + 32 * 1024 * 1024;
-const APP_VERSION = '0.5.69';
+const APP_VERSION = '0.5.70';
 let activeApiRequests = 0;
 let backupRestoreLock = false;
 let backupRestoreDrain = null;
@@ -1982,17 +1982,74 @@ async function handleApi(req, res, url) {
       }
     }
 
-    const previous = store.projectProfiles[projectId];
+    const previous = store.projectProfiles[projectId] || {};
+    const previousLevel = Number(previous.level) || 1;
+    const preservePartialExperience = level === previousLevel && characterId === previous.characterId;
     const profile = {
       characterId,
       level,
       skillIds,
-      createdAt: previous?.createdAt || new Date().toISOString(),
+      experience: preservePartialExperience ? Math.max(0, Math.floor(Number(previous.experience) || 0)) : 0,
+      totalExperience: Math.max(0, Math.floor(Number(previous.totalExperience) || 0)),
+      experienceHistory: Array.isArray(previous.experienceHistory) ? previous.experienceHistory.slice(-30) : [],
+      completedQuestIds: Array.isArray(previous.completedQuestIds) ? [...new Set(previous.completedQuestIds.filter(value => typeof value === 'string'))] : [],
+      createdAt: previous.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
     store.projectProfiles[projectId] = profile;
     await writeStore(store);
     return sendJson(res, 200, { projectId, profile, character: { id: character.id, name: character.name, stats: character.stats || {} } });
+  }
+
+
+  const projectProfileExperienceMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/profile\/experience$/i);
+  if (projectProfileExperienceMatch && req.method === 'POST') {
+    let body;
+    try { body = await readJson(req, 8 * 1024); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    const projectId = projectProfileExperienceMatch[1];
+    const sourceType = cleanText(body.sourceType, 20);
+    const sourceId = cleanText(body.sourceId, 64);
+    if (!['enemy', 'quest'].includes(sourceType) || !sourceId) return sendError(res, 400, 'Selecione uma fonte válida de experiência: inimigo ou missão.');
+    const store = await readStore();
+    if (!store.projects.some(entry => entry.id === projectId)) return sendError(res, 404, 'Projeto não encontrado.');
+    const profile = store.projectProfiles[projectId];
+    if (!profile) return sendError(res, 409, 'Configure e salve um perfil de personagem antes de conceder experiência.');
+    const character = store.gameContent.find(item => item.id === profile.characterId && item.projectId === projectId && item.type === 'character' && item.subtype === 'playable');
+    if (!character) return sendError(res, 409, 'O personagem ativo do perfil não está mais disponível. Atualize o perfil antes de conceder XP.');
+    const source = store.gameContent.find(item => item.id === sourceId && item.projectId === projectId && item.type === sourceType);
+    if (!source) return sendError(res, 404, sourceType === 'enemy' ? 'Inimigo não encontrado neste projeto.' : 'Missão não encontrada neste projeto.');
+    const amount = sourceType === 'enemy' ? Number(source.stats?.xpReward) || 0 : Number(source.questData?.experienceReward) || 0;
+    if (!Number.isInteger(amount) || amount < 1 || amount > 10000000) {
+      return sendError(res, 409, sourceType === 'enemy' ? 'Este inimigo não possui uma recompensa de XP válida.' : 'Esta missão não possui uma recompensa de XP válida.');
+    }
+    const repeatableQuest = sourceType === 'quest' && source.questData?.repeatable === true;
+    const completedQuestIds = Array.isArray(profile.completedQuestIds) ? profile.completedQuestIds : [];
+    if (sourceType === 'quest' && !repeatableQuest && completedQuestIds.includes(sourceId)) {
+      return sendError(res, 409, 'A recompensa desta missão não repetível já foi recebida neste projeto.');
+    }
+    const totalExperience = Math.max(0, Math.floor(Number(profile.totalExperience) || 0));
+    if (totalExperience + amount > 999999999) return sendError(res, 409, 'O limite total de experiência deste perfil foi alcançado.');
+    const levelBefore = Math.max(1, Math.min(9999, Math.floor(Number(profile.level) || 1)));
+    let level = levelBefore;
+    let experience = Math.max(0, Math.floor(Number(profile.experience) || 0)) + amount;
+    let levelsGained = 0;
+    while (level < 9999 && experience >= level * 100) {
+      experience -= level * 100;
+      level += 1;
+      levelsGained += 1;
+    }
+    if (level >= 9999) experience = 0;
+    const now = new Date().toISOString();
+    const record = { id: randomUUID(), sourceType, sourceId, sourceName: source.name, amount, levelBefore, levelAfter: level, levelsGained, createdAt: now };
+    profile.level = level;
+    profile.experience = experience;
+    profile.totalExperience = totalExperience + amount;
+    profile.experienceHistory = [...(Array.isArray(profile.experienceHistory) ? profile.experienceHistory : []), record].slice(-30);
+    profile.completedQuestIds = sourceType === 'quest' && !repeatableQuest ? [...new Set([...completedQuestIds, sourceId])] : completedQuestIds;
+    profile.updatedAt = now;
+    await writeStore(store);
+    return sendJson(res, 200, { ok: true, projectId, award: record, profile, character: { id: character.id, name: character.name, stats: character.stats || {} }, nextLevelExperience: level >= 9999 ? 0 : level * 100 });
   }
 
   const projectInventoryMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/inventory$/i);
