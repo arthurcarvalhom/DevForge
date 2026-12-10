@@ -1,3 +1,10 @@
+# 0.5.67 — 10/12/2026
+
+- Adicionado mapa gráfico do Dialogue Studio com nós de fala, setas de ramificação, destinos e finais de conversa.
+- O mapa acompanha alterações de participantes, falas e destinos em tempo real; clicar em um nó leva ao cartão correspondente.
+- Ciclos, destinos repetidos, falas sem escolhas e finais explícitos são representados sem mudar o formato JSON ou a exportação CSV.
+- A visualização é complementar ao editor em cartões e mantém os limites atuais de até 40 falas e 8 escolhas por fala.
+
 # 0.5.66 — 10/12/2026
 
 - O Dialogue Studio agora possui um construtor visual em cartões: participantes, fala inicial, personagens, texto de cada fala e escolhas são editados por campos próprios.

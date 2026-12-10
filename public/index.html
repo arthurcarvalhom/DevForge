@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101218" />
-  <meta name="devforge-version" content="0.5.66" />
+  <meta name="devforge-version" content="0.5.67" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.66" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.66-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.67" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.67-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -32,7 +32,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.66</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.67</span></div>
       </div>
     </aside>
 
@@ -238,7 +238,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.5.66</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.5.67</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -433,6 +433,11 @@
       <section id="dialogue-data-fields" class="content-stat-fields hidden">
         <div class="detail-section-heading"><strong>Construtor visual de diálogos</strong><span>Falas, escolhas e ramificações</span></div>
         <p class="content-model-help">Monte a conversa por etapas. Cada cartão representa uma fala; as escolhas indicam para qual fala a conversa continua. Uma escolha sem destino encerra o diálogo.</p>
+        <details class="dialogue-flow-panel" open>
+          <summary><strong>Mapa visual da conversa</strong><span>Ramificações e destinos em tempo real</span></summary>
+          <p class="dialogue-flow-help">As setas mostram os destinos das escolhas; FIM indica que a conversa termina. Clique em um nó para localizar sua fala no editor abaixo.</p>
+          <div class="dialogue-flow-scroll" id="content-dialogue-flow" aria-label="Mapa visual do fluxo de diálogo"></div>
+        </details>
         <div class="dialogue-editor-toolbar">
           <label class="field-label">Participantes <span class="optional">um nome por linha · até 12</span>
             <textarea id="content-dialogue-participants" rows="3" maxlength="1000" placeholder="Guarda&#10;Jogador"></textarea>
@@ -530,6 +535,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.66-ui" defer></script>
+  <script src="/app.js?v=0.5.67-ui" defer></script>
 </body>
 </html>
