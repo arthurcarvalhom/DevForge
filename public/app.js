@@ -1199,7 +1199,7 @@ function normalizeContentSuggestion(raw, type, subtype) {
       participants: (Array.isArray(rawDialogueData.participants) ? rawDialogueData.participants : []).slice(0, 12).map(value => txt(value, 80)).filter(Boolean),
       nodes: (Array.isArray(rawDialogueData.nodes) ? rawDialogueData.nodes : []).slice(0, 40).map(node => ({ id: txt(node?.id, 40), speaker: txt(node?.speaker, 80), text: txt(node?.text, 4000), choices: (Array.isArray(node?.choices) ? node.choices : []).slice(0, 8).map(choice => ({ text: txt(choice?.text, 240), nextNodeId: choice?.nextNodeId ? txt(choice.nextNodeId, 40) : null })) }))
     } : null,
-    stats: ['quest', 'lore'].includes(type) ? {} : type === 'weapon'
+    stats: ['quest', 'lore', 'dialogue'].includes(type) ? {} : type === 'weapon'
       ? { damage: num(stats.damage, 0, 100000), attackSpeed: num(stats.attackSpeed, 1, 100), range: num(stats.range, 1, 100000), weight: num(stats.weight, 0, 100000), criticalChance: num(stats.criticalChance, 0, 100) }
       : type === 'character'
         ? { health: num(stats.health, 100, 100000), stamina: num(stats.stamina, 100, 100000), strength: num(stats.strength, 10, 9999), dexterity: num(stats.dexterity, 0, 9999), intelligence: num(stats.intelligence, 10, 9999), defense: num(stats.defense, 0, 100000), movementSpeed: num(stats.movementSpeed, 1, 100) }
@@ -1405,6 +1405,9 @@ function applyContentSuggestion() {
     $('#content-lore-related').value = (loreData.relatedEntries || []).join('\n');
     $('#content-lore-tags').value = (loreData.tags || []).join('\n');
     $('#game-content-rarity').value = 'common';
+  } else if (item.type === 'dialogue') {
+    $('#content-dialogue-json').value = JSON.stringify(item.dialogueData, null, 2);
+    $('#game-content-rarity').value = 'common';
   } else {
     $('#content-defense').value = item.stats.defense;
     $('#content-armor-weight').value = item.stats.weight;
@@ -1470,6 +1473,11 @@ async function saveGameContent(event) {
               physicalResistance: $('#content-physical-resistance').value,
               magicResistance: $('#content-magic-resistance').value
             };
+  let dialogueData = null;
+  if (type === 'dialogue') {
+    try { dialogueData = JSON.parse($('#content-dialogue-json').value); }
+    catch { toast('O JSON do diálogo está inválido. Corrija a estrutura antes de salvar.', 'error'); return; }
+  }
   const body = {
     projectId: $('#game-content-project').value,
     type,
@@ -1504,6 +1512,7 @@ async function saveGameContent(event) {
       relatedEntries: $('#content-lore-related').value.split(/\r?\n/).map(line => line.trim()).filter(Boolean),
       tags: $('#content-lore-tags').value.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
     } : null,
+    dialogueData,
     linkedAssetId: $('#game-content-model').value || null,
     linkedImageAssetId: $('#game-content-image').value || null
   };
