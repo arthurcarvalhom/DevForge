@@ -303,7 +303,7 @@
       </div>
       <label class="field-label">Projeto<select id="game-content-project" required></select></label>
       <div class="content-form-row">
-        <label class="field-label">Tipo<select id="game-content-type"><option value="weapon">Arma</option><option value="armor">Armadura</option><option value="character">Personagem</option><option value="enemy">Inimigo</option><option value="skill">Habilidade / efeito</option><option value="quest">Missão</option><option value="lore">Lore / História</option></select></label>
+        <label class="field-label">Tipo<select id="game-content-type"><option value="weapon">Arma</option><option value="armor">Armadura</option><option value="character">Personagem</option><option value="enemy">Inimigo</option><option value="skill">Habilidade / efeito</option><option value="quest">Missão</option><option value="lore">Lore / História</option><option value="dialogue">Diálogo</option></select></label>
         <label class="field-label">Categoria<select id="game-content-subtype"></select></label>
       </div>
       <div class="content-form-row">
@@ -429,6 +429,14 @@
           <label class="field-label content-field-full">Referências relacionadas <span class="optional">(um título por linha, até 20)</span><textarea id="content-lore-related" rows="3" maxlength="2800" placeholder="A Guerra dos Três Reinos&#10;Ordem do Véu"></textarea></label>
           <label class="field-label content-field-full">Etiquetas <span class="optional">(uma por linha, até 20)</span><textarea id="content-lore-tags" rows="2" maxlength="1000" placeholder="origem&#10;mitologia&#10;segunda era"></textarea></label>
         </div>
+      </section>
+      <section id="dialogue-data-fields" class="content-stat-fields hidden">
+        <div class="detail-section-heading"><strong>Fluxo de diálogo</strong><span>Conversas, escolhas e ramificações</span></div>
+        <p class="content-model-help">Cada nó representa uma fala. As escolhas apontam para o ID do próximo nó; use null para encerrar a conversa. O nó inicial precisa existir.</p>
+        <label class="field-label content-field-full">Estrutura do diálogo (JSON) <span class="optional">até 40 nós · até 8 escolhas por nó</span>
+          <textarea id="content-dialogue-json" rows="16" maxlength="48000" spellcheck="false" placeholder='{"startNodeId":"inicio","participants":["Jogador","Guarda"],"nodes":[{"id":"inicio","speaker":"Guarda","text":"O que deseja?","choices":[{"text":"Passar","nextNodeId":"fim"},{"text":"Sair","nextNodeId":null}]},{"id":"fim","speaker":"Guarda","text":"Pode passar.","choices":[]}]}'></textarea>
+        </label>
+        <small class="content-model-help">O DevForge valida IDs repetidos, personagens, nó inicial e todos os destinos antes de salvar.</small>
       </section>
       <p class="content-form-note">O modelo 3D é uma referência ao arquivo do Asset Manager. A exportação estruturada para Unreal Engine e Unity será adicionada em uma etapa futura.</p>
       <div class="modal-actions"><button class="button button-secondary" type="button" data-close-dialog>Cancelar</button><button class="button button-primary" id="game-content-save" type="submit">Salvar item</button></div>
