@@ -1540,12 +1540,12 @@ function populateAssetFolderSuggestions(projectId) {
 function detectedTechnicalMetadataMarkup(metadata) {
   if (!metadata) return '';
   if (!metadata.available) {
-    return \`<div class="asset-detected-meta"><div class="detail-section-heading"><strong>Metadados detectados</strong><span>\${escapeHtml(metadata.format || 'Arquivo')}</span></div><p class="detail-muted">\${escapeHtml(metadata.message || 'Não foi possível identificar os dados técnicos deste arquivo.')}</p></div>\`;
+    return `<div class="asset-detected-meta"><div class="detail-section-heading"><strong>Metadados detectados</strong><span>${escapeHtml(metadata.format || 'Arquivo')}</span></div><p class="detail-muted">${escapeHtml(metadata.message || 'Não foi possível identificar os dados técnicos deste arquivo.')}</p></div>`;
   }
   let rows = [];
   if (metadata.type === 'image') {
     rows = [
-      ['Dimensões', \`\${metadata.width} × \${metadata.height} px\`],
+      ['Dimensões', `${metadata.width} × ${metadata.height} px`],
       ['Proporção', metadata.aspectRatio],
       ['Pixels', new Intl.NumberFormat('pt-BR').format(metadata.pixelCount)]
     ];
@@ -1561,7 +1561,7 @@ function detectedTechnicalMetadataMarkup(metadata) {
     ];
   }
   if (!rows.length) return '';
-  return \`<div class="asset-detected-meta"><div class="detail-section-heading"><strong>Metadados detectados</strong><span>Leitura automática</span></div><div class="technical-info-grid">\${rows.map(([label, value]) => \`<div class="technical-info-item"><span>\${escapeHtml(label)}</span><strong>\${escapeHtml(value)}</strong></div>\`).join('')}</div></div>\`;
+  return `<div class="asset-detected-meta"><div class="detail-section-heading"><strong>Metadados detectados</strong><span>Leitura automática</span></div><div class="technical-info-grid">${rows.map(([label, value]) => `<div class="technical-info-item"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join('')}</div></div>`;
 }
 
 function renderAssetDetails() {
