@@ -1,6 +1,6 @@
-# DevForge — Preview 0.5.67
+# DevForge — Preview 0.5.68
 
-Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio**, o **Export Center** e a integração local com o ATLAS. O Game Content Studio cadastra armas, armaduras, personagens, inimigos, habilidades/efeitos, missões, entradas de Lore / História e diálogos ramificados editados em cartões visuais e acompanhados por um mapa gráfico de suas conexões, com fichas específicas por tipo e sugestões por descrição ou ideia aleatória. As sugestões são revisadas antes de salvar. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração das imagens de referência usa o ComfyUI local. A reconstrução 3D oferece dois motores locais: Modelado (ONNX/DirectML) e o TripoSR integrado ao ComfyUI. O Modelado usa a mesma família TripoSR com um runtime separado e não chama serviços em nuvem pelo DevForge.
+Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio**, o **Export Center** e a integração local com o ATLAS. O Game Content Studio cadastra armas, armaduras, personagens, inimigos, habilidades/efeitos, missões, entradas de Lore / História e diálogos ramificados editados em cartões visuais, acompanhados por mapa gráfico e análise automática de consistência, com fichas específicas por tipo e sugestões por descrição ou ideia aleatória. As sugestões são revisadas antes de salvar. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração das imagens de referência usa o ComfyUI local. A reconstrução 3D oferece dois motores locais: Modelado (ONNX/DirectML) e o TripoSR integrado ao ComfyUI. O Modelado usa a mesma família TripoSR com um runtime separado e não chama serviços em nuvem pelo DevForge.
 
 ## Executar no Windows
 
@@ -12,6 +12,12 @@ Protótipo local de um workspace para desenvolvedores de jogos. A página inicia
 6. Para encerrar, clique duas vezes em `ENCERRAR_DEVFORGE.bat`.
 
 O encerrador valida os processos e para somente o servidor DevForge e a instância do ComfyUI iniciada pelo próprio DevForge; instâncias do ComfyUI abertas manualmente, o ATLAS e outros processos Node.js não são encerrados. Os registros e logs ficam na pasta local `data/`. Não é necessário executar `npm install`.
+
+## Novidades 0.5.68
+- O Dialogue Studio analisa o fluxo enquanto você edita: aponta falas inacessíveis, textos obrigatórios vazios, escolhas duplicadas e referências a destinos inexistentes.
+- Detecta ciclos e identifica falas alcançáveis sem caminho conhecido até um final, diferenciando ciclos com saída de ciclos fechados.
+- Os apontamentos permitem saltar diretamente para a fala ou escolha correspondente; a validação do servidor continua sendo a autoridade ao salvar.
+- A análise foi isolada em um módulo sem dependências e recebeu testes automatizados próprios.
 
 ## Novidades 0.5.67
 - O Dialogue Studio agora apresenta um mapa gráfico do fluxo, com nós, setas, destinos e finais de conversa atualizados enquanto os campos são editados.
