@@ -1027,6 +1027,12 @@ function normalizeDialogueEditorData(raw) {
       nextNodeId: choice.nextNodeId && ids.has(choice.nextNodeId) ? choice.nextNodeId : null
     }));
   });
+  nodes.forEach(node => {
+    const speaker = node.speaker.trim();
+    if (speaker && participants.length < 12 && !participants.some(name => name.toLocaleLowerCase('pt-BR') === speaker.toLocaleLowerCase('pt-BR'))) {
+      participants.push(speaker);
+    }
+  });
   const requestedStart = String(source.startNodeId || '');
   return {
     startNodeId: ids.has(requestedStart) ? requestedStart : nodes[0].id,
@@ -1258,7 +1264,7 @@ function openGameContentModal(itemId = null) {
   $('#content-lore-content').value = loreData.content || '';
   $('#content-lore-related').value = (loreData.relatedEntries || []).join('\\n');
   $('#content-lore-tags').value = (loreData.tags || []).join('\\n');
-  const dialogueData = item?.dialogueData || { startNodeId: 'inicio', participants: ['NPC'], nodes: [{ id: 'inicio', speaker: 'NPC', text: '...', choices: [] }] };
+  const dialogueData = item?.dialogueData || { startNodeId: 'fala_1', participants: ['NPC'], nodes: [{ id: 'fala_1', speaker: 'NPC', text: '', choices: [] }] };
   $('#content-dialogue-json').value = JSON.stringify(dialogueData, null, 2);
   updateContentTypeFields();
   renderDialogueEditor(dialogueData);
