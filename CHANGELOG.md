@@ -1,3 +1,10 @@
+# 0.5.54 — 10/12/2026
+
+- Adicionada busca de arquivos duplicados no Asset Manager usando hash SHA-256, comparando o conteúdo real de todas as versões armazenadas.
+- O relatório agrupa cópias idênticas, informa assets/versões envolvidos e estima o espaço potencialmente recuperável.
+- A análise pode ser limitada ao projeto selecionado e é somente leitura: nenhum arquivo é excluído ou alterado.
+- O teste de integração cria conteúdo repetido em versões diferentes e confere a detecção, quantidade de cópias e cálculo de espaço.
+
 # 0.5.53 — 09/12/2026
 
 - Adicionada auditoria de integridade do Asset Manager para verificar a existência e o tamanho de cada versão armazenada.

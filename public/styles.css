@@ -424,3 +424,7 @@
 .asset-integrity-result.is-healthy{color:#8bd6ad}
 .asset-integrity-result.has-issues{color:#f0b879}
 .asset-integrity-tools button:disabled{opacity:.6;cursor:wait}
+
+.asset-integrity-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.asset-integrity-tools{align-items:flex-start;flex-direction:column}
+.asset-integrity-result{max-width:100%;overflow-wrap:anywhere}

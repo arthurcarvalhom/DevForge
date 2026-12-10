@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101218" />
-  <meta name="devforge-version" content="0.5.53" />
+  <meta name="devforge-version" content="0.5.54" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.53" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.53-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.54" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.54-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -32,7 +32,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.53</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.54</span></div>
       </div>
     </aside>
 
@@ -90,7 +90,14 @@
             <button type="button" id="asset-view-list" aria-label="Visualizar em lista" aria-pressed="false" title="Lista">☷</button>
           </div>
         </div>
-        <div class="asset-integrity-tools"><button class="button button-secondary" type="button" id="asset-integrity-check">Verificar integridade dos arquivos</button><p id="asset-integrity-result" class="asset-integrity-result" aria-live="polite">A verificação confere se cada versão cadastrada ainda existe e mantém o tamanho esperado.</p></div>
+        <div class="asset-integrity-tools">
+          <div class="asset-integrity-actions">
+            <button class="button button-secondary" type="button" id="asset-integrity-check">Verificar integridade dos arquivos</button>
+            <button class="button button-secondary" type="button" id="asset-duplicate-check">Localizar arquivos duplicados</button>
+          </div>
+          <p id="asset-integrity-result" class="asset-integrity-result" aria-live="polite">A verificação confere se cada versão cadastrada ainda existe e mantém o tamanho esperado.</p>
+          <p id="asset-duplicate-result" class="asset-integrity-result" aria-live="polite">A busca compara o conteúdo real dos arquivos; nada será excluído automaticamente.</p>
+        </div>
         <p class="asset-results-count" id="asset-results-count" aria-live="polite">Mostrando 0 de 0 assets</p>
         <div class="asset-grid" id="asset-grid"></div>
         <div class="empty-state hidden" id="assets-empty"><div class="empty-art">▧</div><h3>Sua biblioteca está vazia</h3><p>Abra um projeto e adicione seu primeiro arquivo.</p></div>
@@ -199,7 +206,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.5.53</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.5.54</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -413,6 +420,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.53-ui" defer></script>
+  <script src="/app.js?v=0.5.54-ui" defer></script>
 </body>
 </html>

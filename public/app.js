@@ -1354,6 +1354,39 @@ function populateAssetFolderFilter(hiddenAssetIds = new Set()) {
   select.value = previous;
 }
 
+async function runAssetDuplicateCheck() {
+  const button = $('#asset-duplicate-check');
+  const result = $('#asset-duplicate-result');
+  const projectId = $('#asset-project-filter').value;
+  button.disabled = true;
+  button.textContent = 'Comparando arquivos...';
+  result.className = 'asset-integrity-result';
+  result.textContent = 'Calculando SHA-256 de cada versão armazenada. Em bibliotecas grandes, a análise pode levar algum tempo.';
+  try {
+    const query = projectId ? '?projectId=' + encodeURIComponent(projectId) : '';
+    const report = await api('/api/assets/duplicates' + query);
+    const { filesScanned, duplicateGroups, duplicateCopies, reclaimableBytes } = report.summary;
+    if (!duplicateGroups) {
+      result.classList.add('is-healthy');
+      result.textContent = `Análise concluída: ${filesScanned} arquivos comparados. Nenhuma cópia idêntica encontrada.`;
+    } else {
+      result.classList.add('has-issues');
+      const details = report.duplicates.slice(0, 4).map(group => {
+        const names = group.copies.map(copy => `${copy.assetName} (v${copy.version})`).join(' = ');
+        return `${names} — ${formatBytes(group.size)} por cópia`;
+      }).join(' • ');
+      const remainder = duplicateGroups > 4 ? ` • e mais ${duplicateGroups - 4} grupo(s)` : '';
+      result.textContent = `Encontrados ${duplicateGroups} grupo(s), com ${duplicateCopies} cópia(s) redundante(s). Espaço potencial: ${formatBytes(reclaimableBytes)}. ${details}${remainder} Nenhum arquivo foi removido.`;
+    }
+  } catch (error) {
+    result.classList.add('has-issues');
+    result.textContent = 'Não foi possível comparar os arquivos: ' + error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Localizar arquivos duplicados';
+  }
+}
+
 async function runAssetIntegrityCheck() {
   const button = $('#asset-integrity-check');
   const result = $('#asset-integrity-result');
@@ -2021,6 +2054,7 @@ function bindEvents() {
   $('#upload-asset-top').addEventListener('click', openUploadModal);
   $('#upload-form').addEventListener('submit', uploadAsset);
   $('#asset-integrity-check').addEventListener('click', runAssetIntegrityCheck);
+  $('#asset-duplicate-check').addEventListener('click', runAssetDuplicateCheck);
   $('#asset-search').addEventListener('input', renderAssets);
   $('#asset-project-filter').addEventListener('change', () => {
     state.assetFolderFilter = '';

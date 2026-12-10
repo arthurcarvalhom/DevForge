@@ -2,7 +2,7 @@ import http from 'node:http';
 import path from 'node:path';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
@@ -27,7 +27,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
 const MAX_PROJECT_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
-const APP_VERSION = '0.5.53';
+const APP_VERSION = '0.5.54';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -2050,6 +2050,61 @@ async function handleApi(req, res, url) {
     syncGameContentAssetFolders(store, null, item);
     await writeStore(store);
     return sendJson(res, 200, { ok: true, id: item.id });
+  }
+
+  if (pathname === '/api/assets/duplicates' && req.method === 'GET') {
+    const store = await readStore();
+    const projectId = url.searchParams.get('projectId');
+    const assets = projectId ? store.assets.filter(asset => asset.projectId === projectId) : store.assets;
+    const groupsByHash = new Map();
+    const scannedStorageNames = new Set();
+    let filesScanned = 0;
+    for (const asset of assets) {
+      for (const version of getAssetVersions(asset)) {
+        const storedName = version.storageName || asset.storageName;
+        if (!storedName) continue;
+        const safeName = path.basename(storedName);
+        if (!safeName || scannedStorageNames.has(safeName)) continue;
+        scannedStorageNames.add(safeName);
+        const filePath = path.join(STORAGE_DIR, safeName);
+        try {
+          const stat = await fsp.stat(filePath);
+          if (!stat.isFile()) continue;
+          const hash = createHash('sha256');
+          for await (const chunk of fs.createReadStream(filePath)) hash.update(chunk);
+          const digest = hash.digest('hex');
+          filesScanned += 1;
+          const key = stat.size + ':' + digest;
+          const copies = groupsByHash.get(key) || [];
+          copies.push({
+            assetId: asset.id,
+            assetName: asset.displayName || asset.name || version.name || 'Asset sem nome',
+            fileName: version.name || version.originalName || asset.name || 'arquivo',
+            version: Number(version.version) || 1,
+            storageName: safeName
+          });
+          groupsByHash.set(key, copies);
+        } catch {
+          // Arquivos ausentes ou inacessíveis são tratados pela auditoria de integridade.
+        }
+      }
+    }
+    const duplicates = [];
+    let duplicateCopies = 0;
+    let reclaimableBytes = 0;
+    for (const [key, copies] of groupsByHash) {
+      if (copies.length < 2) continue;
+      const size = Number(key.slice(0, key.indexOf(':'))) || 0;
+      const extraCopies = copies.length - 1;
+      duplicateCopies += extraCopies;
+      reclaimableBytes += size * extraCopies;
+      duplicates.push({ hash: key.slice(key.indexOf(':') + 1), size, copies });
+    }
+    duplicates.sort((a, b) => b.size * (b.copies.length - 1) - a.size * (a.copies.length - 1));
+    return sendJson(res, 200, {
+      summary: { assetsChecked: assets.length, filesScanned, duplicateGroups: duplicates.length, duplicateCopies, reclaimableBytes },
+      duplicates
+    });
   }
 
   if (pathname === '/api/assets/integrity' && req.method === 'GET') {

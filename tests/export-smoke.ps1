@@ -218,6 +218,14 @@ try {
     Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'A restauração da versão já ativa deveria retornar HTTP 409.'
   }
 
+  $duplicates = Invoke-RestMethod -Uri ($baseUrl + '/api/assets/duplicates?projectId=' + $projectId)
+  Assert-True ([int]$duplicates.summary.filesScanned -eq 4) 'A comparação não verificou todas as quatro versões/arquivos.'
+  Assert-True ([int]$duplicates.summary.duplicateGroups -eq 1) 'A comparação não identificou o grupo de arquivos idênticos.'
+  Assert-True ([int]$duplicates.summary.duplicateCopies -eq 1) 'A comparação calculou incorretamente as cópias redundantes.'
+  Assert-True ([long]$duplicates.summary.reclaimableBytes -eq $modelV1.Length) 'O espaço potencialmente recuperável foi calculado incorretamente.'
+  Assert-True (@($duplicates.duplicates[0].copies | Where-Object { $_.assetId -eq $modelAsset.id }).Count -eq 2) 'O relatório não identificou as duas versões duplicadas do mesmo asset.'
+  $missingVersionPath = Join-Path $storageRoot $modelAsset.versions[0].storageName
+  Assert-True (Test-Path $missingVersionPath) 'A comparação de duplicados alterou ou removeu um arquivo.'
   $integrity = Invoke-RestMethod -Uri ($baseUrl + '/api/assets/integrity?projectId=' + $projectId)
   Assert-True ([bool]$integrity.summary.healthy) 'A auditoria sinalizou problema em arquivos íntegros.'
   Assert-True ([int]$integrity.summary.assetsChecked -eq 2) 'A auditoria não contou os dois assets do projeto.'
