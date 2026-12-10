@@ -1254,6 +1254,7 @@ function startDialoguePreview() {
     }
   }
   panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  panel.querySelector('.dialogue-preview-choice')?.focus();
 }
 
 function handleDialoguePreviewAction(event) {
@@ -1263,6 +1264,8 @@ function handleDialoguePreviewAction(event) {
     const choiceIndex = Number(choiceButton.dataset.dialoguePreviewChoice);
     dialoguePreviewState = chooseDialoguePreview(dialoguePreviewState, choiceIndex);
     renderDialoguePreview();
+    $('#content-dialogue-preview .dialogue-preview-choice')?.focus();
+    if (dialoguePreviewState?.ended) $('#content-dialogue-preview [data-dialogue-preview-action="back"]')?.focus();
     return;
   }
 
@@ -1283,6 +1286,7 @@ function handleDialoguePreviewAction(event) {
   if (action === 'back' && dialoguePreviewState) {
     dialoguePreviewState = stepBackDialoguePreview(dialoguePreviewState);
     renderDialoguePreview();
+    $('#content-dialogue-preview .dialogue-preview-choice')?.focus();
   }
 }
 
