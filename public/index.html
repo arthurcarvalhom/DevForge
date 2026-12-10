@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101218" />
-  <meta name="devforge-version" content="0.5.63" />
+  <meta name="devforge-version" content="0.5.64" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.62" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.62-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.64" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.64-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -32,7 +32,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.62</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.64</span></div>
       </div>
     </aside>
 
@@ -136,7 +136,7 @@
         <div class="toolbar content-toolbar">
           <label class="search-box"><span>⌕</span><input type="search" id="game-content-search" placeholder="Buscar por nome, descrição ou tipo..." /></label>
           <select id="game-content-project-filter" aria-label="Filtrar conteúdo por projeto"><option value="">Todos os projetos</option></select>
-          <select id="game-content-type-filter" aria-label="Filtrar por tipo de conteúdo"><option value="">Todos os tipos de conteúdo</option><option value="weapon">Armas</option><option value="armor">Armaduras</option><option value="character">Personagens</option><option value="enemy">Inimigos</option><option value="skill">Habilidades / efeitos</option><option value="quest">Missões</option></select>
+          <select id="game-content-type-filter" aria-label="Filtrar por tipo de conteúdo"><option value="">Todos os tipos de conteúdo</option><option value="weapon">Armas</option><option value="armor">Armaduras</option><option value="character">Personagens</option><option value="enemy">Inimigos</option><option value="skill">Habilidades / efeitos</option><option value="quest">Missões</option><option value="lore">Lore / História</option></select>
           <select id="game-content-folder-filter" aria-label="Filtrar por pasta"><option value="">Todas as pastas</option></select>
         </div>
         <p class="asset-results-count" id="game-content-count" aria-live="polite">0 itens</p>
@@ -238,7 +238,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.5.62</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.5.64</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -303,12 +303,12 @@
       </div>
       <label class="field-label">Projeto<select id="game-content-project" required></select></label>
       <div class="content-form-row">
-        <label class="field-label">Tipo<select id="game-content-type"><option value="weapon">Arma</option><option value="armor">Armadura</option><option value="character">Personagem</option><option value="enemy">Inimigo</option><option value="skill">Habilidade / efeito</option><option value="quest">Missão</option></select></label>
+        <label class="field-label">Tipo<select id="game-content-type"><option value="weapon">Arma</option><option value="armor">Armadura</option><option value="character">Personagem</option><option value="enemy">Inimigo</option><option value="skill">Habilidade / efeito</option><option value="quest">Missão</option><option value="lore">Lore / História</option></select></label>
         <label class="field-label">Categoria<select id="game-content-subtype"></select></label>
       </div>
       <div class="content-form-row">
         <label class="field-label">Nome<input id="game-content-name" maxlength="120" placeholder="Ex.: Espada do Guardião" required /></label>
-        <label class="field-label">Raridade<select id="game-content-rarity"><option value="common">Comum</option><option value="uncommon">Incomum</option><option value="rare">Raro</option><option value="epic">Épico</option><option value="legendary">Lendário</option></select></label>
+        <label class="field-label" id="game-content-rarity-field">Raridade<select id="game-content-rarity"><option value="common">Comum</option><option value="uncommon">Incomum</option><option value="rare">Raro</option><option value="epic">Épico</option><option value="legendary">Lendário</option></select></label>
       </div>
       <label class="field-label">Descrição<textarea id="game-content-description" rows="2" maxlength="500" placeholder="Descreva a função, efeito ou história deste item..."></textarea></label>
       <details class="content-ai-generator" id="game-content-ai-panel">
@@ -334,7 +334,7 @@
           <label class="field-label content-field-full">Descrição da aparência <span class="optional">(opcional)</span><textarea id="game-content-visual-details" rows="3" maxlength="700" placeholder="Formato, ornamentos, desgaste, acabamento e outros detalhes visuais..."></textarea></label>
         </div>
       </section>
-      <section class="content-stat-fields">
+      <section class="content-stat-fields" id="game-content-requirements-fields">
         <div class="detail-section-heading"><strong>Requisitos de uso</strong><span>Deixe vazio quando não houver exigência</span></div>
         <div class="content-form-grid">
           <label class="field-label">Nível mínimo<input id="game-content-requirement-level" type="number" min="0" max="9999" step="1" placeholder="Sem requisito" /></label>
@@ -421,6 +421,15 @@
           <label class="field-label"><span><input id="content-quest-repeatable" type="checkbox" /> Missão repetível</span></label>
         </div>
       </section>
+      <section id="lore-data-fields" class="content-stat-fields hidden">
+        <div class="detail-section-heading"><strong>Registro de lore</strong><span>História, contexto e conexões do mundo</span></div>
+        <div class="content-form-grid">
+          <label class="field-label content-field-full">Resumo <span class="optional">(até 500 caracteres)</span><textarea id="content-lore-summary" rows="2" maxlength="500" placeholder="Explique em poucas linhas por que esta entrada é importante para o mundo do jogo."></textarea></label>
+          <label class="field-label content-field-full">Texto completo <span class="optional">(até 6.000 caracteres)</span><textarea id="content-lore-content" rows="9" maxlength="6000" placeholder="Registre a história, os acontecimentos, as regras, os personagens envolvidos e os detalhes importantes..."></textarea></label>
+          <label class="field-label content-field-full">Referências relacionadas <span class="optional">(um título por linha, até 20)</span><textarea id="content-lore-related" rows="3" maxlength="2800" placeholder="A Guerra dos Três Reinos&#10;Ordem do Véu"></textarea></label>
+          <label class="field-label content-field-full">Etiquetas <span class="optional">(uma por linha, até 20)</span><textarea id="content-lore-tags" rows="2" maxlength="1000" placeholder="origem&#10;mitologia&#10;segunda era"></textarea></label>
+        </div>
+      </section>
       <p class="content-form-note">O modelo 3D é uma referência ao arquivo do Asset Manager. A exportação estruturada para Unreal Engine e Unity será adicionada em uma etapa futura.</p>
       <div class="modal-actions"><button class="button button-secondary" type="button" data-close-dialog>Cancelar</button><button class="button button-primary" id="game-content-save" type="submit">Salvar item</button></div>
     </form>
@@ -504,6 +513,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.63-ui" defer></script>
+  <script src="/app.js?v=0.5.64-ui" defer></script>
 </body>
 </html>
