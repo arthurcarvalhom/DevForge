@@ -136,7 +136,7 @@
         <div class="toolbar content-toolbar">
           <label class="search-box"><span>⌕</span><input type="search" id="game-content-search" placeholder="Buscar por nome, descrição ou tipo..." /></label>
           <select id="game-content-project-filter" aria-label="Filtrar conteúdo por projeto"><option value="">Todos os projetos</option></select>
-          <select id="game-content-type-filter" aria-label="Filtrar por tipo de conteúdo"><option value="">Todos os tipos de conteúdo</option><option value="weapon">Armas</option><option value="armor">Armaduras</option><option value="character">Personagens</option><option value="enemy">Inimigos</option><option value="skill">Habilidades / efeitos</option><option value="quest">Missões</option><option value="item">Itens</option><option value="recipe">Receitas</option></select>
+          <select id="game-content-type-filter" aria-label="Filtrar por tipo de conteúdo"><option value="">Todos os tipos de conteúdo</option><option value="weapon">Armas</option><option value="armor">Armaduras</option><option value="character">Personagens</option><option value="enemy">Inimigos</option><option value="skill">Habilidades / efeitos</option><option value="quest">Missões</option><option value="item">Itens</option><option value="recipe">Receitas</option><option value="dialogue">Diálogos</option><option value="lore">Lore</option></select>
           <select id="game-content-folder-filter" aria-label="Filtrar por pasta"><option value="">Todas as pastas</option></select>
         </div>
         <p class="asset-results-count" id="game-content-count" aria-live="polite">0 itens</p>
@@ -303,7 +303,7 @@
       </div>
       <label class="field-label">Projeto<select id="game-content-project" required></select></label>
       <div class="content-form-row">
-        <label class="field-label">Tipo<select id="game-content-type"><option value="weapon">Arma</option><option value="armor">Armadura</option><option value="character">Personagem</option><option value="enemy">Inimigo</option><option value="skill">Habilidade / efeito</option><option value="quest">Missão</option><option value="item">Item</option><option value="recipe">Receita de fabricação</option></select></label>
+        <label class="field-label">Tipo<select id="game-content-type"><option value="weapon">Arma</option><option value="armor">Armadura</option><option value="character">Personagem</option><option value="enemy">Inimigo</option><option value="skill">Habilidade / efeito</option><option value="quest">Missão</option><option value="item">Item</option><option value="recipe">Receita de fabricação</option><option value="dialogue">Diálogo</option><option value="lore">Lore</option></select></label>
         <label class="field-label">Categoria<select id="game-content-subtype"></select></label>
       </div>
       <div class="content-form-row">
@@ -326,7 +326,7 @@
           <button class="button button-primary button-wide hidden" id="game-content-ai-apply" type="button">Aplicar sugestão ao formulário</button>
         </div>
       </details>
-      <section class="content-stat-fields">
+      <section id="game-content-visual-fields" class="content-stat-fields">
         <div class="detail-section-heading"><strong id="game-content-visual-heading">Detalhes visuais</strong><span>Aparência do conteúdo</span></div>
         <div class="content-form-grid">
           <label class="field-label">Materiais <span class="optional">(opcional)</span><input id="game-content-visual-materials" maxlength="180" placeholder="Ex.: aço escurecido, couro, madeira" /></label>
@@ -334,7 +334,7 @@
           <label class="field-label content-field-full">Descrição da aparência <span class="optional">(opcional)</span><textarea id="game-content-visual-details" rows="3" maxlength="700" placeholder="Formato, ornamentos, desgaste, acabamento e outros detalhes visuais..."></textarea></label>
         </div>
       </section>
-      <section class="content-stat-fields">
+      <section id="game-content-requirement-fields" class="content-stat-fields">
         <div class="detail-section-heading"><strong>Requisitos de uso</strong><span>Deixe vazio quando não houver exigência</span></div>
         <div class="content-form-grid">
           <label class="field-label">Nível mínimo<input id="game-content-requirement-level" type="number" min="0" max="9999" step="1" placeholder="Sem requisito" /></label>
@@ -457,7 +457,28 @@
           <label class="field-label"><span><input id="content-quest-repeatable" type="checkbox" /> Missão repetível</span></label>
         </div>
       </section>
-      <p class="content-form-note">O modelo 3D é uma referência ao arquivo do Asset Manager. A exportação estruturada para Unreal Engine e Unity será adicionada em uma etapa futura.</p>
+      <section id="dialogue-data-fields" class="content-stat-fields hidden">
+        <div class="detail-section-heading"><strong>Estrutura do diálogo</strong><span>Falante, texto e ramificações</span></div>
+        <div class="content-form-grid">
+          <label class="field-label">Personagem / falante<input id="content-dialogue-speaker" maxlength="120" placeholder="Ex.: Capitã Elara" /></label>
+          <label class="field-label">Tom da fala<input id="content-dialogue-tone" maxlength="120" placeholder="Ex.: desconfiado, acolhedor, urgente" /></label>
+          <label class="field-label content-field-full">Gatilho / contexto<input id="content-dialogue-trigger" maxlength="180" placeholder="Ex.: primeira conversa após aceitar a missão" /></label>
+          <label class="field-label content-field-full">Texto do diálogo<textarea id="content-dialogue-text" rows="7" maxlength="6000" placeholder="Escreva a fala completa do personagem..."></textarea></label>
+          <label class="field-label content-field-full">Condições <span class="optional">(uma por linha, até 20)</span><textarea id="content-dialogue-conditions" rows="3" maxlength="4000" placeholder="O jogador concluiu a missão anterior"></textarea></label>
+          <label class="field-label content-field-full">Escolhas de resposta <span class="optional">(uma por linha, até 20)</span><textarea id="content-dialogue-choices" rows="3" maxlength="4400" placeholder="Quem é você?&#10;Conte-me sobre a região."></textarea></label>
+        </div>
+      </section>
+      <section id="lore-data-fields" class="content-stat-fields hidden">
+        <div class="detail-section-heading"><strong>Registro de lore</strong><span>Contexto histórico e texto do mundo</span></div>
+        <div class="content-form-grid">
+          <label class="field-label">Autor / origem<input id="content-lore-author" maxlength="120" placeholder="Ex.: Arquivistas de Aster" /></label>
+          <label class="field-label">Época<input id="content-lore-era" maxlength="120" placeholder="Ex.: Era das Cinzas" /></label>
+          <label class="field-label content-field-full">Local relacionado<input id="content-lore-location" maxlength="120" placeholder="Ex.: Biblioteca de Aster" /></label>
+          <label class="field-label content-field-full">Conteúdo<textarea id="content-lore-content" rows="9" maxlength="12000" placeholder="Registre a história, a lenda, o documento ou a descrição deste elemento do mundo..."></textarea></label>
+          <label class="field-label content-field-full">Termos relacionados <span class="optional">(um por linha, até 20)</span><textarea id="content-lore-related-terms" rows="3" maxlength="2400" placeholder="Aster&#10;Guerra dos Três Reinos"></textarea></label>
+        </div>
+      </section>
+      <p class="content-form-note">Diálogos e lore são registros narrativos. Você pode associar imagens pelo Asset Manager, mas não há geração automática de imagem-base ou modelo 3D para esses tipos.</p>
       <div class="modal-actions"><button class="button button-secondary" type="button" data-close-dialog>Cancelar</button><button class="button button-primary" id="game-content-save" type="submit">Salvar item</button></div>
     </form>
   </dialog>
