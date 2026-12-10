@@ -1,3 +1,11 @@
+## Diálogos e lore (0.5.73)
+
+- Diálogos: saudações, falas de missão, comércio, combate, despedidas, falas ambientais e escolhas; cada ficha registra falante, texto, tom, gatilho, condições e respostas.
+- Lore: mundo, história, locais, facções, culturas, artefatos, lendas e documentos; cada ficha registra autor/origem, época, local, conteúdo e termos relacionados.
+- Os dois tipos aceitam busca, categorias, edição, duplicação, sugestões revisáveis do ATLAS e exportação no CSV geral.
+- Não recebem modelo 3D nem geração automática de imagem de referência. Imagens de apoio podem ser associadas pelo Asset Manager.
+- Permanecem fora do preset Unreal até a etapa final de integração.
+
 ## Inventário e fabricação (0.5.67)
 
 - Cada projeto possui um inventário persistente separado, indexado pelo ID dos itens do catálogo.
