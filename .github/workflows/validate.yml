@@ -22,6 +22,8 @@ jobs:
         run: node --test tests/generation-lock.test.js
       - name: Validate workspace syntax
         run: node --check public/app.js
+      - name: Test Dialogue Studio flow analysis
+        run: node --test tests/dialogue-analysis.test.js
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'

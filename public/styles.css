@@ -481,7 +481,7 @@
 }
 
 
-/* Dialogue Studio 0.5.67 — branching flow map */
+/* Dialogue Studio 0.5.68 — branching flow map */
 .dialogue-flow-panel{margin:12px 0;padding:11px;border:1px solid #374157;border-radius:10px;background:#171d28}
 .dialogue-flow-panel>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;color:#e0e6f2;font-size:12px;list-style:none}
 .dialogue-flow-panel>summary::-webkit-details-marker{display:none}
@@ -514,4 +514,29 @@
   .dialogue-flow-panel>summary{align-items:flex-start}
   .dialogue-flow-panel>summary span{max-width:46%}
   .dialogue-flow-scroll{max-height:340px}
+}
+
+
+/* Dialogue Studio 0.5.68 — live flow diagnostics */
+.dialogue-analysis-panel{margin:12px 0;padding:11px;border:1px solid #374157;border-radius:9px;background:#181e29}
+.dialogue-analysis-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.dialogue-analysis-header strong{font-size:11px;font-weight:800}
+.dialogue-analysis-header>span{color:#aeb9cc;font-size:10px}
+.dialogue-analysis-header.is-ok strong{color:#9bd7b4}
+.dialogue-analysis-header.is-warning strong{color:#edc27e}
+.dialogue-analysis-header.is-error strong{color:#f1a1a1}
+.dialogue-analysis-cycle{display:block;margin-top:7px;color:#a8b7d2;font-size:10px}
+.dialogue-analysis-clean{margin:8px 0 0;color:#98bba8;font-size:10px}
+.dialogue-analysis-issues{display:grid;gap:5px;margin:9px 0 0;padding:0;list-style:none}
+.dialogue-analysis-issue{margin:0;padding:0}
+.dialogue-analysis-issue>button,.dialogue-analysis-issue:not(:has(button)){display:flex;align-items:flex-start;gap:8px;width:100%;padding:7px 8px;border:1px solid #363e50;border-radius:6px;background:#1d2431;color:#cbd4e3;text-align:left;font:inherit;font-size:10px;line-height:1.45}
+.dialogue-analysis-issue>button{cursor:pointer}
+.dialogue-analysis-issue>button:hover,.dialogue-analysis-issue>button:focus-visible{border-color:#7e91b1;background:#252e3e;outline:none}
+.dialogue-analysis-severity{flex:0 0 auto;padding:2px 5px;border-radius:4px;font-size:8px;font-weight:850;letter-spacing:.05em}
+.dialogue-analysis-issue.error .dialogue-analysis-severity{background:#492e35;color:#f0b0b0}
+.dialogue-analysis-issue.warning .dialogue-analysis-severity{background:#4b402b;color:#f0cb87}
+.dialogue-analysis-more{margin:7px 0 0;color:#aeb9cc;font-size:10px}
+@media(max-width:650px){
+  .dialogue-analysis-panel{padding:9px}
+  .dialogue-analysis-header{align-items:flex-start;flex-direction:column}
 }

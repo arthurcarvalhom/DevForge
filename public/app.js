@@ -1,3 +1,4 @@
+import { analyzeDialogueFlow } from './dialogue-analysis.js';
 const state = {
   projects: [],
   assets: [],
@@ -1113,6 +1114,7 @@ function renderDialogueEditor(raw = null) {
   updateDialogueEditorSummary(data);
   $('#content-dialogue-json').value = JSON.stringify(data, null, 2);
   renderDialogueFlowGraph(data);
+  renderDialogueFlowAnalysis(source);
 }
 
 
@@ -1120,6 +1122,57 @@ function updateDialogueEditorSummary(data) {
   const choiceCount = data.nodes.reduce((total, node) => total + node.choices.length, 0);
   const endingCount = data.nodes.reduce((total, node) => total + node.choices.filter(choice => !choice.nextNodeId).length + (node.choices.length ? 0 : 1), 0);
   $('#content-dialogue-summary').textContent = data.nodes.length + ' falas · ' + choiceCount + ' escolhas · ' + endingCount + ' finais possíveis';
+}
+
+function renderDialogueFlowAnalysis(raw) {
+  const container = $('#content-dialogue-analysis');
+  if (!container) return;
+  const { issues, stats } = analyzeDialogueFlow(raw);
+  const statusClass = stats.errorCount ? 'is-error' : (stats.warningCount ? 'is-warning' : 'is-ok');
+  const statusText = stats.errorCount
+    ? stats.errorCount + ' erro(s) que precisam de correção'
+    : (stats.warningCount ? stats.warningCount + ' aviso(s) para revisar' : 'Nenhum problema detectado');
+  const summary = stats.reachableCount + '/' + stats.nodeCount + ' falas alcançáveis · ' +
+    stats.choiceCount + ' escolhas · ' + stats.endingCount + ' finais possíveis';
+  const issuesMarkup = issues.slice(0, 16).map(issue => {
+    const content = '<span class="dialogue-analysis-severity">' + (issue.severity === 'error' ? 'ERRO' : 'AVISO') + '</span>' +
+      '<span>' + escapeHtml(issue.message) + '</span>';
+    if (!issue.nodeId) return '<li class="dialogue-analysis-issue ' + issue.severity + '">' + content + '</li>';
+    return '<li class="dialogue-analysis-issue ' + issue.severity + '"><button type="button" data-dialogue-analysis-node="' + escapeHtml(issue.nodeId) + '" data-dialogue-analysis-field="' + escapeHtml(issue.focusField) + '"' +
+      (Number.isInteger(issue.choiceIndex) ? ' data-dialogue-analysis-choice="' + issue.choiceIndex + '"' : '') + '>' + content + '</button></li>';
+  }).join('');
+  const extra = issues.length > 16 ? '<p class="dialogue-analysis-more">+' + (issues.length - 16) + ' apontamento(s) adicionais.</p>' : '';
+  const cycleNote = stats.cycleEdges
+    ? '<span class="dialogue-analysis-cycle">' + stats.cycleEdges + ' ciclo(s) detectado(s); podem ser intencionais.</span>'
+    : '';
+  container.innerHTML =
+    '<div class="dialogue-analysis-header ' + statusClass + '"><strong>' + escapeHtml(statusText) + '</strong><span>' + escapeHtml(summary) + '</span></div>' +
+    cycleNote +
+    (issuesMarkup ? '<ul class="dialogue-analysis-issues">' + issuesMarkup + '</ul>' : '<p class="dialogue-analysis-clean">O fluxo está consistente com as regras analisadas.</p>') + extra;
+}
+
+function handleDialogueAnalysisNavigation(event) {
+  const button = event.target.closest('[data-dialogue-analysis-node]');
+  if (!button) return;
+  const nodeId = button.dataset.dialogueAnalysisNode;
+  const card = $$('#content-dialogue-nodes .dialogue-node-card').find(item => item.dataset.nodeId === nodeId);
+  if (!card) return;
+  event.preventDefault();
+  card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  let target = null;
+  if (button.dataset.dialogueAnalysisField === 'text') {
+    target = card.querySelector('[data-dialogue-field="text"]');
+  } else if (button.dataset.dialogueAnalysisField === 'speaker') {
+    target = card.querySelector('[data-dialogue-field="speaker"]');
+  } else if (button.dataset.dialogueAnalysisField === 'choice') {
+    const choiceIndex = Number(button.dataset.dialogueAnalysisChoice);
+    target = card.querySelectorAll('.dialogue-choice-row')[choiceIndex]?.querySelector('[data-dialogue-choice-field="text"]') || null;
+  } else {
+    target = card.querySelector('[data-dialogue-field="speaker"]');
+  }
+  if (target) target.focus({ preventScroll: true });
+  card.classList.add('dialogue-node-card-highlight');
+  window.setTimeout(() => card.classList.remove('dialogue-node-card-highlight'), 1500);
 }
 
 function truncateDialogueFlowText(value, limit = 48) {
@@ -1225,6 +1278,7 @@ function updateDialogueFlowFromEditor(event) {
   updateDialogueEditorSummary(data);
   $('#content-dialogue-json').value = JSON.stringify(data, null, 2);
   renderDialogueFlowGraph(data);
+  renderDialogueFlowAnalysis(data);
 }
 
 function handleDialogueFlowNavigation(event) {
@@ -2836,6 +2890,7 @@ function bindEvents() {
   $('#dialogue-data-fields').addEventListener('change', updateDialogueFlowFromEditor);
   $('#dialogue-data-fields').addEventListener('click', handleDialogueFlowNavigation);
   $('#dialogue-data-fields').addEventListener('keydown', handleDialogueFlowNavigation);
+  $('#dialogue-data-fields').addEventListener('click', handleDialogueAnalysisNavigation);
   $('#game-content-detail-edit').addEventListener('click', () => {
     const itemId = $('#game-content-detail-edit').dataset.contentEdit;
     $('#game-content-detail-modal').close();

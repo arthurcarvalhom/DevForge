@@ -1,3 +1,10 @@
+# 0.5.68 — 10/12/2026
+
+- Adicionada análise automática do Dialogue Studio: identifica falas inacessíveis, textos de fala/escolha vazios, rótulos de escolha duplicados e referências inválidas.
+- Detecta ciclos e aponta falas alcançáveis sem caminho até um final, sem tratar ciclos com saída como erro.
+- Cada apontamento permite localizar a fala ou o campo correspondente no editor.
+- O analisador foi separado em módulo independente e ganhou testes de unidade; a validação do servidor continua sendo a autoridade ao salvar.
+
 # 0.5.67 — 10/12/2026
 
 - Adicionado mapa gráfico do Dialogue Studio com nós de fala, setas de ramificação, destinos e finais de conversa.
