@@ -10,6 +10,7 @@ import os from 'node:os';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { writeJsonAtomically } from './store-persistence.js';
+import { createExclusiveGate } from './exclusive-gate.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const execFileAsync = promisify(execFile);
@@ -53,6 +54,7 @@ const TRIPOSR_GENERATION_TIMEOUT_MS = Math.max(180000, Number(process.env.TRIPOS
 const MODELADO_GENERATION_TIMEOUT_MS = Math.max(180000, Number(process.env.MODELADO_GENERATION_TIMEOUT_MS || 1200000));
 const activeImageGenerations = new Set();
 const activeModelGenerations = new Set();
+const generationGate = createExclusiveGate();
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -2355,9 +2357,12 @@ async function handleApi(req, res, url) {
   const referenceGenerationMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)\/generate-reference$/i);
   if (referenceGenerationMatch && req.method === 'POST') {
     const itemId = referenceGenerationMatch[1];
-    if (activeImageGenerations.size > 0 || activeModelGenerations.size > 0) return sendError(res, 409, 'Já existe uma geração de imagem ou modelo 3D em andamento. Aguarde terminar antes de iniciar outra para poupar memória.');
-
-    let body;
+    if (activeImageGenerations.size > 0 || activeModelGenerations.size > 0 || !generationGate.tryAcquire()) {
+      return sendError(res, 409, 'Já existe uma geração de imagem ou modelo 3D em andamento. Aguarde terminar antes de iniciar outra para poupar memória.');
+    }
+    activeImageGenerations.add(itemId);
+    try {
+      let body;
     try { body = await readJson(req, 12 * 1024); }
     catch (error) { return sendError(res, error.statusCode || 400, error.message, error.code); }
 
@@ -2367,8 +2372,7 @@ async function handleApi(req, res, url) {
       return sendError(res, 409, 'O ComfyUI está aberto, mas não encontrou nenhum checkpoint utilizável em models/checkpoints.');
     }
 
-    activeImageGenerations.add(itemId);
-    let createdStorageName = null;
+      let createdStorageName = null;
     try {
       const store = await readStore();
       const item = store.gameContent.find(entry => entry.id === itemId);
@@ -2664,19 +2668,22 @@ async function handleApi(req, res, url) {
       if (createdStorageName) await fsp.rm(path.join(STORAGE_DIR, path.basename(createdStorageName)), { force: true }).catch(() => {});
       console.error('Erro ao gerar referência visual:', error.message);
       return sendError(res, error.statusCode || 500, error.message || 'Não foi possível salvar a imagem gerada. Os dados do item foram preservados.', error.code);
+    }
     } finally {
       activeImageGenerations.delete(itemId);
+      generationGate.release();
     }
   }
 
   const modelGenerationMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)\/generate-model$/i);
   if (modelGenerationMatch && req.method === 'POST') {
     const itemId = modelGenerationMatch[1];
-    if (activeImageGenerations.size > 0 || activeModelGenerations.size > 0) {
+    if (activeImageGenerations.size > 0 || activeModelGenerations.size > 0 || !generationGate.tryAcquire()) {
       return sendError(res, 409, 'Já existe uma geração de imagem ou modelo 3D em andamento. Aguarde terminar antes de iniciar outra para poupar memória.');
     }
-
-    const requestedProvider = new URL(req.url, 'http://127.0.0.1').searchParams.get('provider');
+    activeModelGenerations.add(itemId);
+    try {
+      const requestedProvider = new URL(req.url, 'http://127.0.0.1').searchParams.get('provider');
     const modelProvider = requestedProvider === 'modelado' ? 'modelado' : 'comfyui';
     let tripoStatus = null;
     if (modelProvider === 'modelado') {
@@ -2689,8 +2696,7 @@ async function handleApi(req, res, url) {
       if (!tripoStatus.available) return sendError(res, 409, tripoStatus.message);
     }
 
-    activeModelGenerations.add(itemId);
-    let createdStorageName = null;
+      let createdStorageName = null;
     try {
       const store = await readStore();
       const item = store.gameContent.find(entry => entry.id === itemId);
@@ -2970,8 +2976,10 @@ async function handleApi(req, res, url) {
       if (createdStorageName) await fsp.rm(path.join(STORAGE_DIR, path.basename(createdStorageName)), { force: true }).catch(() => {});
       console.error('Erro ao gerar modelo 3D local:', error.message);
       return sendError(res, error.statusCode || 500, error.message || 'Não foi possível salvar o GLB. A imagem de referência original foi preservada.', error.code);
+    }
     } finally {
       activeModelGenerations.delete(itemId);
+      generationGate.release();
     }
   }
 
