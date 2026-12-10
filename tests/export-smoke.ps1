@@ -70,11 +70,14 @@ try {
     }
   }
   Assert-True $ready 'O servidor de teste não ficou pronto.'
-  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.66') 'A API não informou a versão 0.5.66.'
+  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')) .version -eq '0.5.67') 'A API não informou a versão 0.5.66.'
   $dialogueHtml = Get-Content (Join-Path $repoRoot 'public\index.html') -Raw
   $dialogueScript = Get-Content (Join-Path $repoRoot 'public\app.js') -Raw
   Assert-True ($dialogueHtml.Contains('id="content-dialogue-nodes"')) 'O formulário não contém a lista visual de falas.'
   Assert-True ($dialogueHtml.Contains('id="content-dialogue-participants"')) 'O formulário não contém a lista de participantes.'
+  Assert-True ($dialogueHtml.Contains('id="content-dialogue-flow"')) 'O formulário não contém o mapa visual das ramificações.'
+  Assert-True ($dialogueScript.Contains('function renderDialogueFlowGraph')) 'A interface não possui o renderizador do mapa de fluxo.'
+  Assert-True ($dialogueScript.Contains('function handleDialogueFlowNavigation')) 'O mapa não permite localizar uma fala no editor.'
   Assert-True ($dialogueScript.Contains('function renderDialogueEditor')) 'A interface não possui o renderizador visual de diálogos.'
   Assert-True ($dialogueScript.Contains('function handleDialogueEditorAction')) 'A interface não possui ações para adicionar/remover nós e escolhas.'
   Assert-True ($dialogueScript.Contains('function readDialogueEditorData')) 'A interface não coleta dados dos cartões visuais.'
