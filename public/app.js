@@ -238,15 +238,16 @@ function setAssetLayout(layout) {
   renderAssets();
 }
 
-const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos', skill: 'Habilidades e Efeitos', quest: 'Missões', lore: 'Lore e História' };
-const GAME_CONTENT_FOLDER_SUBTYPES = { sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados', spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais', gloves: 'Luvas', legs: 'Calças', boots: 'Botas', shield: 'Escudos', playable: 'Jogáveis', npc: 'NPCs', companion: 'Companheiros', merchant: 'Comerciantes', villager: 'Habitantes', beast: 'Feras', undead: 'Mortos-vivos', humanoid: 'Humanoides', demon: 'Demônios', boss: 'Chefes', construct: 'Construtos', active: 'Ativas', passive: 'Passivas', ultimate: 'Definitivas', buff: 'Bônus', debuff: 'Penalidades', heal: 'Cura', damage_over_time: 'Dano Contínuo', crowd_control: 'Controle', shield: 'Escudos', mobility: 'Mobilidade', main: 'Principais', side: 'Secundárias', daily: 'Diárias', weekly: 'Semanais', bounty: 'Contratos', event: 'Eventos', tutorial: 'Tutoriais', world: 'Mundos', lore_location: 'Locais', faction: 'Facções', lore_character: 'Personagens', historical_event: 'Eventos Históricos', artifact: 'Artefatos', lore_creature: 'Criaturas e Povos', legend: 'Lendas', other: 'Outros' };
+const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos', skill: 'Habilidades e Efeitos', quest: 'Missões', lore: 'Lore e História', dialogue: 'Diálogos' };
+const GAME_CONTENT_FOLDER_SUBTYPES = { sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados', spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais', gloves: 'Luvas', legs: 'Calças', boots: 'Botas', shield: 'Escudos', playable: 'Jogáveis', npc: 'NPCs', companion: 'Companheiros', merchant: 'Comerciantes', villager: 'Habitantes', beast: 'Feras', undead: 'Mortos-vivos', humanoid: 'Humanoides', demon: 'Demônios', boss: 'Chefes', construct: 'Construtos', active: 'Ativas', passive: 'Passivas', ultimate: 'Definitivas', buff: 'Bônus', debuff: 'Penalidades', heal: 'Cura', damage_over_time: 'Dano Contínuo', crowd_control: 'Controle', shield: 'Escudos', mobility: 'Mobilidade', main: 'Principais', side: 'Secundárias', daily: 'Diárias', weekly: 'Semanais', bounty: 'Contratos', event: 'Eventos', tutorial: 'Tutoriais', world: 'Mundos', lore_location: 'Locais', faction: 'Facções', lore_character: 'Personagens', historical_event: 'Eventos Históricos', artifact: 'Artefatos', lore_creature: 'Criaturas e Povos', legend: 'Lendas', conversation: 'Conversas', cinematic: 'Cenas e Cinemáticas', quest_dialogue: 'Diálogos de Missão', ambient: 'Conversas Ambientais', merchant_dialogue: 'Comerciantes', tutorial_dialogue: 'Tutoriais de Diálogo', other: 'Outros' };
 
 const CONTENT_LABELS = {
-  weapon: 'Arma', armor: 'Armadura', character: 'Personagem', enemy: 'Inimigo', quest: 'Missão', lore: 'Lore / História',
+  weapon: 'Arma', armor: 'Armadura', character: 'Personagem', enemy: 'Inimigo', quest: 'Missão', lore: 'Lore / História', dialogue: 'Diálogo',
   beast: 'Fera', undead: 'Morto-vivo', humanoid: 'Humanoide', demon: 'Demônio', boss: 'Chefe', construct: 'Construto',
   active: 'Ativa', passive: 'Passiva', ultimate: 'Definitiva', buff: 'Bônus', debuff: 'Penalidade', heal: 'Cura', damage_over_time: 'Dano contínuo', crowd_control: 'Controle', shield: 'Escudo', mobility: 'Mobilidade', skill: 'Habilidade / efeito',
   main: 'Principal', side: 'Secundária', daily: 'Diária', weekly: 'Semanal', bounty: 'Contrato', event: 'Evento', tutorial: 'Tutorial',
   world: 'Mundo', lore_location: 'Local', faction: 'Facção', lore_character: 'Personagem', historical_event: 'Evento histórico', artifact: 'Artefato', lore_creature: 'Criatura ou povo', legend: 'Lenda',
+  conversation: 'Conversa', cinematic: 'Cena / Cinemática', quest_dialogue: 'Diálogo de missão', ambient: 'Conversa ambiental', merchant_dialogue: 'Comerciante', tutorial_dialogue: 'Tutorial de diálogo',
   playable: 'Personagem jogável', npc: 'NPC', companion: 'Companheiro', merchant: 'Comerciante', villager: 'Habitante',
   sword: 'Espada', greatsword: 'Espadão', daggers: 'Adagas', bow: 'Arco', staff: 'Cajado',
   spear: 'Lança', axe: 'Machado', mace: 'Maça',
@@ -979,11 +980,12 @@ function updateContentTypeFields() {
   $('#skill-stat-fields').classList.toggle('hidden', type !== 'skill');
   $('#quest-data-fields').classList.toggle('hidden', type !== 'quest');
   $('#lore-data-fields').classList.toggle('hidden', type !== 'lore');
-  $('#game-content-rarity-field').classList.toggle('hidden', type === 'lore');
-  $('#game-content-requirements-fields').classList.toggle('hidden', type === 'lore');
-  $('#game-content-model-link-field').classList.toggle('hidden', ['skill', 'quest', 'lore'].includes(type));
-  if (['skill', 'quest', 'lore'].includes(type)) $('#game-content-model').value = '';
-  $('#game-content-visual-heading').textContent = type === 'skill' ? 'Visual e identidade do efeito' : (type === 'quest' ? 'Identidade visual da missão' : (type === 'lore' ? 'Identidade visual da entrada' : 'Detalhes visuais'));
+  $('#dialogue-data-fields').classList.toggle('hidden', type !== 'dialogue');
+  $('#game-content-rarity-field').classList.toggle('hidden', ['lore', 'dialogue'].includes(type));
+  $('#game-content-requirements-fields').classList.toggle('hidden', ['lore', 'dialogue'].includes(type));
+  $('#game-content-model-link-field').classList.toggle('hidden', ['skill', 'quest', 'lore', 'dialogue'].includes(type));
+  if (['skill', 'quest', 'lore', 'dialogue'].includes(type)) $('#game-content-model').value = '';
+  $('#game-content-visual-heading').textContent = type === 'skill' ? 'Visual e identidade do efeito' : (type === 'quest' ? 'Identidade visual da missão' : (type === 'lore' ? 'Identidade visual da entrada' : (type === 'dialogue' ? 'Identidade visual da conversa' : 'Detalhes visuais')));
   populateContentSubtypes(type);
 }
 
