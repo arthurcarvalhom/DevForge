@@ -615,3 +615,16 @@
 .inventory-attribute-row>strong{font:600 14px var(--display);color:#c7baff}
 .inventory-attribute-row button{grid-column:1/-1;width:100%;min-height:27px;padding:3px 8px;font-size:8px}
 @media(max-width:650px){.inventory-profile-attributes{grid-template-columns:1fr}.inventory-attribute-row{grid-template-columns:minmax(0,1fr) auto}.inventory-attribute-row button{grid-column:1/-1}}
+
+
+/* Game Content Studio 0.5.72 — atributos secundários derivados */
+.inventory-derived-stats-panel{margin:11px 0 13px;padding:11px;border:1px solid #353b52;border-radius:9px;background:#1b2230}
+.inventory-derived-stats-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.inventory-derived-stats-heading strong{font-size:9px;color:#e1e4f2}
+.inventory-derived-stats-heading span{font-size:8px;color:#929db4;text-align:right}
+.inventory-profile-derived-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.inventory-profile-derived-stats>span{display:block;min-width:0;padding:8px 9px;border:1px solid #343d50;border-radius:7px;background:#222a3a}
+.inventory-profile-derived-stats small,.inventory-profile-derived-stats strong{display:block}
+.inventory-profile-derived-stats small{color:#929eb3;font-size:8px}
+.inventory-profile-derived-stats strong{margin-top:3px;color:#c9d8f2;font:600 13px var(--display)}
+@media(max-width:650px){.inventory-derived-stats-heading{align-items:flex-start;flex-direction:column}.inventory-profile-derived-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}

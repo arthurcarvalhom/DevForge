@@ -693,6 +693,8 @@ try {
   $profileRead = Invoke-RestMethod -Uri $profileUrl
   Assert-True ($profileRead.character.name -eq 'Ferreiro de Teste' -and [int]$profileRead.character.stats.strength -eq 10) 'A consulta do perfil não retornou o personagem e seus atributos-base.'
   Assert-True ($profileRead.profile.attributePoints -eq 0 -and [int]$profileRead.effectiveStats.dexterity -eq 8) 'O perfil inicial deveria começar sem pontos e usar a destreza-base.'
+  Assert-True ($profileRead.derivedStats.maxHealth -eq 120 -and $profileRead.derivedStats.maxStamina -eq 100 -and $profileRead.derivedStats.defense -eq 5) 'Os atributos secundários iniciais deveriam preservar vida, stamina e defesa-base.'
+  Assert-True ($profileRead.derivedStats.mana -eq 0 -and $profileRead.derivedStats.physicalAttack -eq 0 -and $profileRead.derivedStats.magicPower -eq 0 -and $profileRead.derivedStats.criticalChance -eq 0) 'Um perfil sem pontos distribuídos não deveria receber bônus secundários.'
   $inventoryUrl = $baseUrl + '/api/projects/' + $projectId + '/inventory'
   $adjustUrl = $baseUrl + '/api/projects/' + $projectId + '/inventory/adjust'
   $craftUrl = $baseUrl + '/api/projects/' + $projectId + '/craft'
@@ -728,6 +730,12 @@ try {
   Assert-True $excessAttributePointsRejected 'A API permitiu gastar pontos que o personagem não possui.'
   $attributeAllocation = Invoke-RestMethod -Method Post -Uri $attributesUrl -ContentType 'application/json' -Body (@{ attribute = 'dexterity'; points = 1 } | ConvertTo-Json -Compress)
   Assert-True ($attributeAllocation.profile.attributePoints -eq 5 -and $attributeAllocation.profile.allocatedAttributes.dexterity -eq 1 -and $attributeAllocation.effectiveStats.dexterity -eq 9) 'A distribuição de destreza não atualizou pontos disponíveis e atributo efetivo.'
+  $strengthAllocation = Invoke-RestMethod -Method Post -Uri $attributesUrl -ContentType 'application/json' -Body (@{ attribute = 'strength'; points = 2 } | ConvertTo-Json -Compress)
+  $intelligenceAllocation = Invoke-RestMethod -Method Post -Uri $attributesUrl -ContentType 'application/json' -Body (@{ attribute = 'intelligence'; points = 1 } | ConvertTo-Json -Compress)
+  $derived = $intelligenceAllocation.derivedStats
+  Assert-True ($intelligenceAllocation.profile.attributePoints -eq 2 -and $derived.maxHealth -eq 130 -and $derived.maxStamina -eq 103 -and $derived.defense -eq 7) 'Força e destreza não calcularam vida máxima, stamina e defesa corretamente.'
+  Assert-True ($derived.mana -eq 5 -and $derived.physicalAttack -eq 4 -and $derived.magicPower -eq 2 -and [double]$derived.criticalChance -eq 0.5) 'Os bônus de mana, ataque físico, poder mágico ou chance crítica estão incorretos.'
+  Assert-True ([int]$intelligenceAllocation.character.stats.health -eq 120 -and [int]$intelligenceAllocation.character.stats.stamina -eq 100 -and [int]$intelligenceAllocation.character.stats.defense -eq 5 -and [int]$intelligenceAllocation.character.stats.strength -eq 10) 'A distribuição alterou indevidamente os atributos-base do personagem.'
   $profileLearnedSkill = Invoke-RestMethod -Method Put -Uri $profileUrl -ContentType 'application/json' -Body (@{ characterId = $profileCharacter.item.id; level = 5; skillIds = @($recipeSkill.item.id) } | ConvertTo-Json -Depth 8 -Compress)
   Assert-True ($profileLearnedSkill.profile.skillIds.Count -eq 1 -and $profileLearnedSkill.effectiveStats.dexterity -eq 9) 'O perfil não liberou a habilidade após distribuir o atributo exigido.'
 

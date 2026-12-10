@@ -1041,6 +1041,22 @@ function profileSkillRequirements(skill, character, level, allocatedAttributes =
     .map(([key, label]) => label + ' ' + requirements[key]);
 }
 
+function buildProfileDerivedStatsForDisplay(character, allocatedAttributes = {}) {
+  const base = character?.stats || {};
+  const strength = Math.max(0, Math.floor(Number(allocatedAttributes.strength) || 0));
+  const dexterity = Math.max(0, Math.floor(Number(allocatedAttributes.dexterity) || 0));
+  const intelligence = Math.max(0, Math.floor(Number(allocatedAttributes.intelligence) || 0));
+  return {
+    maxHealth: Math.min(100000, Math.max(0, Number(base.health) || 0) + strength * 5),
+    maxStamina: Math.min(100000, Math.max(0, Number(base.stamina) || 0) + dexterity * 3),
+    defense: Math.min(100000, Math.max(0, Number(base.defense) || 0) + strength),
+    mana: Math.min(100000, intelligence * 5),
+    physicalAttack: strength * 2,
+    magicPower: intelligence * 2,
+    criticalChance: Math.min(100, dexterity * 0.5)
+  };
+}
+
 function renderInventoryProfileEditor() {
   const projectId = $('#inventory-project').value;
   const characters = state.gameContent.filter(item => item.projectId === projectId && item.type === 'character' && item.subtype === 'playable')
@@ -1062,8 +1078,9 @@ function renderInventoryProfileEditor() {
   const level = keepDraft ? (Number(oldLevel) || 1) : (Number(saved?.level) || 1);
   const selectedSkills = hasExistingSkillControls ? oldChecked : (saved?.skillIds || []);
   const character = characters.find(item => item.id === characterId) || null;
-  const allocatedAttributes = saved?.allocatedAttributes || {};
-  const attributePoints = Math.max(0, Number(saved?.attributePoints) || 0);
+  const hasSavedCharacter = saved?.characterId === characterId;
+  const allocatedAttributes = hasSavedCharacter ? (saved?.allocatedAttributes || {}) : {};
+  const attributePoints = hasSavedCharacter ? Math.max(0, Number(saved?.attributePoints) || 0) : 0;
 
   $('#inventory-profile-character').innerHTML = characters.length
     ? characters.map(item => '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.name) + '</option>').join('')
@@ -1093,6 +1110,22 @@ function renderInventoryProfileEditor() {
           '<button class="button button-secondary" type="button" data-profile-allocate="' + key + '" ' + (disabled ? 'disabled' : '') + '>+1</button></div>';
       }).join('')
     : '<div class="inventory-empty">Selecione um personagem jogável para distribuir pontos.</div>';
+
+  const derived = buildProfileDerivedStatsForDisplay(character, allocatedAttributes);
+  const derivedRows = [
+    ['Vida máxima', derived.maxHealth, ''],
+    ['Stamina máxima', derived.maxStamina, ''],
+    ['Defesa', derived.defense, ''],
+    ['Mana', derived.mana, ''],
+    ['Ataque físico', derived.physicalAttack, ''],
+    ['Poder mágico', derived.magicPower, ''],
+    ['Chance crítica', derived.criticalChance, '%']
+  ];
+  $('#inventory-profile-derived-stats').innerHTML = character
+    ? derivedRows.map(([label, value, suffix]) =>
+        '<span><small>' + label + '</small><strong>' + escapeHtml(formatGameNumber(value)) + suffix + '</strong></span>'
+      ).join('')
+    : '<div class="inventory-empty">Selecione um personagem para calcular os atributos secundários.</div>';
 
   skillsContainer.innerHTML = skills.length
     ? skills.map(skill => {

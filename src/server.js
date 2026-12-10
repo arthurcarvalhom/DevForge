@@ -28,7 +28,7 @@ const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
 const MAX_PROJECT_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_BACKUP_ARCHIVE_BYTES = MAX_PROJECT_EXPORT_BYTES + 32 * 1024 * 1024;
-const APP_VERSION = '0.5.71';
+const APP_VERSION = '0.5.72';
 let activeApiRequests = 0;
 let backupRestoreLock = false;
 let backupRestoreDrain = null;
@@ -1843,6 +1843,23 @@ function buildProfileEffectiveStats(character, profile = {}) {
   return stats;
 }
 
+function buildProfileDerivedStats(character, profile = {}) {
+  const base = character?.stats || {};
+  const allocated = profile?.allocatedAttributes || {};
+  const strength = Math.max(0, Math.floor(Number(allocated.strength) || 0));
+  const dexterity = Math.max(0, Math.floor(Number(allocated.dexterity) || 0));
+  const intelligence = Math.max(0, Math.floor(Number(allocated.intelligence) || 0));
+  return {
+    maxHealth: Math.min(100000, Math.max(0, Number(base.health) || 0) + strength * 5),
+    maxStamina: Math.min(100000, Math.max(0, Number(base.stamina) || 0) + dexterity * 3),
+    defense: Math.min(100000, Math.max(0, Number(base.defense) || 0) + strength),
+    mana: Math.min(100000, intelligence * 5),
+    physicalAttack: strength * 2,
+    magicPower: intelligence * 2,
+    criticalChance: Math.min(100, dexterity * 0.5)
+  };
+}
+
 async function handleApi(req, res, url) {
   const pathname = url.pathname;
   if (pathname === '/api/health' && req.method === 'GET') {
@@ -1954,7 +1971,8 @@ async function handleApi(req, res, url) {
         projectId,
         profile: normalizedProfile,
         character: character ? { id: character.id, name: character.name, stats: character.stats || {} } : null,
-        effectiveStats: character ? buildProfileEffectiveStats(character, normalizedProfile || {}) : null
+        effectiveStats: character ? buildProfileEffectiveStats(character, normalizedProfile || {}) : null,
+        derivedStats: character ? buildProfileDerivedStats(character, normalizedProfile || {}) : null
       });
     }
 
@@ -2026,7 +2044,8 @@ async function handleApi(req, res, url) {
     return sendJson(res, 200, {
       projectId, profile,
       character: { id: character.id, name: character.name, stats: character.stats || {} },
-      effectiveStats
+      effectiveStats,
+      derivedStats: buildProfileDerivedStats(character, profile)
     });
   }
 
@@ -2068,7 +2087,8 @@ async function handleApi(req, res, url) {
     return sendJson(res, 200, {
       ok: true, projectId, profile,
       character: { id: character.id, name: character.name, stats: character.stats || {} },
-      effectiveStats: buildProfileEffectiveStats(character, profile)
+      effectiveStats: buildProfileEffectiveStats(character, profile),
+      derivedStats: buildProfileDerivedStats(character, profile)
     });
   }
 
@@ -2123,7 +2143,12 @@ async function handleApi(req, res, url) {
     profile.completedQuestIds = sourceType === 'quest' && !repeatableQuest ? [...new Set([...completedQuestIds, sourceId])] : completedQuestIds;
     profile.updatedAt = now;
     await writeStore(store);
-    return sendJson(res, 200, { ok: true, projectId, award: record, profile, character: { id: character.id, name: character.name, stats: character.stats || {} }, nextLevelExperience: level >= 9999 ? 0 : level * 100 });
+    return sendJson(res, 200, {
+      ok: true, projectId, award: record, profile,
+      character: { id: character.id, name: character.name, stats: character.stats || {} },
+      nextLevelExperience: level >= 9999 ? 0 : level * 100,
+      derivedStats: buildProfileDerivedStats(character, profile)
+    });
   }
 
   const projectInventoryMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/inventory$/i);

@@ -1,6 +1,12 @@
-# DevForge — Preview 0.5.71
+# DevForge — Preview 0.5.72
 
 Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio**, o **Export Center** e a integração local com o ATLAS. O Game Content Studio cadastra armas, armaduras, personagens, inimigos, habilidades/efeitos, missões, itens/materiais e receitas de fabricação. Itens possuem dados de empilhamento e economia; loot e receitas podem apontar para registros reais do catálogo por ID. As sugestões são revisadas antes de salvar. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração das imagens de referência usa o ComfyUI local. A reconstrução 3D oferece dois motores locais: Modelado (ONNX/DirectML) e o TripoSR integrado ao ComfyUI. O Modelado usa a mesma família TripoSR com um runtime separado e não chama serviços em nuvem pelo DevForge.
+
+## Novidades 0.5.72
+- Atributos secundários calculados a partir dos pontos distribuídos: Força concede vida máxima, defesa e ataque físico; Destreza concede stamina e chance crítica; Inteligência concede mana e poder mágico.
+- Fórmulas iniciais documentadas na interface: +5 vida máxima, +1 defesa e +2 ataque físico por ponto de Força; +3 stamina e +0,5% chance crítica por ponto de Destreza; +5 mana e +2 poder mágico por ponto de Inteligência.
+- Os bônus derivados são retornados pela API do perfil e nunca sobrescrevem a ficha-base do personagem.
+- A interface apresenta os valores secundários atualizados conforme a distribuição de pontos.
 
 ## Novidades 0.5.71
 - Cada nível conquistado concede 3 pontos para distribuir entre força, destreza e inteligência.
@@ -13,10 +19,10 @@ Protótipo local de um workspace para desenvolvedores de jogos. A página inicia
 - Inventário mostra barra de progresso, XP total e histórico, além de um controle para simular recompensas. O endpoint fica preparado para integração com eventos do runtime Unreal.
 - Alterar o nível manualmente continua disponível para testes e reinicia o XP parcial.
 - Perfil de personagem persistente por projeto: personagem jogável ativo, nível atual e habilidades aprendidas.
-- Habilidades só podem ser aprendidas quando nível e atributos-base cumprem seus requisitos.
+- Habilidades só podem ser aprendidas quando nível e atributos efetivos (atributos-base + pontos distribuídos) cumprem seus requisitos.
 - Receitas com nível mínimo ou habilidade exigida bloqueiam a fabricação no servidor quando o perfil não atende aos requisitos; a prévia informa o motivo.
 - O histórico registra personagem e nível usados na fabricação. Personagens e habilidades em uso ficam protegidos contra exclusão ou conversão.
-- O nível é configurado manualmente nesta etapa; XP e distribuição automática de atributos ainda não fazem parte da progressão.
+- O nível também pode ser ajustado manualmente para testes; a progressão por XP e os pontos de atributos são registrados no perfil.
 - Nova janela de Inventário e Fabricação dentro do Game Content Studio.
 - Estoque por projeto com ajustes de quantidade, visão dos itens armazenados e acesso rápido para adicionar/remover unidades.
 - Fabricação em lotes de 1 a 999, prévia de materiais disponíveis e necessários, resultados esperados e histórico recente.

@@ -1,3 +1,12 @@
+# 0.5.72 — 10/12/2026
+
+- Adicionados atributos secundários derivados e retornados pela API do perfil: vida máxima, stamina máxima, defesa, mana, ataque físico, poder mágico e chance crítica.
+- Fórmulas iniciais: cada ponto distribuído em Força concede +5 vida máxima, +1 defesa e +2 ataque físico; Destreza concede +3 stamina e +0,5% chance crítica; Inteligência concede +5 mana e +2 poder mágico.
+- Os cálculos usam somente os pontos distribuídos; os valores-base cadastrados permanecem intactos.
+- A interface mostra os valores derivados e atualiza os números após a distribuição de atributos.
+- Corrigida a apresentação de pontos quando o usuário seleciona outro personagem no editor antes de salvar: alocações de um personagem não são exibidas como se pertencessem a outro.
+- Perfis existentes continuam compatíveis e recebem valores derivados calculados sem migração de banco.
+
 # 0.5.71 — 10/12/2026
 
 - Cada nível conquistado concede 3 pontos de atributo, acumulados no perfil.

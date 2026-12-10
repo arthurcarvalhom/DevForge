@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101218" />
-  <meta name="devforge-version" content="0.5.71" />
+  <meta name="devforge-version" content="0.5.72" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.71" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.71-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.72" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.72-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -32,7 +32,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.71</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.72</span></div>
       </div>
     </aside>
 
@@ -238,7 +238,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.5.71</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.5.72</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -494,6 +494,11 @@
             <div class="inventory-profile-attributes" id="inventory-profile-attributes"><div class="inventory-empty">Salve o perfil para distribuir pontos.</div></div>
             <small class="inventory-footnote">Cada nível conquistado concede 3 pontos. A distribuição é permanente nesta versão e passa a contar nos requisitos das habilidades.</small>
           </section>
+          <section class="inventory-derived-stats-panel">
+            <div class="inventory-derived-stats-heading"><strong>Atributos secundários calculados</strong><span>Atualizados pelos pontos distribuídos</span></div>
+            <div class="inventory-profile-derived-stats" id="inventory-profile-derived-stats"><div class="inventory-empty">Selecione um personagem para calcular os atributos secundários.</div></div>
+            <small class="inventory-footnote">Fórmula inicial: Força +1 = +5 vida máxima, +1 defesa e +2 ataque físico; Destreza +1 = +3 stamina e +0,5% chance crítica; Inteligência +1 = +5 mana e +2 poder mágico. Os bônus usam somente pontos distribuídos e não alteram a ficha-base.</small>
+          </section>
           <div class="inventory-profile-skills-heading"><strong>Habilidades aprendidas</strong><small>Marque somente habilidades cujos requisitos sejam atendidos pelo nível e atributos do personagem.</small></div>
           <div class="inventory-profile-skills" id="inventory-profile-skills"><div class="inventory-empty">Carregando habilidades...</div></div>
           <div class="inventory-profile-save-row"><small id="inventory-profile-status" aria-live="polite">Carregando perfil...</small><button class="button button-primary" id="inventory-profile-save" type="submit" disabled>Salvar perfil</button></div>
@@ -619,6 +624,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.71-ui" defer></script>
+  <script src="/app.js?v=0.5.72-ui" defer></script>
 </body>
 </html>
