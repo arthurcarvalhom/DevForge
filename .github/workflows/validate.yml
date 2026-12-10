@@ -18,6 +18,8 @@ jobs:
         run: node --check src/server.js
       - name: Test atomic store persistence
         run: node --test tests/store-persistence.test.js
+      - name: Test exclusive generation gate
+        run: node --test tests/generation-lock.test.js
       - name: Validate workspace syntax
         run: node --check public/app.js
       - uses: actions/setup-python@v5
