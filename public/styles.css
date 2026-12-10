@@ -428,3 +428,6 @@
 .asset-integrity-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .asset-integrity-tools{align-items:flex-start;flex-direction:column}
 .asset-integrity-result{max-width:100%;overflow-wrap:anywhere}
+
+.asset-integrity-actions .button{white-space:normal}
+.asset-integrity-result{min-width:0}

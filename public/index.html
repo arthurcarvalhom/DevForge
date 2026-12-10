@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101218" />
-  <meta name="devforge-version" content="0.5.54" />
+  <meta name="devforge-version" content="0.5.55" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.54" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.54-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.55" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.55-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -32,7 +32,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.54</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.55</span></div>
       </div>
     </aside>
 
@@ -94,9 +94,11 @@
           <div class="asset-integrity-actions">
             <button class="button button-secondary" type="button" id="asset-integrity-check">Verificar integridade dos arquivos</button>
             <button class="button button-secondary" type="button" id="asset-duplicate-check">Localizar arquivos duplicados</button>
+            <button class="button button-secondary" type="button" id="asset-orphan-check">Localizar arquivos sem vínculo</button>
           </div>
           <p id="asset-integrity-result" class="asset-integrity-result" aria-live="polite">A verificação confere se cada versão cadastrada ainda existe e mantém o tamanho esperado.</p>
           <p id="asset-duplicate-result" class="asset-integrity-result" aria-live="polite">A busca compara o conteúdo real dos arquivos; nada será excluído automaticamente.</p>
+          <p id="asset-orphan-result" class="asset-integrity-result" aria-live="polite">Procura arquivos no armazenamento que não pertencem a nenhum asset ou versão. A análise abrange toda a biblioteca e não apaga nada.</p>
         </div>
         <p class="asset-results-count" id="asset-results-count" aria-live="polite">Mostrando 0 de 0 assets</p>
         <div class="asset-grid" id="asset-grid"></div>
@@ -206,7 +208,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.5.54</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.5.55</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -420,6 +422,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.54-ui" defer></script>
+  <script src="/app.js?v=0.5.55-ui" defer></script>
 </body>
 </html>

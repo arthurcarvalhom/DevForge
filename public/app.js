@@ -1354,6 +1354,36 @@ function populateAssetFolderFilter(hiddenAssetIds = new Set()) {
   select.value = previous;
 }
 
+async function runAssetOrphanCheck() {
+  const button = $('#asset-orphan-check');
+  const result = $('#asset-orphan-result');
+  button.disabled = true;
+  button.textContent = 'Varrendo armazenamento...';
+  result.className = 'asset-integrity-result';
+  result.textContent = 'Conferindo os arquivos físicos do armazenamento completo. Nenhum arquivo será alterado ou removido.';
+  try {
+    const report = await api('/api/assets/orphans');
+    const { filesScanned, orphanCount, orphanBytes } = report.summary;
+    if (!orphanCount) {
+      result.classList.add('is-healthy');
+      result.textContent = `Verificação concluída: ${filesScanned} arquivos conferidos no armazenamento. Nenhum arquivo sem vínculo.`;
+    } else {
+      result.classList.add('has-issues');
+      const details = report.orphans.slice(0, 5).map(file =>
+        `${file.fileName} — ${formatBytes(file.size)}`
+      ).join(' • ');
+      const remainder = orphanCount > 5 ? ` • e mais ${orphanCount - 5} arquivo(s)` : '';
+      result.textContent = `Encontrados ${orphanCount} arquivo(s) sem vínculo, ocupando ${formatBytes(orphanBytes)}. ${details}${remainder} Nenhum arquivo foi removido.`;
+    }
+  } catch (error) {
+    result.classList.add('has-issues');
+    result.textContent = 'Não foi possível verificar o armazenamento: ' + error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Localizar arquivos sem vínculo';
+  }
+}
+
 async function runAssetDuplicateCheck() {
   const button = $('#asset-duplicate-check');
   const result = $('#asset-duplicate-result');
@@ -2055,6 +2085,7 @@ function bindEvents() {
   $('#upload-form').addEventListener('submit', uploadAsset);
   $('#asset-integrity-check').addEventListener('click', runAssetIntegrityCheck);
   $('#asset-duplicate-check').addEventListener('click', runAssetDuplicateCheck);
+  $('#asset-orphan-check').addEventListener('click', runAssetOrphanCheck);
   $('#asset-search').addEventListener('input', renderAssets);
   $('#asset-project-filter').addEventListener('change', () => {
     state.assetFolderFilter = '';

@@ -224,6 +224,15 @@ try {
   Assert-True ([int]$duplicates.summary.duplicateCopies -eq 1) 'A comparação calculou incorretamente as cópias redundantes.'
   Assert-True ([long]$duplicates.summary.reclaimableBytes -eq $modelV1.Length) 'O espaço potencialmente recuperável foi calculado incorretamente.'
   Assert-True (@($duplicates.duplicates[0].copies | Where-Object { $_.assetId -eq $modelAsset.id }).Count -eq 2) 'O relatório não identificou as duas versões duplicadas do mesmo asset.'
+  $orphanPath = Join-Path $storageRoot 'orphan-smoke.bin'
+  $orphanBytes = [byte[]](0x4F, 0x52, 0x50, 0x48, 0x41, 0x4E)
+  [System.IO.File]::WriteAllBytes($orphanPath, $orphanBytes)
+  $orphanReport = Invoke-RestMethod -Uri ($baseUrl + '/api/assets/orphans')
+  Assert-True ([int]$orphanReport.summary.filesScanned -eq 5) 'A auditoria não contou todos os arquivos no armazenamento.'
+  Assert-True ([int]$orphanReport.summary.orphanCount -eq 1) 'A auditoria não identificou o arquivo sem vínculo.'
+  Assert-True ([long]$orphanReport.summary.orphanBytes -eq $orphanBytes.Length) 'A auditoria calculou incorretamente o tamanho dos arquivos sem vínculo.'
+  Assert-True ($orphanReport.orphans[0].fileName -eq 'orphan-smoke.bin') 'A auditoria retornou o arquivo incorreto.'
+  Assert-True (Test-Path $orphanPath) 'A auditoria de órfãos alterou ou removeu o arquivo original.'
   $missingVersionPath = Join-Path $storageRoot $modelAsset.versions[0].storageName
   Assert-True (Test-Path $missingVersionPath) 'A comparação de duplicados alterou ou removeu um arquivo.'
   $integrity = Invoke-RestMethod -Uri ($baseUrl + '/api/assets/integrity?projectId=' + $projectId)

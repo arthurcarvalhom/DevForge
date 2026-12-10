@@ -1,3 +1,10 @@
+# 0.5.55 — 09/12/2026
+
+- Adicionada auditoria de arquivos sem vínculo no armazenamento do Asset Manager.
+- A verificação compara os arquivos físicos com todas as referências de assets e versões, informando nome, quantidade e espaço ocupado por resíduos.
+- A análise é somente leitura e abrange o armazenamento completo, pois arquivos órfãos não possuem projeto associado.
+- O teste de integração cria um arquivo isolado e confirma sua detecção, tamanho e preservação.
+
 # 0.5.54 — 09/12/2026
 
 - Adicionada busca de arquivos duplicados no Asset Manager usando hash SHA-256, comparando o conteúdo real de todas as versões armazenadas.

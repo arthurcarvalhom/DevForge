@@ -27,7 +27,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
 const MAX_PROJECT_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
-const APP_VERSION = '0.5.54';
+const APP_VERSION = '0.5.55';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -2050,6 +2050,46 @@ async function handleApi(req, res, url) {
     syncGameContentAssetFolders(store, null, item);
     await writeStore(store);
     return sendJson(res, 200, { ok: true, id: item.id });
+  }
+
+  if (pathname === '/api/assets/orphans' && req.method === 'GET') {
+    const store = await readStore();
+    const referencedNames = new Set();
+    for (const asset of store.assets) {
+      if (asset.storageName) referencedNames.add(path.basename(asset.storageName));
+      for (const version of getAssetVersions(asset)) {
+        const storedName = version.storageName || asset.storageName;
+        if (storedName) referencedNames.add(path.basename(storedName));
+      }
+    }
+    let directoryEntries;
+    try {
+      directoryEntries = await fsp.readdir(STORAGE_DIR, { withFileTypes: true });
+    } catch (error) {
+      console.error('Não foi possível ler o armazenamento de assets:', error.message);
+      return sendError(res, 500, 'Não foi possível verificar a pasta de armazenamento.');
+    }
+    const orphans = [];
+    let filesScanned = 0;
+    for (const entry of directoryEntries) {
+      if (!entry.isFile()) continue;
+      filesScanned += 1;
+      if (referencedNames.has(entry.name)) continue;
+      const filePath = path.join(STORAGE_DIR, entry.name);
+      try {
+        const stat = await fsp.stat(filePath);
+        if (!stat.isFile()) continue;
+        orphans.push({ fileName: entry.name, size: stat.size, modifiedAt: stat.mtime.toISOString() });
+      } catch {
+        // Entradas que não podem ser consultadas não são classificadas como órfãs.
+      }
+    }
+    orphans.sort((a, b) => b.size - a.size || a.fileName.localeCompare(b.fileName));
+    const orphanBytes = orphans.reduce((total, file) => total + file.size, 0);
+    return sendJson(res, 200, {
+      summary: { referencedFiles: referencedNames.size, filesScanned, orphanCount: orphans.length, orphanBytes },
+      orphans
+    });
   }
 
   if (pathname === '/api/assets/duplicates' && req.method === 'GET') {
