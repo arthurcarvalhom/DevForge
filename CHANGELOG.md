@@ -1,3 +1,11 @@
+# 0.5.74 — 10/12/2026
+
+- Missões agora podem vincular até 20 itens do catálogo como recompensas, cada um com quantidade de 1 a 9.999.
+- Concluir uma missão pelo fluxo de XP entrega os itens ao inventário do projeto na mesma gravação que registra XP e conclusão, respeitando missões não repetíveis.
+- Referências são validadas por projeto; renomeações sincronizam as fichas; itens vinculados não podem ser excluídos, convertidos ou movidos de projeto.
+- CSV geral exporta as referências estruturadas e a interface permite selecionar itens, quantidades e visualizar as recompensas recebidas.
+- Testes cobrem validação, duplicação, edição parcial, exportação, renomeação, proteção de vínculo e entrega ao inventário.
+
 # 0.5.73 — 10/12/2026
 
 - Adiciona diálogos e entradas de lore como tipos próprios do Game Content Studio, com categorias e formulários estruturados.
