@@ -1103,10 +1103,136 @@ function renderDialogueEditor(raw = null) {
       if (select) select.value = choice.nextNodeId || '';
     });
   });
+  updateDialogueEditorSummary(data);
+  $('#content-dialogue-json').value = JSON.stringify(data, null, 2);
+  renderDialogueFlowGraph(data);
+}
+
+
+function updateDialogueEditorSummary(data) {
   const choiceCount = data.nodes.reduce((total, node) => total + node.choices.length, 0);
   const endingCount = data.nodes.reduce((total, node) => total + node.choices.filter(choice => !choice.nextNodeId).length + (node.choices.length ? 0 : 1), 0);
   $('#content-dialogue-summary').textContent = data.nodes.length + ' falas · ' + choiceCount + ' escolhas · ' + endingCount + ' finais possíveis';
+}
+
+function truncateDialogueFlowText(value, limit = 48) {
+  const text = String(value || '').replace(/\s+/g, ' ').trim();
+  if (!text) return 'Sem texto informado';
+  return text.length > limit ? text.slice(0, limit - 1) + '…' : text;
+}
+
+function renderDialogueFlowGraph(raw) {
+  const container = $('#content-dialogue-flow');
+  if (!container) return;
+  const data = normalizeDialogueEditorData(raw);
+  const nodes = data.nodes;
+  const nodeWidth = 312;
+  const nodeHeight = 130;
+  const left = 28;
+  const top = 38;
+  const rowStep = 172;
+  const railStart = left + nodeWidth + 54;
+  const railGap = 42;
+  const maxChoices = Math.max(1, ...nodes.map(node => node.choices.length));
+  const width = Math.max(570, railStart + (maxChoices * railGap) + 118);
+  const height = top * 2 + ((nodes.length - 1) * rowStep) + nodeHeight;
+  const edges = [];
+
+  nodes.forEach((node, nodeIndex) => {
+    const y = top + (nodeIndex * rowStep);
+    node.choices.forEach((choice, choiceIndex) => {
+      const startX = left + nodeWidth;
+      const startY = y + 31 + (choiceIndex * 11);
+      const railX = railStart + (choiceIndex * railGap);
+      const targetIndex = choice.nextNodeId ? nodes.findIndex(item => item.id === choice.nextNodeId) : -1;
+      const label = escapeHtml(truncateDialogueFlowText(choice.text, 20));
+      if (targetIndex >= 0) {
+        const targetY = top + (targetIndex * rowStep) + (nodeHeight / 2);
+        let path;
+        if (targetIndex === nodeIndex) {
+          path = 'M ' + startX + ' ' + startY +
+            ' C ' + (startX + 28) + ' ' + startY + ', ' + railX + ' ' + startY + ', ' + railX + ' ' + startY +
+            ' L ' + railX + ' ' + (y - 20) +
+            ' C ' + railX + ' ' + (y - 34) + ', ' + (left + nodeWidth + 18) + ' ' + (y - 34) + ', ' + (left + nodeWidth + 8) + ' ' + (y - 20) +
+            ' L ' + (left - 12) + ' ' + (y - 20) +
+            ' Q ' + (left - 22) + ' ' + (y - 20) + ', ' + (left - 22) + ' ' + (y - 8) +
+            ' L ' + (left - 22) + ' ' + targetY +
+            ' L ' + left + ' ' + targetY;
+        } else {
+          path = 'M ' + startX + ' ' + startY +
+            ' C ' + (startX + 28) + ' ' + startY + ', ' + (railX - 16) + ' ' + startY + ', ' + railX + ' ' + startY +
+            ' L ' + railX + ' ' + targetY +
+            ' C ' + railX + ' ' + targetY + ', ' + (left + nodeWidth + 28) + ' ' + targetY + ', ' + left + ' ' + targetY;
+        }
+        edges.push(
+          '<path class="dialogue-flow-edge" d="' + path + '" marker-end="url(#dialogue-flow-arrow)"></path>' +
+          '<text class="dialogue-flow-edge-label" x="' + (startX + 10) + '" y="' + (startY - 6) + '">' + label + '</text>'
+        );
+      } else {
+        const endX = railX + 28;
+        const path = 'M ' + startX + ' ' + startY +
+          ' C ' + (startX + 28) + ' ' + startY + ', ' + (railX - 16) + ' ' + startY + ', ' + railX + ' ' + startY +
+          ' L ' + endX + ' ' + startY;
+        edges.push(
+          '<path class="dialogue-flow-edge dialogue-flow-edge-end" d="' + path + '"></path>' +
+          '<text class="dialogue-flow-edge-label" x="' + (startX + 10) + '" y="' + (startY - 6) + '">' + label + '</text>' +
+          '<circle class="dialogue-flow-end-dot" cx="' + endX + '" cy="' + startY + '" r="4"></circle>' +
+          '<text class="dialogue-flow-end-label" x="' + (endX + 9) + '" y="' + (startY + 4) + '">FIM</text>'
+        );
+      }
+    });
+  });
+
+  const nodeMarkup = nodes.map((node, index) => {
+    const y = top + (index * rowStep);
+    const startLabel = node.id === data.startNodeId ? ' · INÍCIO' : '';
+    const excerpt = truncateDialogueFlowText(node.text, 52);
+    const speaker = truncateDialogueFlowText(node.speaker, 34);
+    const choiceLabel = node.choices.length
+      ? node.choices.length + (node.choices.length === 1 ? ' escolha' : ' escolhas')
+      : 'Sem escolhas · encerra';
+    return '<g class="dialogue-flow-node' + (node.id === data.startNodeId ? ' is-start' : '') +
+      '" data-dialogue-flow-node="' + escapeHtml(node.id) + '" tabindex="0" role="button" aria-label="Ir para a fala ' + escapeHtml(node.id) + ', personagem ' + escapeHtml(node.speaker) + '">' +
+      '<rect x="' + left + '" y="' + y + '" width="' + nodeWidth + '" height="' + nodeHeight + '" rx="11"></rect>' +
+      '<text class="dialogue-flow-kicker" x="' + (left + 15) + '" y="' + (y + 22) + '">FALA ' + String(index + 1).padStart(2, '0') + escapeHtml(startLabel) + '</text>' +
+      '<text class="dialogue-flow-id" x="' + (left + nodeWidth - 14) + '" y="' + (y + 22) + '" text-anchor="end">' + escapeHtml(node.id) + '</text>' +
+      '<text class="dialogue-flow-speaker" x="' + (left + 15) + '" y="' + (y + 52) + '">' + escapeHtml(speaker) + '</text>' +
+      '<text class="dialogue-flow-copy" x="' + (left + 15) + '" y="' + (y + 78) + '">' + escapeHtml(excerpt) + '</text>' +
+      '<text class="dialogue-flow-meta" x="' + (left + 15) + '" y="' + (y + 109) + '">' + escapeHtml(choiceLabel) + '</text>' +
+      '</g>';
+  }).join('');
+
+  container.innerHTML =
+    '<svg class="dialogue-flow-svg" xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height +
+    '" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="Mapa das falas e ramificações do diálogo">' +
+    '<defs><marker id="dialogue-flow-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L6,3 z"></path></marker></defs>' +
+    '<g class="dialogue-flow-edges">' + edges.join('') + '</g>' +
+    '<g class="dialogue-flow-nodes">' + nodeMarkup + '</g></svg>';
+}
+
+function updateDialogueFlowFromEditor(event) {
+  if (!event.target.matches(
+    '#content-dialogue-participants, #content-dialogue-start, [data-dialogue-field], [data-dialogue-choice-field]'
+  )) return;
+  const data = readDialogueEditorData();
+  updateDialogueEditorSummary(data);
   $('#content-dialogue-json').value = JSON.stringify(data, null, 2);
+  renderDialogueFlowGraph(data);
+}
+
+function handleDialogueFlowNavigation(event) {
+  if (event.type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
+  const node = event.target.closest('[data-dialogue-flow-node]');
+  if (!node) return;
+  event.preventDefault();
+  const nodeId = node.dataset.dialogueFlowNode;
+  const card = $$('#content-dialogue-nodes .dialogue-node-card').find(item => item.dataset.nodeId === nodeId);
+  if (!card) return;
+  card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const focusTarget = card.querySelector('[data-dialogue-field="speaker"]');
+  if (focusTarget) focusTarget.focus({ preventScroll: true });
+  card.classList.add('dialogue-node-card-highlight');
+  window.setTimeout(() => card.classList.remove('dialogue-node-card-highlight'), 1500);
 }
 
 function handleDialogueEditorAction(event) {
@@ -2699,6 +2825,10 @@ function bindEvents() {
   $('#game-content-empty-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-form').addEventListener('submit', saveGameContent);
   $('#dialogue-data-fields').addEventListener('click', handleDialogueEditorAction);
+  $('#dialogue-data-fields').addEventListener('input', updateDialogueFlowFromEditor);
+  $('#dialogue-data-fields').addEventListener('change', updateDialogueFlowFromEditor);
+  $('#dialogue-data-fields').addEventListener('click', handleDialogueFlowNavigation);
+  $('#dialogue-data-fields').addEventListener('keydown', handleDialogueFlowNavigation);
   $('#game-content-detail-edit').addEventListener('click', () => {
     const itemId = $('#game-content-detail-edit').dataset.contentEdit;
     $('#game-content-detail-modal').close();
