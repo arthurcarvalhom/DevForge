@@ -70,7 +70,12 @@ try {
     }
   }
   Assert-True $ready 'O servidor de teste não ficou pronto.'
-  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.67') 'A API não informou a versão 0.5.67.'
+  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.68') 'A API não informou a versão 0.5.68.'
+  $workspaceHtml = Get-Content (Join-Path $repoRoot 'public\index.html') -Raw
+  $workspaceJs = Get-Content (Join-Path $repoRoot 'public\app.js') -Raw
+  Assert-True ($workspaceHtml.Contains('id="game-content-inventory-open"') -and $workspaceHtml.Contains('id="game-content-inventory-modal"')) 'A janela de inventário não está disponível no Game Content Studio.'
+  Assert-True ($workspaceHtml.Contains('id="inventory-adjust-form"') -and $workspaceHtml.Contains('id="inventory-craft-form"') -and $workspaceHtml.Contains('id="inventory-history"')) 'Os controles de estoque, fabricação ou histórico não foram incluídos.'
+  Assert-True ($workspaceJs.Contains('/inventory/adjust') -and $workspaceJs.Contains('/craft') -and $workspaceJs.Contains('data-inventory-adjust')) 'A interface não está conectada às operações de estoque e fabricação.'
 
   $projectJson = @{ name = 'Export Smoke'; description = 'Projeto temporário para validar o ZIP.' } | ConvertTo-Json -Compress
   $projectResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/projects') -ContentType 'application/json' -Body $projectJson
