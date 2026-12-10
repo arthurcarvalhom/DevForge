@@ -116,11 +116,18 @@ function assetPreviewMarkup(asset, version) {
   return `<div class="asset-preview-placeholder"><span>${assetIcon(asset.category)}</span><strong>Pré-visualização não disponível</strong><small>Use o botão de download para abrir este arquivo no aplicativo compatível.</small></div>`;
 }
 
+function apiErrorMessage(response, data, fallback = '') {
+  if (data?.code === 'STORE_WRITE_CONFLICT') {
+    return 'Os dados foram alterados por outra operação. Atualize a página (F5) e tente novamente.';
+  }
+  return data?.error || fallback || `Erro ${response.status}`;
+}
+
 async function api(url, options = {}) {
   const response = await fetch(url, options);
   const contentType = response.headers.get('content-type') || '';
   const data = contentType.includes('application/json') ? await response.json() : null;
-  if (!response.ok) throw new Error(data?.error || `Erro ${response.status}`);
+  if (!response.ok) throw new Error(apiErrorMessage(response, data));
   return data;
 }
 
@@ -129,7 +136,7 @@ function toast(message, type = 'success') {
   item.className = `toast ${type}`;
   item.textContent = message;
   $('#toast-region').append(item);
-  setTimeout(() => item.remove(), 3600);
+  setTimeout(() => item.remove(), type === 'error' ? 6500 : 3600);
 }
 
 function setView(view) {
@@ -403,7 +410,7 @@ async function uploadGameContentGenerationBaseImage() {
       body: file
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || 'Não foi possível enviar a imagem-base.');
+    if (!response.ok) throw new Error(apiErrorMessage(response, result, 'Não foi possível enviar a imagem-base.'));
 
     const saved = await api('/api/game-content/' + encodeURIComponent(itemId), {
       method: 'PATCH',
@@ -466,7 +473,7 @@ async function uploadGameContentReferenceImage() {
       body: file
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || 'Não foi possível enviar a imagem.');
+    if (!response.ok) throw new Error(apiErrorMessage(response, result, 'Não foi possível enviar a imagem.'));
 
     await Promise.all([loadProjects(), loadAssets()]);
     populateContentImageSelect(projectId, result.asset.id);
@@ -2236,7 +2243,7 @@ async function uploadAsset(event) {
       body: file
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || 'Falha ao enviar o arquivo.');
+    if (!response.ok) throw new Error(apiErrorMessage(response, result, 'Falha ao enviar o arquivo.'));
     uploadModal.close();
     await Promise.all([loadProjects(), loadAssets()]);
     toast(`Asset “${result.asset.name}” adicionado.`);
