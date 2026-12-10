@@ -35,6 +35,8 @@ const $$ = (selector) => [...document.querySelectorAll(selector)];
 const projectModal = $('#project-modal');
 const uploadModal = $('#upload-modal');
 const assetDetailModal = $('#asset-detail-modal');
+let validatedBackupFile = null;
+let validatedBackupReport = null;
 
 try {
   state.assetLayout = localStorage.getItem('devforge-asset-layout') === 'list' ? 'list' : 'grid';
@@ -2063,6 +2065,102 @@ function renderExportCenter() {
   refreshWorkspaceBackupSummary();
 }
 
+
+function resetBackupRestoreValidation() {
+  validatedBackupFile = null;
+  validatedBackupReport = null;
+  const file = $('#backup-restore-file').files[0];
+  $('#backup-validate-button').disabled = !file;
+  $('#backup-restore-button').disabled = true;
+  $('#backup-restore-status').textContent = file
+    ? 'Arquivo alterado. Faça uma nova verificação antes de restaurar.'
+    : 'Escolha um backup completo do DevForge. A validação não altera os dados atuais.';
+}
+
+async function validateWorkspaceBackup() {
+  const file = $('#backup-restore-file').files[0];
+  if (!file) return toast('Escolha um arquivo ZIP de backup.', 'error');
+  if (!file.name.toLowerCase().endsWith('.zip')) return toast('Escolha um arquivo com extensão .zip.', 'error');
+  if (file.size > 2 * 1024 * 1024 * 1024 + 32 * 1024 * 1024) return toast('O ZIP ultrapassa o limite de tamanho permitido.', 'error');
+  const button = $('#backup-validate-button');
+  const status = $('#backup-restore-status');
+  button.disabled = true;
+  button.textContent = 'Verificando...';
+  $('#backup-restore-button').disabled = true;
+  status.textContent = 'Enviando e conferindo a estrutura, os arquivos e os hashes SHA-256 do backup...';
+  try {
+    const result = await api('/api/backup/validate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/zip' },
+      body: file
+    });
+    validatedBackupFile = file;
+    validatedBackupReport = result.summary;
+    const summary = result.summary;
+    status.textContent = 'Backup válido · ' + summary.projectCount + ' projeto(s), ' + summary.assetCount + ' asset(s), '
+      + summary.gameContentCount + ' item(ns), ' + summary.storageFileCount + ' arquivo(s) físicos · '
+      + formatBytes(summary.totalBytes) + ' verificados. Criado em '
+      + (summary.createdAt ? formatDate(summary.createdAt) : 'data não informada') + '.';
+    $('#backup-restore-button').disabled = false;
+    toast('Backup validado. Nenhum dado atual foi alterado.');
+  } catch (error) {
+    validatedBackupFile = null;
+    validatedBackupReport = null;
+    status.textContent = 'Backup rejeitado: ' + error.message + ' Os dados atuais foram preservados.';
+    toast(error.message, 'error');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Verificar backup';
+  }
+}
+
+async function restoreWorkspaceBackup() {
+  const file = $('#backup-restore-file').files[0];
+  if (!file || file !== validatedBackupFile || !validatedBackupReport) {
+    resetBackupRestoreValidation();
+    return toast('Verifique novamente o arquivo antes de restaurar.', 'error');
+  }
+  const summary = validatedBackupReport;
+  const confirmed = window.confirm(
+    'Restaurar o backup de ' + summary.projectCount + ' projeto(s), ' + summary.assetCount + ' asset(s) e '
+    + summary.gameContentCount + ' item(ns)?\n\nOs dados e arquivos atuais do DevForge serão substituídos. A verificação SHA-256 será repetida antes da troca.'
+  );
+  if (!confirmed) return;
+  const button = $('#backup-restore-button');
+  const validateButton = $('#backup-validate-button');
+  const status = $('#backup-restore-status');
+  button.disabled = true;
+  validateButton.disabled = true;
+  button.textContent = 'Restaurando...';
+  status.textContent = 'Validando novamente e preparando uma troca protegida dos dados...';
+  try {
+    const result = await api('/api/backup/restore', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/zip' },
+      body: file
+    });
+    validatedBackupFile = null;
+    validatedBackupReport = null;
+    status.textContent = 'Restauração concluída: ' + result.summary.projectCount + ' projeto(s), '
+      + result.summary.assetCount + ' asset(s) e ' + result.summary.storageFileCount + ' arquivo(s) recuperados.';
+    toast('Backup restaurado com sucesso. Atualizando o workspace.');
+    await Promise.all([loadProjects(), loadAssets()]);
+    await loadGameContent();
+    renderExportCenter();
+    renderOverview();
+    if (state.selectedView === 'assets') renderAssets();
+    if (state.selectedView === 'content') renderGameContent();
+    $('#backup-restore-file').value = '';
+  } catch (error) {
+    status.textContent = 'A restauração não foi concluída: ' + error.message + ' O DevForge tentou preservar o estado anterior.';
+    toast(error.message, 'error');
+  } finally {
+    button.disabled = !validatedBackupFile;
+    validateButton.disabled = !$('#backup-restore-file').files[0];
+    button.textContent = 'Restaurar workspace';
+  }
+}
+
 async function refreshWorkspaceBackupSummary() {
   const download = $('#backup-workspace-download');
   const summaryText = $('#backup-workspace-summary');
@@ -2161,6 +2259,9 @@ function bindEvents() {
   $('#asset-view-list').addEventListener('click', () => setAssetLayout('list'));
   $('#export-project-select').addEventListener('change', updateExportCenterSummary);
   $('#export-include-history').addEventListener('change', updateExportCenterSummary);
+  $('#backup-restore-file').addEventListener('change', resetBackupRestoreValidation);
+  $('#backup-validate-button').addEventListener('click', validateWorkspaceBackup);
+  $('#backup-restore-button').addEventListener('click', restoreWorkspaceBackup);
   $('#game-content-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-empty-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-form').addEventListener('submit', saveGameContent);

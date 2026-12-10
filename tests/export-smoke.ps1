@@ -316,7 +316,47 @@ try {
   Assert-True ([int]$integrityAfterRemoval.summary.issueCount -eq 1) 'A auditoria não detectou o arquivo ausente.'
   Assert-True ($integrityAfterRemoval.issues[0].type -eq 'missing-file') 'A auditoria classificou incorretamente o arquivo ausente.'
 
-  Write-Host 'PASS: metadados PNG/GLB, backup completo, hashes SHA-256, integridade, ZIP, manifesto, CSV, binários, vínculos e histórico validados.'
+
+  $backupValidation = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/backup/validate') -ContentType 'application/zip' -InFile $backupZip
+  Assert-True ([bool]$backupValidation.valid) 'A API não aprovou um backup íntegro.'
+  Assert-True ([int]$backupValidation.summary.projectCount -eq 1) 'A validação contou incorretamente os projetos.'
+  Assert-True ([int]$backupValidation.summary.assetCount -eq 2) 'A validação contou incorretamente os assets.'
+  Assert-True ([int]$backupValidation.summary.verifiedFiles -eq 6) 'A validação não conferiu todos os arquivos do manifesto.'
+
+  $tamperedFolder = Join-Path $testRoot 'tampered-backup'
+  New-Item -ItemType Directory -Force -Path $tamperedFolder | Out-Null
+  Copy-Item -Path (Join-Path $backupFolder '*') -Destination $tamperedFolder -Recurse -Force
+  $tamperedFile = Join-Path $tamperedFolder ('storage\uploads\' + $orphanPath.Split('\')[-1])
+  [System.IO.File]::WriteAllBytes($tamperedFile, [byte[]](0x42, 0x41, 0x44))
+  $tamperedZip = Join-Path $testRoot 'tampered-backup.zip'
+  Compress-Archive -Path (Join-Path $tamperedFolder '*') -DestinationPath $tamperedZip -CompressionLevel NoCompression
+  $tamperedRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/backup/validate') -ContentType 'application/zip' -InFile $tamperedZip -ErrorAction Stop | Out-Null
+  } catch {
+    $tamperedRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'O backup adulterado deveria retornar HTTP 400.'
+  }
+  Assert-True $tamperedRejected 'A API aceitou um backup cujo conteúdo não corresponde ao SHA-256.'
+  $projectsBeforeRestore = Invoke-RestMethod -Uri ($baseUrl + '/api/projects')
+  Assert-True (@($projectsBeforeRestore.projects).Count -eq 1) 'A tentativa de validar backup adulterado alterou os projetos.'
+
+  $extraProject = @{ name = 'Projeto depois do backup'; description = 'Deve desaparecer após restaurar.' } | ConvertTo-Json -Compress
+  Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/projects') -ContentType 'application/json' -Body $extraProject | Out-Null
+  $restoreResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/backup/restore') -ContentType 'application/zip' -InFile $backupZip
+  Assert-True ([bool]$restoreResult.restored) 'A API não confirmou a restauração.'
+  Assert-True ([int]$restoreResult.summary.projectCount -eq 1) 'A restauração retornou quantidade incorreta de projetos.'
+  $restoredProjects = Invoke-RestMethod -Uri ($baseUrl + '/api/projects')
+  Assert-True (@($restoredProjects.projects).Count -eq 1) 'A restauração não substituiu o estado posterior ao backup.'
+  Assert-True ($restoredProjects.projects[0].name -eq 'Export Smoke') 'A restauração não recuperou o nome do projeto do backup.'
+  $restoredAssets = Invoke-RestMethod -Uri ($baseUrl + '/api/assets?projectId=' + $projectId)
+  Assert-True (@($restoredAssets.assets).Count -eq 2) 'A restauração não recuperou os assets.'
+  Assert-True (Test-Path $missingVersionPath) 'A restauração não recuperou um arquivo removido após o backup.'
+  Assert-True (Test-Path $orphanPath) 'A restauração não recuperou o arquivo sem vínculo.'
+  $restoredBackupSummary = Invoke-RestMethod -Uri ($baseUrl + '/api/backup/summary')
+  Assert-True ([int]$restoredBackupSummary.summary.storageFileCount -eq 5) 'A restauração não recuperou todos os cinco arquivos armazenados.'
+
+  Write-Host 'PASS: restauração de backup, rejeição de ZIP adulterado, metadados PNG/GLB, SHA-256, integridade, ZIP, CSV, binários, vínculos e histórico validados.'
 } finally {
   if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
   $env:HOST = $oldHost

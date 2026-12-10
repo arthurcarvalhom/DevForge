@@ -27,7 +27,11 @@ const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
 const MAX_PROJECT_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
-const APP_VERSION = '0.5.57';
+const MAX_BACKUP_ARCHIVE_BYTES = MAX_PROJECT_EXPORT_BYTES + 32 * 1024 * 1024;
+const APP_VERSION = '0.5.58';
+let activeApiRequests = 0;
+let backupRestoreLock = false;
+let backupRestoreDrain = null;
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -1385,6 +1389,221 @@ async function saveStreamToStorage(req, storageName) {
   }
 }
 
+
+async function saveRequestBodyToFile(req, destinationPath, maxBytes) {
+  const declaredLength = Number(req.headers['content-length'] || 0);
+  if (declaredLength > maxBytes) throw Object.assign(new Error('O arquivo ZIP ultrapassa o limite de tamanho permitido.'), { statusCode: 413 });
+  let size = 0;
+  const limiter = new Transform({
+    transform(chunk, _encoding, callback) {
+      size += chunk.length;
+      if (size > maxBytes) callback(Object.assign(new Error('O arquivo ZIP ultrapassa o limite de tamanho permitido.'), { statusCode: 413 }));
+      else callback(null, chunk);
+    }
+  });
+  try {
+    await pipeline(req, limiter, fs.createWriteStream(destinationPath, { flags: 'wx' }));
+    if (size === 0) throw Object.assign(new Error('Selecione um arquivo ZIP válido.'), { statusCode: 400 });
+    return size;
+  } catch (error) {
+    await fsp.rm(destinationPath, { force: true }).catch(() => {});
+    throw error;
+  }
+}
+
+async function extractBackupArchive(archivePath, destinationPath, temporaryDirectory) {
+  const scriptPath = path.join(temporaryDirectory, 'extract-backup.ps1');
+  const script = [
+    'param(',
+    '  [Parameter(Mandatory=$true)][string]$ArchivePath,',
+    '  [Parameter(Mandatory=$true)][string]$DestinationPath',
+    ')',
+    '$ErrorActionPreference = "Stop"',
+    'Add-Type -AssemblyName System.IO.Compression',
+    'Add-Type -AssemblyName System.IO.Compression.FileSystem',
+    '$archive = [System.IO.Compression.ZipFile]::OpenRead($ArchivePath)',
+    'try {',
+    '  $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)',
+    '  $totalBytes = [int64]0',
+    '  if ($archive.Entries.Count -gt 100000) { throw "O backup contém entradas demais." }',
+    '  New-Item -ItemType Directory -Force -Path $DestinationPath | Out-Null',
+    '  New-Item -ItemType Directory -Force -Path (Join-Path $DestinationPath "data") | Out-Null',
+    '  New-Item -ItemType Directory -Force -Path (Join-Path $DestinationPath "storage/uploads") | Out-Null',
+    '  foreach ($entry in $archive.Entries) {',
+    '    $relative = $entry.FullName.Replace([char]92, "/")',
+    '    if ([string]::IsNullOrWhiteSpace($relative) -or $relative.StartsWith("/") -or $relative -match "^[A-Za-z]:") { throw "O ZIP contém um caminho absoluto ou vazio." }',
+    '    $isDirectory = $relative.EndsWith("/")',
+    '    $clean = $relative.TrimEnd("/")',
+    '    $segments = $clean.Split("/")',
+    '    foreach ($segment in $segments) { if ([string]::IsNullOrWhiteSpace($segment) -or $segment -eq "." -or $segment -eq ".." -or $segment.Contains(":")) { throw "O ZIP contém um caminho inseguro." } }',
+    '    if (-not $seen.Add($clean)) { throw "O ZIP contém entradas duplicadas." }',
+    '    $fileType = (($entry.ExternalAttributes -shr 16) -band 0xF000)',
+    '    if ($fileType -eq 0xA000) { throw "O backup contém um link simbólico, que não é permitido." }',
+    '    if ($isDirectory) {',
+    '      if (@("data", "storage", "storage/uploads") -notcontains $clean) { throw "O ZIP contém uma pasta não permitida." }',
+    '      New-Item -ItemType Directory -Force -Path (Join-Path $DestinationPath ($clean.Replace("/", [string][IO.Path]::DirectorySeparatorChar))) | Out-Null',
+    '      continue',
+    '    }',
+    '    $allowed = ($clean -eq "backup-manifest.json") -or ($clean -eq "README.txt") -or ($clean -eq "data/db.json") -or ($clean -match "^storage/uploads/[A-Za-z0-9][A-Za-z0-9._-]{0,254}$")',
+    '    if (-not $allowed) { throw "O ZIP contém um arquivo fora da estrutura de backup do DevForge: $clean" }',
+    '    $totalBytes += [int64]$entry.Length',
+    '    if ($totalBytes -gt 2147483648) { throw "O conteúdo descompactado ultrapassa 2 GB." }',
+    '    $targetPath = Join-Path -Path $DestinationPath -ChildPath ($clean.Replace("/", [string][IO.Path]::DirectorySeparatorChar))',
+    '    $fullTarget = [IO.Path]::GetFullPath($targetPath)',
+    '    $rootPrefix = [IO.Path]::GetFullPath($DestinationPath) + [IO.Path]::DirectorySeparatorChar',
+    '    if (-not $fullTarget.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase)) { throw "O ZIP tenta escrever fora da pasta temporária." }',
+    '    $parent = Split-Path -Parent $fullTarget',
+    '    New-Item -ItemType Directory -Force -Path $parent | Out-Null',
+    '    $inputStream = $entry.Open()',
+    '    $outputStream = [IO.File]::Open($fullTarget, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)',
+    '    try { $inputStream.CopyTo($outputStream) } finally { $outputStream.Dispose(); $inputStream.Dispose() }',
+    '  }',
+    '  if (-not $seen.Contains("backup-manifest.json") -or -not $seen.Contains("README.txt") -or -not $seen.Contains("data/db.json")) { throw "O ZIP não contém os arquivos obrigatórios de backup." }',
+    '} finally { $archive.Dispose() }'
+  ].join('\r\n');
+  await fsp.writeFile(scriptPath, script, 'utf8');
+  try {
+    await execFileAsync('powershell.exe', [
+      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+      '-File', scriptPath, '-ArchivePath', archivePath, '-DestinationPath', destinationPath
+    ], { cwd: temporaryDirectory, windowsHide: true, timeout: 600000, maxBuffer: 2 * 1024 * 1024 });
+  } catch {
+    throw Object.assign(new Error('O ZIP não pôde ser extraído com segurança. Verifique se é um backup completo do DevForge e se não está corrompido.'), { statusCode: 400 });
+  }
+}
+
+async function validateBackupDirectory(backupDirectory) {
+  let manifest;
+  try { manifest = JSON.parse(await fsp.readFile(path.join(backupDirectory, 'backup-manifest.json'), 'utf8')); }
+  catch { throw Object.assign(new Error('O manifesto do backup está ausente ou inválido.'), { statusCode: 400 }); }
+  if (manifest?.format !== 'devforge-full-workspace-backup' || Number(manifest.schemaVersion) !== 1) {
+    throw Object.assign(new Error('Este ZIP não é um backup completo compatível do DevForge.'), { statusCode: 400 });
+  }
+  if (!Array.isArray(manifest.files) || manifest.files.length < 1 || manifest.files.length > 100000) {
+    throw Object.assign(new Error('A lista de arquivos do manifesto está inválida.'), { statusCode: 400 });
+  }
+
+  const listed = new Map();
+  let totalBytes = 0;
+  for (const entry of manifest.files) {
+    if (!entry || typeof entry.path !== 'string' || !Number.isSafeInteger(Number(entry.size)) || Number(entry.size) < 0
+      || !/^[a-f0-9]{64}$/i.test(String(entry.sha256 || ''))) {
+      throw Object.assign(new Error('O manifesto contém uma entrada de arquivo inválida.'), { statusCode: 400 });
+    }
+    const relative = entry.path.replaceAll(String.fromCharCode(92), '/');
+    const isDatabase = relative === 'data/db.json';
+    const storageMatch = relative.match(/^storage\/uploads\/([A-Za-z0-9][A-Za-z0-9._-]{0,254})$/);
+    if (!isDatabase && !storageMatch) throw Object.assign(new Error('O manifesto aponta para um caminho não permitido.'), { statusCode: 400 });
+    const key = relative.toLowerCase();
+    if (listed.has(key)) throw Object.assign(new Error('O manifesto contém caminhos duplicados.'), { statusCode: 400 });
+    listed.set(key, entry);
+    totalBytes += Number(entry.size);
+    if (totalBytes > MAX_PROJECT_EXPORT_BYTES) throw Object.assign(new Error('O conteúdo do backup ultrapassa o limite de 2 GB.'), { statusCode: 413 });
+    const sourcePath = isDatabase
+      ? path.join(backupDirectory, 'data', 'db.json')
+      : path.join(backupDirectory, 'storage', 'uploads', storageMatch[1]);
+    let stat;
+    try { stat = await fsp.stat(sourcePath); }
+    catch { throw Object.assign(new Error('O backup está incompleto: ' + relative), { statusCode: 400 }); }
+    if (!stat.isFile() || stat.size !== Number(entry.size)) {
+      throw Object.assign(new Error('O tamanho de um arquivo não corresponde ao manifesto: ' + relative), { statusCode: 400 });
+    }
+    if ((await hashFileSha256(sourcePath)).toLowerCase() !== String(entry.sha256).toLowerCase()) {
+      throw Object.assign(new Error('A verificação SHA-256 falhou para: ' + relative), { statusCode: 400 });
+    }
+  }
+  if (!listed.has('data/db.json')) throw Object.assign(new Error('O manifesto não inclui data/db.json.'), { statusCode: 400 });
+
+  const storageDirectory = path.join(backupDirectory, 'storage', 'uploads');
+  const entries = await fsp.readdir(storageDirectory, { withFileTypes: true });
+  if (entries.some(entry => !entry.isFile())) {
+    throw Object.assign(new Error('A pasta de arquivos do backup possui uma estrutura inválida.'), { statusCode: 400 });
+  }
+  const actualStorageFiles = entries.map(entry => 'storage/uploads/' + entry.name);
+  const expectedStorageCount = [...listed.keys()].filter(key => key.startsWith('storage/uploads/')).length;
+  if (actualStorageFiles.length !== expectedStorageCount) {
+    throw Object.assign(new Error('O backup contém arquivos não descritos no manifesto, ou faltam arquivos.'), { statusCode: 400 });
+  }
+  for (const file of actualStorageFiles) {
+    if (!listed.has(file.toLowerCase())) throw Object.assign(new Error('O backup contém um arquivo não listado no manifesto: ' + path.basename(file)), { statusCode: 400 });
+  }
+
+  const dbStat = await fsp.stat(path.join(backupDirectory, 'data', 'db.json'));
+  if (dbStat.size > 128 * 1024 * 1024) throw Object.assign(new Error('O banco local do backup excede o limite seguro de leitura.'), { statusCode: 413 });
+  let store;
+  try { store = JSON.parse(await fsp.readFile(path.join(backupDirectory, 'data', 'db.json'), 'utf8')); }
+  catch { throw Object.assign(new Error('O banco de dados dentro do backup não é um JSON válido.'), { statusCode: 400 }); }
+  if (!store || typeof store !== 'object' || !Array.isArray(store.projects) || !Array.isArray(store.assets) || !Array.isArray(store.gameContent)) {
+    throw Object.assign(new Error('O banco do backup não contém a estrutura de dados esperada pelo DevForge.'), { statusCode: 400 });
+  }
+  return {
+    store,
+    storageDirectory,
+    databasePath: path.join(backupDirectory, 'data', 'db.json'),
+    summary: {
+      createdAt: manifest.createdAt || null,
+      appVersion: manifest.appVersion || 'Não informada',
+      projectCount: store.projects.length,
+      assetCount: store.assets.length,
+      gameContentCount: store.gameContent.length,
+      storageFileCount: expectedStorageCount,
+      totalBytes,
+      verifiedFiles: manifest.files.length
+    }
+  };
+}
+
+async function receiveAndValidateBackup(req) {
+  const temporaryDirectory = await fsp.mkdtemp(path.join(os.tmpdir(), 'DevForge-Restore-'));
+  try {
+    const archivePath = path.join(temporaryDirectory, 'upload.zip');
+    await saveRequestBodyToFile(req, archivePath, MAX_BACKUP_ARCHIVE_BYTES);
+    const backupDirectory = path.join(temporaryDirectory, 'extracted');
+    await extractBackupArchive(archivePath, backupDirectory, temporaryDirectory);
+    return { ...(await validateBackupDirectory(backupDirectory)), temporaryDirectory };
+  } catch (error) {
+    await fsp.rm(temporaryDirectory, { recursive: true, force: true }).catch(() => {});
+    throw error;
+  }
+}
+
+async function restoreValidatedBackup(validated) {
+  const transactionId = randomUUID();
+  const stagedDatabase = DB_FILE + '.restore-' + transactionId;
+  const previousDatabase = DB_FILE + '.before-restore-' + transactionId;
+  const stagedStorage = STORAGE_DIR + '.restore-' + transactionId;
+  const previousStorage = STORAGE_DIR + '.before-restore-' + transactionId;
+  let databaseMoved = false;
+  let storageMoved = false;
+  let databaseInstalled = false;
+  let storageInstalled = false;
+  try {
+    await fsp.mkdir(DATA_DIR, { recursive: true });
+    await fsp.mkdir(path.dirname(STORAGE_DIR), { recursive: true });
+    await fsp.copyFile(validated.databasePath, stagedDatabase, fs.constants.COPYFILE_EXCL);
+    await fsp.cp(validated.storageDirectory, stagedStorage, { recursive: true, errorOnExist: true, force: false });
+    await fsp.rename(DB_FILE, previousDatabase);
+    databaseMoved = true;
+    await fsp.rename(STORAGE_DIR, previousStorage);
+    storageMoved = true;
+    await fsp.rename(stagedDatabase, DB_FILE);
+    databaseInstalled = true;
+    await fsp.rename(stagedStorage, STORAGE_DIR);
+    storageInstalled = true;
+  } catch (error) {
+    if (storageInstalled) await fsp.rm(STORAGE_DIR, { recursive: true, force: true }).catch(() => {});
+    if (databaseInstalled) await fsp.rm(DB_FILE, { force: true }).catch(() => {});
+    if (storageMoved) await fsp.rename(previousStorage, STORAGE_DIR).catch(() => {});
+    if (databaseMoved) await fsp.rename(previousDatabase, DB_FILE).catch(() => {});
+    await fsp.rm(stagedDatabase, { force: true }).catch(() => {});
+    await fsp.rm(stagedStorage, { recursive: true, force: true }).catch(() => {});
+    throw Object.assign(new Error('Não foi possível concluir a restauração. O estado anterior foi recuperado sempre que possível. Detalhe: ' + error.message), { statusCode: 500 });
+  }
+  await fsp.rm(previousDatabase, { force: true }).catch(error => console.warn('Banco anterior mantido após restauração:', error.message));
+  await fsp.rm(previousStorage, { recursive: true, force: true }).catch(error => console.warn('Armazenamento anterior mantido após restauração:', error.message));
+  return validated.summary;
+}
+
 async function serveStatic(req, res, pathname) {
   const requestedPath = pathname === '/' || pathname === '/home' || pathname === '/home/' ? '/home.html' : (pathname === '/app' || pathname === '/app/' ? '/index.html' : pathname);
   let decoded;
@@ -1415,6 +1634,29 @@ async function handleApi(req, res, url) {
   if (pathname === '/api/health' && req.method === 'GET') {
     return sendJson(res, 200, { name: 'DevForge', version: APP_VERSION, mode: 'local', timestamp: new Date().toISOString() });
   }
+  if (pathname === '/api/backup/validate' && req.method === 'POST') {
+    if (process.platform !== 'win32') return sendError(res, 501, 'A validação de backup está preparada para o Windows nesta versão.');
+    let validated;
+    try {
+      validated = await receiveAndValidateBackup(req);
+      return sendJson(res, 200, { valid: true, summary: validated.summary });
+    } finally {
+      if (validated?.temporaryDirectory) await fsp.rm(validated.temporaryDirectory, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+
+  if (pathname === '/api/backup/restore' && req.method === 'POST') {
+    if (process.platform !== 'win32') return sendError(res, 501, 'A restauração de backup está preparada para o Windows nesta versão.');
+    let validated;
+    try {
+      validated = await receiveAndValidateBackup(req);
+      const summary = await restoreValidatedBackup(validated);
+      return sendJson(res, 200, { restored: true, summary });
+    } finally {
+      if (validated?.temporaryDirectory) await fsp.rm(validated.temporaryDirectory, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+
   if (pathname === '/api/backup/summary' && req.method === 'GET') {
     const store = await readStore();
     let databaseBytes = 0;
@@ -3094,7 +3336,33 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://${req.headers.host || `${HOST}:${PORT}`}`);
     if (url.pathname.startsWith('/api/')) {
-      await handleApi(req, res, url);
+      const isBackupRestore = url.pathname === '/api/backup/restore' && req.method === 'POST';
+      if (isBackupRestore) {
+        if (backupRestoreLock) {
+          sendError(res, 409, 'Já existe uma restauração em andamento.');
+          return;
+        }
+        backupRestoreLock = true;
+        if (activeApiRequests > 0) await new Promise(resolve => { backupRestoreDrain = resolve; });
+        activeApiRequests += 1;
+        try { await handleApi(req, res, url); }
+        finally { activeApiRequests -= 1; backupRestoreLock = false; }
+        return;
+      }
+      if (backupRestoreLock) {
+        sendError(res, 503, 'O DevForge está restaurando um backup. Aguarde a conclusão antes de fazer outras operações.');
+        return;
+      }
+      activeApiRequests += 1;
+      try { await handleApi(req, res, url); }
+      finally {
+        activeApiRequests -= 1;
+        if (activeApiRequests === 0 && backupRestoreDrain) {
+          const resolve = backupRestoreDrain;
+          backupRestoreDrain = null;
+          resolve();
+        }
+      }
       return;
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') {

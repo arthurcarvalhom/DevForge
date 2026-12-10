@@ -1,3 +1,12 @@
+# 0.5.58 — 09/12/2026
+
+- Adicionada validação de backup ZIP antes da restauração: estrutura permitida, caminhos seguros, manifesto, tamanho e SHA-256 de todos os arquivos.
+- Adicionada restauração do workspace com substituição de db.json e storage/uploads após validação completa; arquivos .env, ATLAS e ComfyUI permanecem fora do processo.
+- A restauração prepara cópias temporárias e usa rollback para recuperar o banco e o armazenamento anteriores em caso de falha durante a troca.
+- A interface permite selecionar, verificar e confirmar a restauração; o ZIP é validado novamente antes de aplicar.
+- O servidor bloqueia outras chamadas da API durante a troca para reduzir conflitos com operações simultâneas.
+- O teste Windows valida backup legítimo, rejeição de ZIP adulterado, preservação do estado atual e recuperação de arquivos removidos após o backup.
+
 # 0.5.57 — 09/12/2026
 
 - Adicionada extração automática de metadados técnicos por versão para imagens PNG, JPEG, WebP, GIF e BMP: largura, altura, proporção e quantidade de pixels.

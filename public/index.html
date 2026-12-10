@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101218" />
-  <meta name="devforge-version" content="0.5.57" />
+  <meta name="devforge-version" content="0.5.58" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.57" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.57-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.58" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.58-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -32,7 +32,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.57</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.58</span></div>
       </div>
     </aside>
 
@@ -198,6 +198,21 @@
           <p class="export-project-summary" id="backup-workspace-summary" aria-live="polite">Calculando os dados que entrarão no backup...</p>
           <p class="export-info-note">Inclui db.json, todos os arquivos de storage/uploads (inclusive órfãos) e um manifesto SHA-256 para conferência. Não inclui .env, modelos locais de IA ou dados externos do ComfyUI/ATLAS. Limite: 2 GB.</p>
         </section>
+        <section class="export-panel backup-restore-panel">
+          <div class="export-panel-heading">
+            <div><div class="eyebrow">RECUPERAÇÃO DOS DADOS</div><h2>Restaurar um backup</h2><p>Valide um ZIP do DevForge antes de substituir o workspace atual.</p></div>
+            <span class="export-file-icon">RESTORE</span>
+          </div>
+          <label class="field-label">Arquivo de backup (.zip)
+            <input type="file" id="backup-restore-file" accept=".zip,application/zip" />
+          </label>
+          <div class="backup-restore-actions">
+            <button class="button button-secondary" type="button" id="backup-validate-button" disabled>Verificar backup</button>
+            <button class="button button-primary" type="button" id="backup-restore-button" disabled>Restaurar workspace</button>
+          </div>
+          <p class="export-project-summary" id="backup-restore-status" aria-live="polite">Escolha um backup completo do DevForge. A validação não altera os dados atuais.</p>
+          <p class="export-info-note">A restauração substitui projetos, itens, metadados e arquivos armazenados pelo conteúdo do backup. O arquivo precisa passar pela conferência SHA-256. Faça um backup recente antes de restaurar; arquivos .env, ATLAS e ComfyUI não são substituídos.</p>
+        </section>
         <div class="tip-banner export-tip"><div class="tip-symbol">◇</div><div><strong>Seus arquivos continuam no DevForge</strong><p>A exportação cria uma cópia portátil. Ela não move, apaga ou altera os assets originais do projeto.</p></div></div>
       </section>
 
@@ -223,7 +238,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.5.57</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.5.58</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -437,6 +452,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.57-ui" defer></script>
+  <script src="/app.js?v=0.5.58-ui" defer></script>
 </body>
 </html>
