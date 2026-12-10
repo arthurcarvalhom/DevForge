@@ -28,7 +28,7 @@ const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
 const MAX_PROJECT_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_BACKUP_ARCHIVE_BYTES = MAX_PROJECT_EXPORT_BYTES + 32 * 1024 * 1024;
-const APP_VERSION = '0.5.65';
+const APP_VERSION = '0.5.66';
 let activeApiRequests = 0;
 let backupRestoreLock = false;
 let backupRestoreDrain = null;
@@ -185,7 +185,7 @@ function safeFolderSegment(value) {
   return safe.slice(0, 80) || 'Sem nome';
 }
 
-const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos', skill: 'Habilidades e Efeitos', quest: 'Missões', item: 'Itens' };
+const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos', skill: 'Habilidades e Efeitos', quest: 'Missões', item: 'Itens', recipe: 'Receitas' };
 const GAME_CONTENT_FOLDER_SUBTYPES = {
   sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados',
   spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais',
@@ -196,7 +196,8 @@ const GAME_CONTENT_FOLDER_SUBTYPES = {
   main: 'Principais', side: 'Secundárias', daily: 'Diárias', weekly: 'Semanais', bounty: 'Contratos', event: 'Eventos', tutorial: 'Tutoriais',
   ore: 'Minérios', wood: 'Madeiras', stone: 'Pedras', leather: 'Couros', herb: 'Ervas', gem: 'Gemas', essence: 'Essências', crafted_material: 'Materiais Processados',
   potion: 'Poções', food: 'Alimentos', scroll: 'Pergaminhos', quest_item: 'Itens de Missão', currency: 'Moedas', misc: 'Diversos',
-  other: 'Outros'
+  other: 'Outros',
+  smithing: 'Ferraria', alchemy: 'Alquimia', cooking: 'Culinária', refining: 'Refinamento', enchanting: 'Encantamento'
 };
 
 
@@ -300,7 +301,8 @@ const GAME_CONTENT_SUBTYPES = {
   enemy: ['beast', 'undead', 'humanoid', 'demon', 'boss', 'construct', 'other'],
   skill: ['active', 'passive', 'ultimate', 'buff', 'debuff', 'heal', 'damage_over_time', 'crowd_control', 'shield', 'mobility', 'other'],
   quest: ['main', 'side', 'daily', 'weekly', 'bounty', 'event', 'tutorial', 'other'],
-  item: ['ore', 'wood', 'stone', 'leather', 'herb', 'gem', 'essence', 'crafted_material', 'potion', 'food', 'scroll', 'quest_item', 'currency', 'misc']
+  item: ['ore', 'wood', 'stone', 'leather', 'herb', 'gem', 'essence', 'crafted_material', 'potion', 'food', 'scroll', 'quest_item', 'currency', 'misc'],
+  recipe: ['smithing', 'alchemy', 'cooking', 'refining', 'enchanting', 'other']
 };
 const GAME_CONTENT_STAT_LIMITS = {
   weapon: { damage: 100000, attackSpeed: 100, range: 100000, weight: 100000, criticalChance: 100 },
@@ -321,7 +323,7 @@ function buildGameContentRecord(body, store, existing = null) {
   }
   const type = cleanText(body.type ?? existing?.type, 20);
   if (!Object.hasOwn(GAME_CONTENT_SUBTYPES, type)) {
-    throw Object.assign(new Error('Escolha um tipo válido: arma, armadura, personagem, inimigo, habilidade/efeito, missão ou item.'), { statusCode: 400 });
+    throw Object.assign(new Error('Escolha um tipo válido: arma, armadura, personagem, inimigo, habilidade/efeito, missão, item ou receita.'), { statusCode: 400 });
   }
 
   const projectId = cleanText(body.projectId ?? existing?.projectId, 64);
@@ -343,7 +345,7 @@ function buildGameContentRecord(body, store, existing = null) {
   }
 
   const rawLinkedAssetId = Object.hasOwn(body, 'linkedAssetId') ? body.linkedAssetId : existing?.linkedAssetId;
-  const linkedAssetId = ['skill', 'quest'].includes(type) ? null : (cleanText(rawLinkedAssetId, 64) || null);
+  const linkedAssetId = ['skill', 'quest', 'recipe'].includes(type) ? null : (cleanText(rawLinkedAssetId, 64) || null);
   if (linkedAssetId) {
     const linkedAsset = store.assets.find(asset => asset.id === linkedAssetId);
     const latestVersionName = linkedAsset ? (getAssetVersions(linkedAsset).at(-1)?.name || linkedAsset.name || '') : '';
@@ -367,7 +369,7 @@ function buildGameContentRecord(body, store, existing = null) {
   const rawGenerationBaseImageAssetId = Object.hasOwn(body, 'generationBaseImageAssetId')
     ? body.generationBaseImageAssetId
     : existing?.generationBaseImageAssetId;
-  const generationBaseImageAssetId = ['skill', 'quest'].includes(type) ? null : (cleanText(rawGenerationBaseImageAssetId, 64) || null);
+  const generationBaseImageAssetId = ['skill', 'quest', 'recipe'].includes(type) ? null : (cleanText(rawGenerationBaseImageAssetId, 64) || null);
   if (generationBaseImageAssetId) {
     const baseImageAsset = store.assets.find(asset => asset.id === generationBaseImageAssetId);
     const baseVersion = baseImageAsset
@@ -532,6 +534,47 @@ function buildGameContentRecord(body, store, existing = null) {
     };
   }
 
+  const incomingRecipeData = body.recipeData && typeof body.recipeData === 'object' && !Array.isArray(body.recipeData) ? body.recipeData : null;
+  const existingRecipeData = existing?.recipeData || {};
+  const recipeDataField = key => incomingRecipeData && Object.hasOwn(incomingRecipeData, key) ? incomingRecipeData[key] : existingRecipeData[key];
+  let recipeData = null;
+  if (type === 'recipe') {
+    const parseRecipeItems = (key, maxEntries, label, singular) => {
+      const rawEntries = recipeDataField(key);
+      if (rawEntries !== undefined && rawEntries !== null && !Array.isArray(rawEntries)) {
+        throw Object.assign(new Error('A lista de ' + label + ' precisa ser uma lista de itens.'), { statusCode: 400 });
+      }
+      const entries = Array.isArray(rawEntries) ? rawEntries : [];
+      if (entries.length > maxEntries) throw Object.assign(new Error('A receita aceita no máximo ' + maxEntries + ' ' + label + '.'), { statusCode: 400 });
+      const seen = new Set();
+      return entries.map(entry => {
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw Object.assign(new Error('Cada ' + singular + ' precisa ser um objeto válido.'), { statusCode: 400 });
+        const itemId = cleanText(entry.itemId, 64);
+        const linked = itemId ? store.gameContent.find(candidate => candidate.id === itemId && candidate.type === 'item' && candidate.projectId === projectId) : null;
+        if (!linked) throw Object.assign(new Error('Todos os materiais e resultados precisam apontar para itens cadastrados no mesmo projeto.'), { statusCode: 400 });
+        if (seen.has(itemId)) throw Object.assign(new Error('Não repita o mesmo item na lista de ' + label + '; some as quantidades em uma única linha.'), { statusCode: 400 });
+        seen.add(itemId);
+        const quantity = entry.quantity === undefined || entry.quantity === null || entry.quantity === '' ? 1 : Number(entry.quantity);
+        if (!Number.isInteger(quantity) || quantity < 1 || quantity > 9999) throw Object.assign(new Error('A quantidade de cada ' + singular + ' precisa ser um inteiro entre 1 e 9.999.'), { statusCode: 400 });
+        return { itemId, name: linked.name, quantity };
+      });
+    };
+    const ingredients = parseRecipeItems('ingredients', 20, 'ingredientes', 'ingrediente');
+    const outputs = parseRecipeItems('outputs', 10, 'resultados', 'resultado');
+    if (!ingredients.length || !outputs.length) throw Object.assign(new Error('Toda receita precisa de ao menos um ingrediente e um resultado cadastrado.'), { statusCode: 400 });
+    const station = cleanText(recipeDataField('station'), 100);
+    const skillId = cleanText(recipeDataField('requiredSkillId'), 64);
+    const skill = skillId ? store.gameContent.find(candidate => candidate.id === skillId && candidate.type === 'skill' && candidate.projectId === projectId) : null;
+    if (skillId && !skill) throw Object.assign(new Error('A habilidade exigida precisa estar cadastrada como Habilidade no mesmo projeto.'), { statusCode: 400 });
+    const rawLevel = recipeDataField('minLevel');
+    const minLevel = rawLevel === undefined || rawLevel === null || rawLevel === '' ? 0 : Number(rawLevel);
+    if (!Number.isInteger(minLevel) || minLevel < 0 || minLevel > 9999) throw Object.assign(new Error('O nível mínimo precisa ser um inteiro entre 0 e 9.999.'), { statusCode: 400 });
+    const rawTime = recipeDataField('craftingTimeSeconds');
+    const craftingTimeSeconds = rawTime === undefined || rawTime === null || rawTime === '' ? 0 : Number(rawTime);
+    if (!Number.isFinite(craftingTimeSeconds) || craftingTimeSeconds < 0 || craftingTimeSeconds > 86400) throw Object.assign(new Error('O tempo de fabricação precisa estar entre 0 e 86.400 segundos.'), { statusCode: 400 });
+    recipeData = { ingredients, outputs, station, requiredSkillId: skill?.id || null, requiredSkillName: skill?.name || '', minLevel, craftingTimeSeconds };
+  }
+
   const now = new Date().toISOString();
   return {
     id: existing?.id || randomUUID(),
@@ -547,6 +590,7 @@ function buildGameContentRecord(body, store, existing = null) {
     questData,
     enemyData,
     itemData,
+    recipeData,
     linkedAssetId,
     linkedImageAssetId,
     generationBaseImageAssetId,
@@ -628,6 +672,7 @@ function buildGameContentExportCsv(items) {
     'vida_maxima', 'stamina_maxima', 'forca', 'destreza', 'inteligencia', 'velocidade_movimento',
     'vida_inimigo', 'dano_inimigo', 'velocidade_ataque_inimigo', 'defesa_inimigo', 'velocidade_movimento_inimigo', 'alcance_deteccao', 'alcance_ataque', 'recompensa_xp', 'tabela_loot_inimigo',
     'item_empilhavel', 'item_limite_pilha', 'item_peso', 'item_valor_compra', 'item_valor_venda',
+    'receita_ingredientes', 'receita_resultados', 'receita_estacao', 'receita_habilidade_id', 'receita_nivel_minimo', 'receita_tempo_segundos',
     'potencia_habilidade', 'custo_recurso', 'recarga_segundos', 'duracao_segundos', 'alcance_habilidade', 'raio_area', 'conjuracao_segundos', 'intervalo_pulsos', 'maximo_acumulos',
     'objetivos_missao', 'pre_requisitos_missao', 'recompensas_missao', 'nivel_recomendado', 'recompensa_xp_missao', 'recompensa_moeda_missao', 'missao_repetivel',
     'nivel_requerido', 'forca_requerida', 'destreza_requerida', 'inteligencia_requerida',
@@ -646,6 +691,8 @@ function buildGameContentExportCsv(items) {
       stats.health, stats.stamina, stats.strength, stats.dexterity, stats.intelligence, stats.movementSpeed,
       stats.enemyHealth, stats.enemyDamage, stats.enemyAttackSpeed, stats.enemyDefense, stats.enemyMovementSpeed, stats.detectionRange, stats.attackRange, stats.xpReward, JSON.stringify(item.enemyData?.lootDrops || []),
       item.itemData?.stackable, item.itemData?.maxStack, item.itemData?.weight, item.itemData?.buyPrice, item.itemData?.sellPrice,
+      JSON.stringify(item.recipeData?.ingredients || []), JSON.stringify(item.recipeData?.outputs || []), item.recipeData?.station,
+      item.recipeData?.requiredSkillId, item.recipeData?.minLevel, item.recipeData?.craftingTimeSeconds,
       stats.power, stats.resourceCost, stats.cooldown, stats.duration, stats.range, stats.areaRadius, stats.castTime, stats.tickInterval, stats.maxStacks,
       (item.questData?.objectives || []).join(' | '), (item.questData?.prerequisites || []).join(' | '), (item.questData?.rewards || []).join(' | '),
       item.questData?.recommendedLevel, item.questData?.experienceReward, item.questData?.currencyReward, item.questData?.repeatable,
@@ -2399,10 +2446,11 @@ async function handleApi(req, res, url) {
       const isEnemy = item.type === 'enemy';
       const isSkill = item.type === 'skill';
       const isQuest = item.type === 'quest';
-      const typeLabel = item.type === 'weapon' ? 'weapon' : (isCharacter ? 'character' : (isEnemy ? 'enemy' : (isSkill ? 'skill or status effect' : (isQuest ? 'quest' : 'armor piece'))));
+      const isRecipe = item.type === 'recipe';
+      const typeLabel = isRecipe ? 'crafting recipe icon' : (item.type === 'weapon' ? 'weapon' : (isCharacter ? 'character' : (isEnemy ? 'enemy' : (isSkill ? 'skill or status effect' : (isQuest ? 'quest' : 'armor piece')))));
       const subtypeLabel = GAME_CONTENT_FOLDER_SUBTYPES[item.subtype] || item.subtype;
-      const shape = GAME_CONTENT_REFERENCE_SHAPES[item.subtype] || GAME_CONTENT_REFERENCE_SHAPES.other;
-      const referenceView = GAME_CONTENT_REFERENCE_VIEWS[item.subtype] || GAME_CONTENT_REFERENCE_VIEWS.other;
+      const shape = isRecipe ? { identity: 'ONE clean 2D crafting recipe icon representing the registered recipe, with a single symbol related to its output and no text.', exclusions: '3D object render, full environment, character, multiple products, text, lettering, watermark, interface, card frame, packaging' } : (GAME_CONTENT_REFERENCE_SHAPES[item.subtype] || GAME_CONTENT_REFERENCE_SHAPES.other);
+      const referenceView = isRecipe ? 'SQUARE ICON COMPOSITION: centered symbolic crafting icon, balanced silhouette, clean neutral background, front-facing emblem, fully inside the frame.' : (GAME_CONTENT_REFERENCE_VIEWS[item.subtype] || GAME_CONTENT_REFERENCE_VIEWS.other);
       const extraPrompt = cleanText(body.extraPrompt, 600);
       const pairCountExclusions = {
         sword: 'second sword, second blade, dual swords, paired swords, crossed swords, crossed blades, crisscrossed blades, X-shaped weapon arrangement, two swords forming an X',
@@ -2666,7 +2714,7 @@ async function handleApi(req, res, url) {
       const store = await readStore();
       const item = store.gameContent.find(entry => entry.id === itemId);
       if (!item) return sendError(res, 404, 'Item de jogo não encontrado.');
-      if (['skill', 'quest'].includes(item.type)) return sendError(res, 409, 'Habilidades, efeitos e missões usam referências visuais 2D; a reconstrução de modelo 3D não se aplica a esses tipos.');
+      if (['skill', 'quest', 'recipe'].includes(item.type)) return sendError(res, 409, 'Habilidades, efeitos, missões e receitas usam referências visuais 2D; a reconstrução de modelo 3D não se aplica a esses tipos.');
       if (!item.linkedImageAssetId) {
         return sendError(res, 409, 'Associe primeiro uma imagem de referência. Ela será a única imagem de entrada do gerador 3D.');
       }
@@ -2958,17 +3006,28 @@ async function handleApi(req, res, url) {
     let updated;
     try { updated = buildGameContentRecord(body, store, previousItem); }
     catch (error) { return sendError(res, error.statusCode || 400, error.message); }
-    const referencedLoot = previousItem.type === 'item' && store.gameContent.some(entry =>
-      entry.type === 'enemy' && (entry.enemyData?.lootDrops || []).some(drop => drop.itemId === previousItem.id)
+    const referencedItem = previousItem.type === 'item' && store.gameContent.some(entry =>
+      (entry.type === 'enemy' && (entry.enemyData?.lootDrops || []).some(drop => drop.itemId === previousItem.id)) ||
+      (entry.type === 'recipe' && [...(entry.recipeData?.ingredients || []), ...(entry.recipeData?.outputs || [])].some(line => line.itemId === previousItem.id))
     );
-    if (referencedLoot && (updated.type !== 'item' || updated.projectId !== previousItem.projectId)) {
-      return sendError(res, 409, 'Este item está sendo usado na tabela de loot de um inimigo. Remova os vínculos antes de mudar seu tipo ou projeto.');
+    if (referencedItem && (updated.type !== 'item' || updated.projectId !== previousItem.projectId)) {
+      return sendError(res, 409, 'Este item está sendo usado em loot ou receita. Remova os vínculos antes de mudar seu tipo ou projeto.');
+    }
+    const referencedSkill = previousItem.type === 'skill' && store.gameContent.some(entry => entry.type === 'recipe' && entry.recipeData?.requiredSkillId === previousItem.id);
+    if (referencedSkill && (updated.type !== 'skill' || updated.projectId !== previousItem.projectId)) {
+      return sendError(res, 409, 'Esta habilidade é exigida por uma receita. Remova o vínculo antes de mudar seu tipo ou projeto.');
     }
     if (previousItem.type === 'item' && updated.type === 'item' && updated.name !== previousItem.name) {
       for (const enemy of store.gameContent.filter(entry => entry.type === 'enemy')) {
-        for (const drop of enemy.enemyData?.lootDrops || []) {
-          if (drop.itemId === updated.id) drop.name = updated.name;
-        }
+        for (const drop of enemy.enemyData?.lootDrops || []) if (drop.itemId === updated.id) drop.name = updated.name;
+      }
+      for (const recipe of store.gameContent.filter(entry => entry.type === 'recipe')) {
+        for (const line of [...(recipe.recipeData?.ingredients || []), ...(recipe.recipeData?.outputs || [])]) if (line.itemId === updated.id) line.name = updated.name;
+      }
+    }
+    if (previousItem.type === 'skill' && updated.type === 'skill' && updated.name !== previousItem.name) {
+      for (const recipe of store.gameContent.filter(entry => entry.type === 'recipe')) {
+        if (recipe.recipeData?.requiredSkillId === updated.id) recipe.recipeData.requiredSkillName = updated.name;
       }
     }
     syncGameContentAssetFolders(store, updated, previousItem);
@@ -2986,9 +3045,11 @@ async function handleApi(req, res, url) {
     if (index < 0) return sendError(res, 404, 'Item de jogo não encontrado.');
     const item = store.gameContent[index];
     if (item.type === 'item' && store.gameContent.some(entry =>
-      entry.type === 'enemy' && (entry.enemyData?.lootDrops || []).some(drop => drop.itemId === item.id)
-    )) {
-      return sendError(res, 409, 'Este item está vinculado ao loot de um inimigo. Edite a tabela de loot antes de excluí-lo.');
+      (entry.type === 'enemy' && (entry.enemyData?.lootDrops || []).some(drop => drop.itemId === item.id)) ||
+      (entry.type === 'recipe' && [...(entry.recipeData?.ingredients || []), ...(entry.recipeData?.outputs || [])].some(line => line.itemId === item.id))
+    )) return sendError(res, 409, 'Este item está vinculado ao loot ou a uma receita. Edite os vínculos antes de excluí-lo.');
+    if (item.type === 'skill' && store.gameContent.some(entry => entry.type === 'recipe' && entry.recipeData?.requiredSkillId === item.id)) {
+      return sendError(res, 409, 'Esta habilidade é exigida por uma receita. Edite a receita antes de excluí-la.');
     }
     const [removedItem] = store.gameContent.splice(index, 1);
     syncGameContentAssetFolders(store, null, removedItem);
