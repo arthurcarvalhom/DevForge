@@ -660,7 +660,7 @@ try {
   } | ConvertTo-Json -Depth 8 -Compress)
   $xpQuest = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body (@{
     projectId = $projectId; type = 'quest'; subtype = 'side'; name = 'Entrega de Teste';
-    questData = @{ objectives = @('Entregar o relatório'); prerequisites = @(); rewards = @(); recommendedLevel = 1; experienceReward = 250; currencyReward = 0; repeatable = $false }
+    questData = @{ objectives = @('Entregar o relatório'); prerequisites = @(); rewards = @(); recommendedLevel = 1; experienceReward = 250; currencyReward = 75; repeatable = $false }
   } | ConvertTo-Json -Depth 8 -Compress)
 
   $recipeObject = @{
@@ -697,11 +697,15 @@ try {
   Assert-True ($profileRead.derivedStats.mana -eq 0 -and $profileRead.derivedStats.physicalAttack -eq 0 -and $profileRead.derivedStats.magicPower -eq 0 -and $profileRead.derivedStats.criticalChance -eq 0) 'Um perfil sem pontos distribuídos não deveria receber bônus secundários.'
   $inventoryUrl = $baseUrl + '/api/projects/' + $projectId + '/inventory'
   $adjustUrl = $baseUrl + '/api/projects/' + $projectId + '/inventory/adjust'
+  $currencyAdjustUrl = $baseUrl + '/api/projects/' + $projectId + '/inventory/currency/adjust'
   $craftUrl = $baseUrl + '/api/projects/' + $projectId + '/craft'
 
   $experienceUrl = $baseUrl + '/api/projects/' + $projectId + '/profile/experience'
   $questAward = Invoke-RestMethod -Method Post -Uri $experienceUrl -ContentType 'application/json' -Body (@{ sourceType = 'quest'; sourceId = $xpQuest.item.id } | ConvertTo-Json -Compress)
   Assert-True ($questAward.award.amount -eq 250 -and $questAward.profile.level -eq 3 -and $questAward.profile.experience -eq 250) 'A recompensa da missão não adicionou o XP esperado.'
+  Assert-True ($questAward.currencyReward.amount -eq 75 -and $questAward.currencyReward.balance -eq 75) 'A recompensa da missão não creditou as 75 moedas esperadas.'
+  $walletAfterQuestXp = Invoke-RestMethod -Uri $inventoryUrl
+  Assert-True ($walletAfterQuestXp.currencyBalance -eq 75 -and $walletAfterQuestXp.currencyHistory.Count -eq 1) 'A carteira não persistiu o saldo e o histórico da missão.'
   $duplicateQuestAwardRejected = $false
   try {
     Invoke-RestMethod -Method Post -Uri $experienceUrl -ContentType 'application/json' -Body (@{ sourceType = 'quest'; sourceId = $xpQuest.item.id } | ConvertTo-Json -Compress) -ErrorAction Stop | Out-Null
@@ -710,6 +714,24 @@ try {
     Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Missão não repetível concluída deveria retornar HTTP 409 na segunda recompensa.'
   }
   Assert-True $duplicateQuestAwardRejected 'A missão não repetível concedeu XP mais de uma vez.'
+
+  $currencyCredit = Invoke-RestMethod -Method Post -Uri $currencyAdjustUrl -ContentType 'application/json' -Body (@{ delta = 25; note = 'Crédito de teste' } | ConvertTo-Json -Compress)
+  Assert-True ($currencyCredit.balance -eq 100 -and $currencyCredit.transaction.amount -eq 25) 'O ajuste positivo não adicionou moedas.'
+  $currencyDebit = Invoke-RestMethod -Method Post -Uri $currencyAdjustUrl -ContentType 'application/json' -Body (@{ delta = -10; note = 'Débito de teste' } | ConvertTo-Json -Compress)
+  Assert-True ($currencyDebit.balance -eq 90 -and $currencyDebit.transaction.amount -eq -10) 'O ajuste negativo não retirou moedas.'
+  $walletAfterAdjustments = Invoke-RestMethod -Uri $inventoryUrl
+  Assert-True ($walletAfterAdjustments.currencyBalance -eq 90 -and $walletAfterAdjustments.currencyHistory.Count -eq 3) 'O histórico da carteira não registrou os ajustes manuais.'
+
+  $currencyOverdrawRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri $currencyAdjustUrl -ContentType 'application/json' -Body (@{ delta = -100; note = 'Tentativa de saldo negativo' } | ConvertTo-Json -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $currencyOverdrawRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Retirar mais moedas que o saldo deveria retornar HTTP 409.'
+  }
+  Assert-True $currencyOverdrawRejected 'A carteira permitiu saldo negativo.'
+  $walletAfterOverdraw = Invoke-RestMethod -Uri $inventoryUrl
+  Assert-True ($walletAfterOverdraw.currencyBalance -eq 90) 'Uma retirada inválida alterou o saldo da carteira.'
   $enemyAwardOne = Invoke-RestMethod -Method Post -Uri $experienceUrl -ContentType 'application/json' -Body (@{ sourceType = 'enemy'; sourceId = $xpEnemy.item.id } | ConvertTo-Json -Compress)
   Assert-True ($enemyAwardOne.award.amount -eq 200 -and $enemyAwardOne.profile.level -eq 4 -and $enemyAwardOne.profile.experience -eq 150 -and $enemyAwardOne.award.levelsGained -eq 1) 'O primeiro inimigo não fez o personagem avançar ao nível 4 com XP excedente correto.'
   $enemyAwardTwo = Invoke-RestMethod -Method Post -Uri $experienceUrl -ContentType 'application/json' -Body (@{ sourceType = 'enemy'; sourceId = $xpEnemy.item.id } | ConvertTo-Json -Compress)
@@ -1094,10 +1116,12 @@ try {
 
   $questRewardAward = Invoke-RestMethod -Method Post -Uri $experienceUrl -ContentType 'application/json' -Body (@{ sourceType = 'quest'; sourceId = $questResult.item.id } | ConvertTo-Json -Compress)
   Assert-True ($questRewardAward.inventoryRewards.Count -eq 1 -and $questRewardAward.inventoryRewards[0].quantity -eq 3) 'Concluir a missão não retornou os itens recebidos.'
+  Assert-True ($questRewardAward.currencyReward.amount -eq 120 -and $questRewardAward.currencyReward.balance -eq 210) 'Concluir a missão não creditou as 120 moedas ao saldo existente.'
   Assert-True ($questRewardAward.inventoryRewards[0].name -eq 'Poção da Mina Aprimorada') 'A recompensa concedida não usou o nome atualizado do item.'
   $inventoryAfterQuestReward = Invoke-RestMethod -Uri $inventoryUrl
   $questPotionStock = @($inventoryAfterQuestReward.items | Where-Object { $_.itemId -eq $questRewardItemResult.item.id })[0]
   Assert-True ([bool]$questPotionStock -and $questPotionStock.quantity -eq 3) 'Concluir a missão não adicionou a quantidade de itens ao inventário.'
+  Assert-True ($inventoryAfterQuestReward.currencyBalance -eq 210 -and $inventoryAfterQuestReward.currencyHistory.Count -eq 4) 'O inventário não refletiu o novo saldo e histórico de moedas da missão.'
   $duplicateQuestItemRewardRejected = $false
   try {
     Invoke-RestMethod -Method Post -Uri $experienceUrl -ContentType 'application/json' -Body (@{ sourceType = 'quest'; sourceId = $questResult.item.id } | ConvertTo-Json -Compress) -ErrorAction Stop | Out-Null
@@ -1106,6 +1130,8 @@ try {
     Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Receber novamente uma missão não repetível deveria retornar HTTP 409.'
   }
   Assert-True $duplicateQuestItemRewardRejected 'Uma missão não repetível entregou os itens duas vezes.'
+  $walletAfterDuplicateMission = Invoke-RestMethod -Uri $inventoryUrl
+  Assert-True ($walletAfterDuplicateMission.currencyBalance -eq 210) 'A segunda tentativa de concluir a missão duplicou o saldo de moedas.'
 
   $rewardItemDeleteBlocked = $false
   try {
