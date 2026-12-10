@@ -28,7 +28,7 @@ const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
 const MAX_PROJECT_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_BACKUP_ARCHIVE_BYTES = MAX_PROJECT_EXPORT_BYTES + 32 * 1024 * 1024;
-const APP_VERSION = '0.5.63';
+const APP_VERSION = '0.5.64';
 let activeApiRequests = 0;
 let backupRestoreLock = false;
 let backupRestoreDrain = null;
@@ -185,7 +185,7 @@ function safeFolderSegment(value) {
   return safe.slice(0, 80) || 'Sem nome';
 }
 
-const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos', skill: 'Habilidades e Efeitos', quest: 'Missões' };
+const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos', skill: 'Habilidades e Efeitos', quest: 'Missões', lore: 'Lore e História' };
 const GAME_CONTENT_FOLDER_SUBTYPES = {
   sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados',
   spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais',
@@ -194,6 +194,7 @@ const GAME_CONTENT_FOLDER_SUBTYPES = {
   beast: 'Feras', undead: 'Mortos-vivos', humanoid: 'Humanoides', demon: 'Demônios', boss: 'Chefes', construct: 'Construtos',
   active: 'Ativas', passive: 'Passivas', ultimate: 'Definitivas', buff: 'Bônus', debuff: 'Penalidades', heal: 'Cura', damage_over_time: 'Dano Contínuo', crowd_control: 'Controle', shield: 'Escudos', mobility: 'Mobilidade',
   main: 'Principais', side: 'Secundárias', daily: 'Diárias', weekly: 'Semanais', bounty: 'Contratos', event: 'Eventos', tutorial: 'Tutoriais',
+  world: 'Mundos', lore_location: 'Locais', faction: 'Facções', lore_character: 'Personagens', historical_event: 'Eventos Históricos', artifact: 'Artefatos', lore_creature: 'Criaturas e Povos', legend: 'Lendas',
   other: 'Outros'
 };
 
@@ -297,7 +298,8 @@ const GAME_CONTENT_SUBTYPES = {
   character: ['playable', 'npc', 'companion', 'merchant', 'villager', 'other'],
   enemy: ['beast', 'undead', 'humanoid', 'demon', 'boss', 'construct', 'other'],
   skill: ['active', 'passive', 'ultimate', 'buff', 'debuff', 'heal', 'damage_over_time', 'crowd_control', 'shield', 'mobility', 'other'],
-  quest: ['main', 'side', 'daily', 'weekly', 'bounty', 'event', 'tutorial', 'other']
+  quest: ['main', 'side', 'daily', 'weekly', 'bounty', 'event', 'tutorial', 'other'],
+  lore: ['world', 'lore_location', 'faction', 'lore_character', 'historical_event', 'artifact', 'lore_creature', 'legend', 'other']
 };
 const GAME_CONTENT_STAT_LIMITS = {
   weapon: { damage: 100000, attackSpeed: 100, range: 100000, weight: 100000, criticalChance: 100 },
@@ -305,7 +307,8 @@ const GAME_CONTENT_STAT_LIMITS = {
   character: { health: 100000, stamina: 100000, strength: 9999, dexterity: 9999, intelligence: 9999, defense: 100000, movementSpeed: 100 },
   enemy: { enemyHealth: 100000, enemyDamage: 100000, enemyAttackSpeed: 100, enemyDefense: 100000, enemyMovementSpeed: 100, detectionRange: 100000, attackRange: 100000, xpReward: 10000000 },
   skill: { power: 100000, resourceCost: 100000, cooldown: 86400, duration: 86400, range: 100000, areaRadius: 100000, castTime: 3600, tickInterval: 3600, maxStacks: 1000 },
-  quest: {}
+  quest: {},
+  lore: {}
 };
 const GAME_CONTENT_RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
 const GAME_CONTENT_MODEL_EXTENSIONS = new Set(['glb', 'gltf', 'fbx', 'obj', 'stl', 'dae', 'blend', 'usd', 'usdz']);
@@ -317,7 +320,7 @@ function buildGameContentRecord(body, store, existing = null) {
   }
   const type = cleanText(body.type ?? existing?.type, 20);
   if (!Object.hasOwn(GAME_CONTENT_SUBTYPES, type)) {
-    throw Object.assign(new Error('Escolha um tipo válido: arma, armadura, personagem, inimigo, habilidade/efeito ou missão.'), { statusCode: 400 });
+    throw Object.assign(new Error('Escolha um tipo válido: arma, armadura, personagem, inimigo, habilidade/efeito, missão ou lore.'), { statusCode: 400 });
   }
 
   const projectId = cleanText(body.projectId ?? existing?.projectId, 64);
@@ -333,13 +336,13 @@ function buildGameContentRecord(body, store, existing = null) {
     throw Object.assign(new Error('Escolha uma categoria válida para o tipo de conteúdo selecionado.'), { statusCode: 400 });
   }
 
-  const rarity = cleanText(body.rarity ?? existing?.rarity ?? 'common', 20);
+  const rarity = type === 'lore' ? 'common' : cleanText(body.rarity ?? existing?.rarity ?? 'common', 20);
   if (!GAME_CONTENT_RARITIES.includes(rarity)) {
     throw Object.assign(new Error('Escolha uma raridade válida.'), { statusCode: 400 });
   }
 
   const rawLinkedAssetId = Object.hasOwn(body, 'linkedAssetId') ? body.linkedAssetId : existing?.linkedAssetId;
-  const linkedAssetId = ['skill', 'quest'].includes(type) ? null : (cleanText(rawLinkedAssetId, 64) || null);
+  const linkedAssetId = ['skill', 'quest', 'lore'].includes(type) ? null : (cleanText(rawLinkedAssetId, 64) || null);
   if (linkedAssetId) {
     const linkedAsset = store.assets.find(asset => asset.id === linkedAssetId);
     const latestVersionName = linkedAsset ? (getAssetVersions(linkedAsset).at(-1)?.name || linkedAsset.name || '') : '';
@@ -363,7 +366,7 @@ function buildGameContentRecord(body, store, existing = null) {
   const rawGenerationBaseImageAssetId = Object.hasOwn(body, 'generationBaseImageAssetId')
     ? body.generationBaseImageAssetId
     : existing?.generationBaseImageAssetId;
-  const generationBaseImageAssetId = ['skill', 'quest'].includes(type) ? null : (cleanText(rawGenerationBaseImageAssetId, 64) || null);
+  const generationBaseImageAssetId = ['skill', 'quest', 'lore'].includes(type) ? null : (cleanText(rawGenerationBaseImageAssetId, 64) || null);
   if (generationBaseImageAssetId) {
     const baseImageAsset = store.assets.find(asset => asset.id === generationBaseImageAssetId);
     const baseVersion = baseImageAsset
@@ -445,6 +448,26 @@ function buildGameContentRecord(body, store, existing = null) {
     };
   }
 
+  const incomingLoreData = body.loreData && typeof body.loreData === 'object' && !Array.isArray(body.loreData) ? body.loreData : null;
+  const existingLoreData = existing?.loreData || {};
+  const loreField = key => incomingLoreData && Object.hasOwn(incomingLoreData, key) ? incomingLoreData[key] : existingLoreData[key];
+  const parseLoreLines = (value, field, maxLength) => {
+    if (value === undefined || value === null || value === '') return [];
+    const entries = Array.isArray(value) ? value : (typeof value === 'string' ? value.split(/\r?\n/) : null);
+    if (!entries) throw Object.assign(new Error('O campo ' + field + ' precisa ser uma lista de textos.'), { statusCode: 400 });
+    if (entries.length > 20) throw Object.assign(new Error('O campo ' + field + ' aceita no máximo 20 linhas.'), { statusCode: 400 });
+    return entries.map(entry => cleanText(entry, maxLength)).filter(Boolean);
+  };
+  let loreData = null;
+  if (type === 'lore') {
+    loreData = {
+      summary: cleanText(loreField('summary'), 500),
+      content: cleanText(loreField('content'), 6000),
+      relatedEntries: parseLoreLines(loreField('relatedEntries'), 'relatedEntries', 140),
+      tags: parseLoreLines(loreField('tags'), 'tags', 40)
+    };
+  }
+
   const now = new Date().toISOString();
   return {
     id: existing?.id || randomUUID(),
@@ -458,6 +481,7 @@ function buildGameContentRecord(body, store, existing = null) {
     visual,
     requirements,
     questData,
+    loreData,
     linkedAssetId,
     linkedImageAssetId,
     generationBaseImageAssetId,
@@ -540,6 +564,7 @@ function buildGameContentExportCsv(items) {
     'vida_inimigo', 'dano_inimigo', 'velocidade_ataque_inimigo', 'defesa_inimigo', 'velocidade_movimento_inimigo', 'alcance_deteccao', 'alcance_ataque', 'recompensa_xp',
     'potencia_habilidade', 'custo_recurso', 'recarga_segundos', 'duracao_segundos', 'alcance_habilidade', 'raio_area', 'conjuracao_segundos', 'intervalo_pulsos', 'maximo_acumulos',
     'objetivos_missao', 'pre_requisitos_missao', 'recompensas_missao', 'nivel_recomendado', 'recompensa_xp_missao', 'recompensa_moeda_missao', 'missao_repetivel',
+    'resumo_lore', 'texto_lore', 'referencias_relacionadas_lore', 'tags_lore',
     'nivel_requerido', 'forca_requerida', 'destreza_requerida', 'inteligencia_requerida',
     'materiais', 'cores', 'detalhes_visuais',
     'asset_modelo_id', 'asset_imagem_id', 'imagem_base_id',
@@ -558,6 +583,7 @@ function buildGameContentExportCsv(items) {
       stats.power, stats.resourceCost, stats.cooldown, stats.duration, stats.range, stats.areaRadius, stats.castTime, stats.tickInterval, stats.maxStacks,
       (item.questData?.objectives || []).join(' | '), (item.questData?.prerequisites || []).join(' | '), (item.questData?.rewards || []).join(' | '),
       item.questData?.recommendedLevel, item.questData?.experienceReward, item.questData?.currencyReward, item.questData?.repeatable,
+      item.loreData?.summary, item.loreData?.content, (item.loreData?.relatedEntries || []).join(' | '), (item.loreData?.tags || []).join(' | '),
       requirements.level, requirements.strength, requirements.dexterity, requirements.intelligence,
       visual.materials, visual.colors, visual.details,
       item.linkedAssetId, item.linkedImageAssetId, item.generationBaseImageAssetId,
@@ -2202,7 +2228,7 @@ async function handleApi(req, res, url) {
 
   if (pathname === '/api/game-content' && req.method === 'POST') {
     let body;
-    try { body = await readJson(req, 24 * 1024); }
+    try { body = await readJson(req, 48 * 1024); }
     catch (error) { return sendError(res, error.statusCode || 400, error.message); }
     const store = await readStore();
     let item;
@@ -2308,7 +2334,8 @@ async function handleApi(req, res, url) {
       const isEnemy = item.type === 'enemy';
       const isSkill = item.type === 'skill';
       const isQuest = item.type === 'quest';
-      const typeLabel = item.type === 'weapon' ? 'weapon' : (isCharacter ? 'character' : (isEnemy ? 'enemy' : (isSkill ? 'skill or status effect' : (isQuest ? 'quest' : 'armor piece'))));
+      const isLore = item.type === 'lore';
+      const typeLabel = item.type === 'weapon' ? 'weapon' : (isCharacter ? 'character' : (isEnemy ? 'enemy' : (isSkill ? 'skill or status effect' : (isQuest ? 'quest' : (isLore ? 'lore entry' : 'armor piece')))));
       const subtypeLabel = GAME_CONTENT_FOLDER_SUBTYPES[item.subtype] || item.subtype;
       const shape = GAME_CONTENT_REFERENCE_SHAPES[item.subtype] || GAME_CONTENT_REFERENCE_SHAPES.other;
       const referenceView = GAME_CONTENT_REFERENCE_VIEWS[item.subtype] || GAME_CONTENT_REFERENCE_VIEWS.other;
@@ -2432,6 +2459,24 @@ async function handleApi(req, res, url) {
           'One icon only, centered, occupying about 70 percent of the frame, isolated against a perfectly flat solid chroma green background (#00FF00) for clean background removal. No gradients, no cast shadow, no frame or border.'
         ].filter(Boolean).join(' ');
         negativePrompt = 'multiple icons, icon sheet, sprite sheet, collage, grid, UI screenshot, quest journal interface, menu, button, card frame, border, letters, words, numbers, text, logo, watermark, character portrait, full character, crowd, battlefield, landscape, room, scenery, physical weapon, armor set, paper sheet, parchment background, blueprint, table, pedestal, cast shadow on background, gradients, blurry, low detail, plastic toy appearance';
+      }
+
+      if (isLore) {
+        const loreData = item.loreData || {};
+        const loreDesignNotes = [
+          cleanText(visual.colors, 90), cleanText(visual.details, 180),
+          cleanText(loreData.summary, 240), cleanText(loreData.content, 300),
+          cleanText(item.description, 180), cleanText(extraPrompt, 140)
+        ].filter(Boolean).join('; ');
+        localPrompt = [
+          'Create ONE original fantasy video game LORE ICON as a clean isolated visual reference.',
+          'Represent a worldbuilding entry with one central emblem, ancient seal, heraldic mark, map symbol, relic motif or archival symbol that communicates its subject. Choose one clear symbol, never a collage.',
+          'Lore entry: ' + cleanText(item.name, 90) + '. Category: ' + subtypeLabel + '.',
+          loreDesignNotes,
+          'Use refined high-quality fantasy game icon art, an instantly readable silhouette, restrained ornament and controlled magical accents. It must work as a small encyclopedia or codex icon.',
+          'One icon only, centered, isolated against a perfectly flat solid chroma green background (#00FF00) for clean background removal. No gradients, no cast shadow, no frame or border.'
+        ].filter(Boolean).join(' ');
+        negativePrompt = 'multiple icons, icon sheet, sprite sheet, collage, grid, UI screenshot, codex interface, menu, button, card frame, border, letters, words, numbers, text, logo, watermark, full character, portrait, crowd, battlefield, landscape, room, scenery, physical weapon, armor set, paper sheet, parchment background, blueprint, table, pedestal, cast shadow on background, gradients, blurry, low detail, plastic toy appearance';
       }
 
       if (item.subtype === 'sword') {
@@ -2575,7 +2620,7 @@ async function handleApi(req, res, url) {
       const store = await readStore();
       const item = store.gameContent.find(entry => entry.id === itemId);
       if (!item) return sendError(res, 404, 'Item de jogo não encontrado.');
-      if (['skill', 'quest'].includes(item.type)) return sendError(res, 409, 'Habilidades, efeitos e missões usam referências visuais 2D; a reconstrução de modelo 3D não se aplica a esses tipos.');
+      if (['skill', 'quest', 'lore'].includes(item.type)) return sendError(res, 409, 'Habilidades, efeitos, missões e lore usam referências visuais 2D; a reconstrução de modelo 3D não se aplica a esses tipos.');
       if (!item.linkedImageAssetId) {
         return sendError(res, 409, 'Associe primeiro uma imagem de referência. Ela será a única imagem de entrada do gerador 3D.');
       }
@@ -2858,7 +2903,7 @@ async function handleApi(req, res, url) {
   const gameContentMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)$/i);
   if (gameContentMatch && req.method === 'PATCH') {
     let body;
-    try { body = await readJson(req, 24 * 1024); }
+    try { body = await readJson(req, 48 * 1024); }
     catch (error) { return sendError(res, error.statusCode || 400, error.message); }
     const store = await readStore();
     const index = store.gameContent.findIndex(item => item.id === gameContentMatch[1]);
