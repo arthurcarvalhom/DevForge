@@ -415,3 +415,5 @@
 .export-tip{margin-top:16px}
 @media(max-width:900px){.export-layout{grid-template-columns:1fr}}
 @media(max-width:600px){.export-panel,.export-info-panel{padding:15px}.export-summary-grid strong{font-size:14px}.export-panel-heading{align-items:center}}
+
+#restore-version[hidden]{display:none!important}

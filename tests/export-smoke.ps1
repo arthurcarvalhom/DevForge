@@ -199,6 +199,25 @@ try {
     $archive.Dispose()
   }
 
+  $restorePayload = @{ version = 1 } | ConvertTo-Json -Compress
+  $restored = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/assets/' + $modelAsset.id + '/restore-version') -ContentType 'application/json' -Body $restorePayload
+  Assert-True ([int]$restored.asset.currentVersion -eq 3) 'A restauração não criou uma nova versão atual.'
+  Assert-True ([int]$restored.asset.versionCount -eq 3) 'A restauração não preservou o histórico completo.'
+  Assert-True ([int]$restored.restoredFromVersion -eq 1) 'A resposta não identificou a versão de origem.'
+  Assert-True ($restored.version.note -eq 'Restaurada a partir da v1') 'A nota da versão restaurada está incorreta.'
+  $restoredPath = Join-Path $storageDir $restored.version.storageName
+  Assert-True (Test-Path $restoredPath) 'O arquivo restaurado não foi criado no armazenamento.'
+  $restoredBytes = [System.IO.File]::ReadAllBytes($restoredPath)
+  Assert-True ([Convert]::ToBase64String($restoredBytes) -eq [Convert]::ToBase64String($modelV1)) 'A restauração não preservou os bytes da versão original.'
+  $duplicateRestorePayload = @{ version = 3 } | ConvertTo-Json -Compress
+  try {
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/assets/' + $modelAsset.id + '/restore-version') -ContentType 'application/json' -Body $duplicateRestorePayload | Out-Null
+    throw 'A API aceitou restaurar a versão que já está ativa.'
+  } catch {
+    if ($_.Exception.Message -eq 'A API aceitou restaurar a versão que já está ativa.') { throw }
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'A restauração da versão já ativa deveria retornar HTTP 409.'
+  }
+
   Write-Host 'PASS: ZIP, manifesto, CSV, binários, vínculos, histórico e preset Unreal DataTable validados.'
 } finally {
   if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }

@@ -1496,6 +1496,7 @@ function renderAssetDetails() {
     `<option value="${version.version}">v${version.version} · ${escapeHtml(formatDate(version.uploadedAt || asset.createdAt))}${Number(version.version) === Number(asset.currentVersion || versions.at(-1).version) ? ' (atual)' : ''}</option>`
   ).join('');
   select.value = selectedValue;
+  $('#restore-version').hidden = Number(selected.version) === Number(asset.currentVersion || versions.at(-1).version);
   $('#detail-download').href = assetFileUrl(asset.id, selected.version);
   $('#detail-download').setAttribute('download', selected.name || asset.name);
   $('#version-count').textContent = `${versions.length} versão(ões)`;
@@ -1548,6 +1549,35 @@ async function saveAssetMetadata(event) {
   } finally {
     button.disabled = false;
     button.textContent = 'Salvar informações';
+  }
+}
+
+async function restoreAssetVersion() {
+  const asset = state.assets.find(item => item.id === state.selectedAssetId);
+  if (!asset) return;
+  const selectedVersion = Number($('#detail-version-select').value || asset.currentVersion || 1);
+  if (selectedVersion === Number(asset.currentVersion)) return toast('Essa versão já está ativa.', 'error');
+  const version = (asset.versions || []).find(item => Number(item.version) === selectedVersion);
+  if (!version) return toast('A versão selecionada não foi encontrada.', 'error');
+  if (!confirm('Restaurar a v' + selectedVersion + ' como nova versão atual? O histórico será mantido.')) return;
+  const button = $('#restore-version');
+  button.disabled = true;
+  button.textContent = 'Restaurando...';
+  try {
+    const result = await api('/api/assets/' + encodeURIComponent(asset.id) + '/restore-version', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version: selectedVersion })
+    });
+    await loadAssets();
+    $('#detail-version-select').value = String(result.version.version);
+    renderAssetDetails();
+    toast('v' + selectedVersion + ' restaurada como nova versão v' + result.version.version + '.');
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Restaurar versão selecionada';
   }
 }
 
@@ -2102,6 +2132,7 @@ function bindEvents() {
   });
   $('#detail-version-select').addEventListener('change', renderAssetDetails);
   $('#upload-version').addEventListener('click', uploadAssetVersion);
+  $('#restore-version').addEventListener('click', restoreAssetVersion);
   $('#asset-edit-form').addEventListener('submit', saveAssetMetadata);
   assetDetailModal.addEventListener('click', event => {
     if (event.target === assetDetailModal) assetDetailModal.close('backdrop');

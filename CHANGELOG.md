@@ -1,3 +1,10 @@
+# 0.5.52 — 10/12/2026
+
+- Adicionada restauração segura de versões do Asset Manager: a versão escolhida é copiada para um novo arquivo e registrada como nova versão atual, sem sobrescrever nem apagar o histórico.
+- A interface mostra a ação somente quando a versão selecionada não é a atual e pede confirmação antes de restaurar.
+- A API valida versão, existência do asset/arquivo e evita restaurar novamente a versão já ativa.
+- O teste de integração Windows verifica bytes, histórico, versão atual e resposta HTTP 409 para restauração duplicada.
+
 # 0.5.51 — 09/12/2026
 
 - Adicionado importador para Unreal Engine 5.6 ao pacote ZIP: script Python, plugin C++ e estrutura de DataTable com referencias soft para modelos e texturas.
