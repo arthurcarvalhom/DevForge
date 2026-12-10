@@ -1186,8 +1186,8 @@ function renderDialogueFlowGraph(raw) {
   const nodeMarkup = nodes.map((node, index) => {
     const y = top + (index * rowStep);
     const startLabel = node.id === data.startNodeId ? ' · INÍCIO' : '';
-    const excerpt = truncateDialogueFlowText(node.text, 52);
-    const speaker = truncateDialogueFlowText(node.speaker, 34);
+    const excerpt = truncateDialogueFlowText(node.text, 44);
+    const speaker = truncateDialogueFlowText(node.speaker, 32);
     const choiceLabel = node.choices.length
       ? node.choices.length + (node.choices.length === 1 ? ' escolha' : ' escolhas')
       : 'Sem escolhas · encerra';
@@ -1204,7 +1204,7 @@ function renderDialogueFlowGraph(raw) {
 
   container.innerHTML =
     '<svg class="dialogue-flow-svg" xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height +
-    '" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="Mapa das falas e ramificações do diálogo">' +
+    '" viewBox="0 0 ' + width + ' ' + height + '" role="group" aria-label="Mapa das falas e ramificações do diálogo">' +
     '<defs><marker id="dialogue-flow-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L6,3 z"></path></marker></defs>' +
     '<g class="dialogue-flow-edges">' + edges.join('') + '</g>' +
     '<g class="dialogue-flow-nodes">' + nodeMarkup + '</g></svg>';
