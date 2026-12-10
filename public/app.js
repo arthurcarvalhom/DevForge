@@ -897,6 +897,8 @@ function renderInventoryPanel() {
   $('#inventory-stat-types').textContent = String(stock.length);
   $('#inventory-stat-units').textContent = totalUnits.toLocaleString('pt-BR');
   $('#inventory-stat-crafts').textContent = String(inventory?.history?.length || 0);
+  $('#inventory-currency-balance').textContent = (Number(inventory?.currencyBalance) || 0).toLocaleString('pt-BR') + ' moedas';
+  $('#inventory-currency-submit').disabled = state.inventoryBusy || !projectId;
   $('#inventory-status').textContent = state.inventoryLoading
     ? 'Atualizando o estoque do projeto...'
     : (project ? 'Estoque salvo localmente neste projeto.' : 'Crie um projeto antes de usar o inventário.');
@@ -931,6 +933,18 @@ function renderInventoryPanel() {
             '</div></article>';
         }).join('')
       : '<div class="inventory-empty"><strong>Estoque vazio</strong><span>Adicione itens do catálogo usando o formulário abaixo.</span></div>');
+
+  const currencyHistory = inventory?.currencyHistory || [];
+  $('#inventory-currency-history').innerHTML = currencyHistory.length
+    ? currencyHistory.slice(0, 8).map(entry => {
+        const date = new Date(entry.createdAt);
+        const dateLabel = Number.isNaN(date.getTime()) ? 'Data não disponível' :
+          new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(date);
+        const amount = Number(entry.amount) || 0;
+        const label = entry.type === 'quest_reward' ? 'Missão: ' + (entry.sourceName || 'Recompensa') : (entry.sourceName || 'Ajuste manual');
+        return '<div class="inventory-currency-history-row"><span><strong>' + escapeHtml(label) + '</strong><small>' + dateLabel + '</small></span><b class="' + (amount >= 0 ? 'is-credit' : 'is-debit') + '">' + (amount >= 0 ? '+' : '−') + Math.abs(amount).toLocaleString('pt-BR') + '</b></div>';
+      }).join('')
+    : '<div class="inventory-empty">As movimentações de moedas aparecerão aqui.</div>';
 
   const history = inventory?.history || [];
   $('#inventory-history').innerHTML = history.length
@@ -1189,6 +1203,7 @@ function renderInventoryProfileEditor() {
           new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(date);
         return '<div class="inventory-xp-history-row"><span><strong>' + escapeHtml(entry.sourceName || 'Recompensa') + '</strong><small>' +
           (entry.sourceType === 'quest' ? 'Missão' : 'Inimigo') + ' · ' + dateLabel +
+          (Number(entry.currencyReward) > 0 ? ' · +' + Number(entry.currencyReward).toLocaleString('pt-BR') + ' moedas' : '') +
         '</small></span><span>+' + Number(entry.amount).toLocaleString('pt-BR') + ' XP' +
           (entry.levelsGained > 0 ? ' · +' + entry.levelsGained + ' nível(is)' : '') +
         '</span></div>';
@@ -1276,12 +1291,14 @@ async function awardInventoryExperience() {
     state.inventoryProfileEditorDirty = false;
     const gainedLevels = Number(result.award?.levelsGained) || 0;
     const receivedItems = Array.isArray(result.inventoryRewards) ? result.inventoryRewards : [];
-    if (receivedItems.length) await loadProjectInventory(projectId);
+    const receivedCurrency = Number(result.currencyReward?.amount) || 0;
+    if (receivedItems.length || receivedCurrency > 0) await loadProjectInventory(projectId);
     const itemSummary = receivedItems.length
       ? ' Itens recebidos: ' + receivedItems.map(reward => reward.name + ' × ' + reward.quantity).join(', ') + '.'
       : '';
+    const currencySummary = receivedCurrency > 0 ? ' +' + receivedCurrency.toLocaleString('pt-BR') + ' moedas.' : '';
     toast('+' + Number(result.award?.amount || 0).toLocaleString('pt-BR') + ' XP concedido.' +
-      (gainedLevels > 0 ? ' Você avançou ' + gainedLevels + ' nível(is)!' : '') + itemSummary);
+      (gainedLevels > 0 ? ' Você avançou ' + gainedLevels + ' nível(is)!' : '') + currencySummary + itemSummary);
   } catch (error) {
     toast(error.message, 'error');
   } finally {
@@ -1321,6 +1338,35 @@ async function submitInventoryAdjustment(event) {
   }
   await adjustProjectInventory(itemId, delta);
   $('#inventory-adjust-delta').value = '1';
+}
+
+async function submitInventoryCurrencyAdjustment(event) {
+  event.preventDefault();
+  const projectId = $('#inventory-project').value;
+  const delta = Number($('#inventory-currency-delta').value);
+  const note = $('#inventory-currency-note').value.trim();
+  if (!projectId) return toast('Selecione um projeto primeiro.', 'error');
+  if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 999999) {
+    return toast('Informe uma alteração inteira entre -999.999 e 999.999, diferente de zero.', 'error');
+  }
+  state.inventoryBusy = true;
+  renderInventoryPanel();
+  try {
+    await api('/api/projects/' + encodeURIComponent(projectId) + '/inventory/currency/adjust', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ delta, note })
+    });
+    await loadProjectInventory(projectId);
+    $('#inventory-currency-delta').value = '1';
+    $('#inventory-currency-note').value = '';
+    toast(delta > 0 ? 'Moedas adicionadas à carteira.' : 'Moedas retiradas da carteira.');
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    state.inventoryBusy = false;
+    renderInventoryPanel();
+  }
 }
 
 async function submitInventoryCraft(event) {
@@ -3339,6 +3385,7 @@ function bindEvents() {
   $('#inventory-profile-level').addEventListener('change', () => { state.inventoryProfileEditorDirty = true; renderInventoryProfileEditor(); });
   $('#inventory-profile-skills').addEventListener('change', () => { state.inventoryProfileEditorDirty = true; renderInventoryProfileEditor(); });
   $('#inventory-adjust-form').addEventListener('submit', submitInventoryAdjustment);
+  $('#inventory-currency-form').addEventListener('submit', submitInventoryCurrencyAdjustment);
   $('#inventory-craft-form').addEventListener('submit', submitInventoryCraft);
   $('#inventory-recipe-select').addEventListener('change', renderInventoryRecipePreview);
   $('#inventory-craft-quantity').addEventListener('input', renderInventoryRecipePreview);
