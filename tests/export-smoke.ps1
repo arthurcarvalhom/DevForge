@@ -14,6 +14,25 @@ function Assert-True([bool]$condition, [string]$message) {
   if (-not $condition) { throw $message }
 }
 
+
+function New-GlbFixture([string]$Json) {
+  $jsonBytes = [System.Text.Encoding]::UTF8.GetBytes($Json)
+  $padding = (4 - ($jsonBytes.Length % 4)) % 4
+  if ($padding -gt 0) { $jsonBytes = $jsonBytes + [byte[]](@(32) * $padding) }
+  $glb = New-Object byte[] (20 + $jsonBytes.Length)
+  [byte[]]$magic = [System.Text.Encoding]::ASCII.GetBytes('glTF')
+  [Array]::Copy($magic, 0, $glb, 0, 4)
+  [Array]::Copy([BitConverter]::GetBytes([UInt32]2), 0, $glb, 4, 4)
+  [Array]::Copy([BitConverter]::GetBytes([UInt32]$glb.Length), 0, $glb, 8, 4)
+  [Array]::Copy([BitConverter]::GetBytes([UInt32]$jsonBytes.Length), 0, $glb, 12, 4)
+  $glb[16] = 0x4A
+  $glb[17] = 0x53
+  $glb[18] = 0x4F
+  $glb[19] = 0x4E
+  [Array]::Copy($jsonBytes, 0, $glb, 20, $jsonBytes.Length)
+  return ,$glb
+}
+
 function Upload-Asset([string]$baseUrl, [string]$projectId, [string]$path, [string]$name, [string]$category, [string]$mime) {
   $headers = @{ 'x-file-name' = $name; 'x-asset-category' = $category; 'x-asset-description' = 'Asset criado pelo teste automatizado.' }
   $result = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/projects/' + $projectId + '/assets') -Headers $headers -ContentType $mime -InFile $path
@@ -60,9 +79,11 @@ try {
   $modelV1Path = Join-Path $testRoot 'model-v1.glb'
   $modelV2Path = Join-Path $testRoot 'model-v2.glb'
   $imagePath = Join-Path $testRoot 'reference.png'
-  $modelV1 = [byte[]](0x67, 0x6C, 0x54, 0x46, 1, 2)
-  $modelV2 = [byte[]](0x67, 0x6C, 0x54, 0x46, 3, 4, 5)
-  $image = [byte[]](0x89, 0x50, 0x4E, 0x47, 13, 10, 26, 10)
+  $modelV1Json = '{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"accessors":[{"count":3,"type":"VEC3","componentType":5126}],"materials":[{}]}'
+  $modelV2Json = '{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0,1]}],"nodes":[{"mesh":0},{"mesh":1}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]},{"primitives":[{"attributes":{"POSITION":0}}]}],"accessors":[{"count":6,"type":"VEC3","componentType":5126}],"materials":[{},{}]}'
+  $modelV1 = New-GlbFixture $modelV1Json
+  $modelV2 = New-GlbFixture $modelV2Json
+  $image = [byte[]](137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 128, 0, 0, 0, 64)
   [System.IO.File]::WriteAllBytes($modelV1Path, $modelV1)
   [System.IO.File]::WriteAllBytes($modelV2Path, $modelV2)
   [System.IO.File]::WriteAllBytes($imagePath, $image)
@@ -71,10 +92,17 @@ try {
   $imageAsset = Upload-Asset $baseUrl $projectId $imagePath 'smoke-reference.png' 'Imagens' 'image/png'
   Assert-True ([bool]$modelAsset.id) 'O upload do modelo falhou.'
   Assert-True ([bool]$imageAsset.id) 'O upload da imagem falhou.'
+  Assert-True ([bool]$modelAsset.versions[0].technicalMetadata.available) 'O upload não extraiu os metadados do GLB inicial.'
+  Assert-True ([int]$modelAsset.versions[0].technicalMetadata.meshCount -eq 1) 'A contagem de meshes do GLB inicial está incorreta.'
+  Assert-True ([int]$modelAsset.versions[0].technicalMetadata.vertexCount -eq 3) 'A contagem de vértices do GLB inicial está incorreta.'
+  Assert-True ([int]$imageAsset.versions[0].technicalMetadata.width -eq 128) 'A largura da imagem PNG não foi identificada.'
+  Assert-True ([int]$imageAsset.versions[0].technicalMetadata.height -eq 64) 'A altura da imagem PNG não foi identificada.'
 
   $versionHeaders = @{ 'x-file-name' = 'smoke-model-v2.glb'; 'x-version-note' = 'Versao atual de teste' }
   $versionResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/assets/' + $modelAsset.id + '/versions') -Headers $versionHeaders -ContentType 'model/gltf-binary' -InFile $modelV2Path
   Assert-True ([int]$versionResult.asset.currentVersion -eq 2) 'A segunda versão não ficou ativa.'
+  Assert-True ([int]$versionResult.version.technicalMetadata.meshCount -eq 2) 'Os metadados da segunda versão do GLB não foram atualizados.'
+  Assert-True ([int]$versionResult.version.technicalMetadata.vertexCount -eq 6) 'A contagem de vértices da segunda versão está incorreta.'
 
   $itemObject = @{
     projectId = $projectId
@@ -288,7 +316,7 @@ try {
   Assert-True ([int]$integrityAfterRemoval.summary.issueCount -eq 1) 'A auditoria não detectou o arquivo ausente.'
   Assert-True ($integrityAfterRemoval.issues[0].type -eq 'missing-file') 'A auditoria classificou incorretamente o arquivo ausente.'
 
-  Write-Host 'PASS: backup completo, hashes SHA-256, integridade, ZIP, manifesto, CSV, binários, vínculos e histórico validados.'
+  Write-Host 'PASS: metadados PNG/GLB, backup completo, hashes SHA-256, integridade, ZIP, manifesto, CSV, binários, vínculos e histórico validados.'
 } finally {
   if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
   $env:HOST = $oldHost

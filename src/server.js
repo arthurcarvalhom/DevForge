@@ -27,7 +27,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
 const MAX_PROJECT_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
-const APP_VERSION = '0.5.56';
+const APP_VERSION = '0.5.57';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -696,6 +696,231 @@ function normalizeAssetRecord(asset) {
     versionCount: versions.length
   };
 }
+
+
+function gcdNumber(a, b) {
+  let left = Math.abs(Math.trunc(a));
+  let right = Math.abs(Math.trunc(b));
+  while (right) [left, right] = [right, left % right];
+  return left || 1;
+}
+
+function imageMetadata(format, width, height) {
+  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1 || width > 100000 || height > 100000) {
+    return { type: 'image', format, available: false, message: 'Dimensões não puderam ser identificadas no cabeçalho.' };
+  }
+  const divisor = gcdNumber(width, height);
+  return {
+    type: 'image',
+    format,
+    available: true,
+    width,
+    height,
+    aspectRatio: (width / divisor) + ':' + (height / divisor),
+    pixelCount: width * height
+  };
+}
+
+function parseJpegDimensions(buffer) {
+  if (buffer.length < 4 || buffer[0] !== 0xff || buffer[1] !== 0xd8) return null;
+  const frameMarkers = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+  let offset = 2;
+  while (offset + 4 <= buffer.length) {
+    if (buffer[offset] !== 0xff) { offset += 1; continue; }
+    while (offset < buffer.length && buffer[offset] === 0xff) offset += 1;
+    if (offset >= buffer.length) return null;
+    const marker = buffer[offset++];
+    if (marker === 0x00) continue;
+    if ([0xd8, 0xd9, 0x01, 0xd0, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7].includes(marker)) continue;
+    if (offset + 2 > buffer.length) return null;
+    const segmentLength = buffer.readUInt16BE(offset);
+    if (segmentLength < 2 || offset + segmentLength > buffer.length) return null;
+    if (frameMarkers.has(marker) && segmentLength >= 7) {
+      return { width: buffer.readUInt16BE(offset + 5), height: buffer.readUInt16BE(offset + 3) };
+    }
+    offset += segmentLength;
+  }
+  return null;
+}
+
+function parseWebpDimensions(buffer) {
+  if (buffer.length < 16 || buffer.toString('ascii', 0, 4) !== 'RIFF' || buffer.toString('ascii', 8, 12) !== 'WEBP') return null;
+  let offset = 12;
+  while (offset + 8 <= buffer.length) {
+    const chunkType = buffer.toString('ascii', offset, offset + 4);
+    const chunkLength = buffer.readUInt32LE(offset + 4);
+    const payload = offset + 8;
+    if (chunkType === 'VP8X' && chunkLength >= 10 && payload + 10 <= buffer.length) {
+      return {
+        width: 1 + buffer.readUIntLE(payload + 4, 3),
+        height: 1 + buffer.readUIntLE(payload + 7, 3)
+      };
+    }
+    if (chunkType === 'VP8L' && chunkLength >= 5 && payload + 5 <= buffer.length && buffer[payload] === 0x2f) {
+      const b1 = buffer[payload + 1];
+      const b2 = buffer[payload + 2];
+      const b3 = buffer[payload + 3];
+      const b4 = buffer[payload + 4];
+      return {
+        width: 1 + b1 + ((b2 & 0x3f) << 8),
+        height: 1 + ((b2 & 0xc0) >> 6) + (b3 << 2) + ((b4 & 0x0f) << 10)
+      };
+    }
+    if (chunkType === 'VP8 ' && chunkLength >= 10 && payload + 10 <= buffer.length
+      && buffer[payload + 3] === 0x9d && buffer[payload + 4] === 0x01 && buffer[payload + 5] === 0x2a) {
+      return {
+        width: buffer.readUInt16LE(payload + 6) & 0x3fff,
+        height: buffer.readUInt16LE(payload + 8) & 0x3fff
+      };
+    }
+    offset = payload + chunkLength + (chunkLength & 1);
+  }
+  return null;
+}
+
+function gltfMetadata(format, document) {
+  const meshes = Array.isArray(document.meshes) ? document.meshes : [];
+  const nodes = Array.isArray(document.nodes) ? document.nodes : [];
+  const materials = Array.isArray(document.materials) ? document.materials : [];
+  const animations = Array.isArray(document.animations) ? document.animations : [];
+  const accessors = Array.isArray(document.accessors) ? document.accessors : [];
+  const positionAccessors = new Set();
+  let primitiveCount = 0;
+  for (const mesh of meshes) {
+    for (const primitive of Array.isArray(mesh?.primitives) ? mesh.primitives : []) {
+      primitiveCount += 1;
+      const positionIndex = primitive?.attributes?.POSITION;
+      if (Number.isInteger(positionIndex) && positionIndex >= 0) positionAccessors.add(positionIndex);
+    }
+  }
+  const vertexCount = [...positionAccessors].reduce((total, index) => total + (Number(accessors[index]?.count) || 0), 0);
+  return {
+    type: 'model3d',
+    format,
+    available: true,
+    gltfVersion: String(document.asset?.version || 'Não informada'),
+    meshCount: meshes.length,
+    nodeCount: nodes.length,
+    materialCount: materials.length,
+    animationCount: animations.length,
+    primitiveCount,
+    vertexCount
+  };
+}
+
+async function inspectTechnicalMetadata(filePath, fileName) {
+  const extension = path.extname(fileName || '').toLowerCase();
+  const imageFormats = {
+    '.png': 'PNG', '.jpg': 'JPEG', '.jpeg': 'JPEG',
+    '.gif': 'GIF', '.bmp': 'BMP', '.webp': 'WebP'
+  };
+  const format = imageFormats[extension] || (extension === '.glb' ? 'GLB' : extension === '.gltf' ? 'glTF' : '');
+  if (!format) return null;
+
+  try {
+    const stat = await fsp.stat(filePath);
+    if (!stat.isFile()) return null;
+
+    if (extension === '.glb' || extension === '.gltf') {
+      const maxJsonBytes = 8 * 1024 * 1024;
+      let document;
+      if (extension === '.gltf') {
+        if (stat.size > maxJsonBytes) {
+          return { type: 'model3d', format, available: false, message: 'O arquivo glTF excede o limite de 8 MB para leitura de metadados.' };
+        }
+        document = JSON.parse(await fsp.readFile(filePath, 'utf8'));
+      } else {
+        const handle = await fsp.open(filePath, 'r');
+        try {
+          const header = Buffer.alloc(20);
+          const headerRead = await handle.read(header, 0, header.length, 0);
+          if (headerRead.bytesRead !== 20 || header.toString('ascii', 0, 4) !== 'glTF' || header.readUInt32LE(4) !== 2) {
+            return { type: 'model3d', format, available: false, message: 'Cabeçalho GLB 2.0 inválido ou incompleto.' };
+          }
+          const declaredLength = header.readUInt32LE(8);
+          const jsonLength = header.readUInt32LE(12);
+          const jsonChunkType = header.readUInt32LE(16);
+          if (declaredLength > stat.size || declaredLength < 20 || jsonChunkType !== 0x4e4f534a || jsonLength < 2 || jsonLength > maxJsonBytes || 20 + jsonLength > stat.size) {
+            return { type: 'model3d', format, available: false, message: 'Bloco JSON do GLB inválido ou acima do limite de leitura.' };
+          }
+          const jsonBuffer = Buffer.alloc(jsonLength);
+          const jsonRead = await handle.read(jsonBuffer, 0, jsonLength, 20);
+          if (jsonRead.bytesRead !== jsonLength) {
+            return { type: 'model3d', format, available: false, message: 'Bloco JSON do GLB incompleto.' };
+          }
+          document = JSON.parse(jsonBuffer.toString('utf8').replace(/\0+$/g, '').trim());
+        } finally {
+          await handle.close();
+        }
+      }
+      if (!document || typeof document !== 'object' || !document.asset) {
+        return { type: 'model3d', format, available: false, message: 'Documento glTF sem informações básicas válidas.' };
+      }
+      return gltfMetadata(format, document);
+    }
+
+    const handle = await fsp.open(filePath, 'r');
+    let header;
+    try {
+      const headerLength = Math.min(stat.size, 512 * 1024);
+      header = Buffer.alloc(headerLength);
+      const result = await handle.read(header, 0, headerLength, 0);
+      header = header.subarray(0, result.bytesRead);
+    } finally {
+      await handle.close();
+    }
+
+    let dimensions = null;
+    if (extension === '.png' && header.length >= 24
+      && header.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+      && header.toString('ascii', 12, 16) === 'IHDR') {
+      dimensions = { width: header.readUInt32BE(16), height: header.readUInt32BE(20) };
+    } else if (extension === '.gif' && header.length >= 10
+      && ['GIF87a', 'GIF89a'].includes(header.toString('ascii', 0, 6))) {
+      dimensions = { width: header.readUInt16LE(6), height: header.readUInt16LE(8) };
+    } else if (extension === '.bmp' && header.length >= 26 && header.toString('ascii', 0, 2) === 'BM') {
+      dimensions = { width: Math.abs(header.readInt32LE(18)), height: Math.abs(header.readInt32LE(22)) };
+    } else if (extension === '.jpg' || extension === '.jpeg') {
+      dimensions = parseJpegDimensions(header);
+    } else if (extension === '.webp') {
+      dimensions = parseWebpDimensions(header);
+    }
+
+    if (!dimensions) {
+      return { type: 'image', format, available: false, message: 'Cabeçalho de imagem inválido ou não reconhecido.' };
+    }
+    return imageMetadata(format, dimensions.width, dimensions.height);
+  } catch {
+    return { type: extension === '.glb' || extension === '.gltf' ? 'model3d' : 'image', format, available: false, message: 'Não foi possível ler os metadados deste arquivo.' };
+  }
+}
+
+async function populateTechnicalMetadata(store) {
+  let changed = false;
+  for (const asset of store.assets) {
+    const versions = getAssetVersions(asset);
+    let assetChanged = false;
+    for (const version of versions) {
+      if (version.technicalMetadata) continue;
+      const storedName = version.storageName || asset.storageName;
+      if (!storedName) continue;
+      const metadata = await inspectTechnicalMetadata(
+        path.join(STORAGE_DIR, path.basename(storedName)),
+        version.name || version.originalName || asset.name
+      );
+      if (metadata) {
+        version.technicalMetadata = metadata;
+        assetChanged = true;
+      }
+    }
+    if (assetChanged) {
+      asset.versions = versions;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 
 async function getComfyUIStatus() {
   const status = {
@@ -2377,6 +2602,7 @@ async function handleApi(req, res, url) {
 
   if (pathname === '/api/assets' && req.method === 'GET') {
     const store = await readStore();
+    if (await populateTechnicalMetadata(store)) await writeStore(store);
     const projectId = url.searchParams.get('projectId');
     const category = url.searchParams.get('category');
     const query = cleanText(url.searchParams.get('q'), 100).toLowerCase();
@@ -2461,9 +2687,11 @@ async function handleApi(req, res, url) {
     }
     const uploadedAt = new Date().toISOString();
     const mimeType = contentTypeFor(originalName, req.headers['content-type'] || 'application/octet-stream');
+    const technicalMetadata = await inspectTechnicalMetadata(path.join(STORAGE_DIR, storageName), originalName);
     const initialVersion = {
       version: 1, name: originalName, originalName, storageName, mimeType, size,
-      uploadedAt, note: 'Versão inicial'
+      uploadedAt, note: 'Versão inicial',
+      ...(technicalMetadata ? { technicalMetadata } : {})
     };
     const asset = {
       id, projectId, name: originalName, category, description, tags, creator, source, license, folderPath, favorite: false, originalName,
@@ -2500,11 +2728,13 @@ async function handleApi(req, res, url) {
     const versions = getAssetVersions(asset);
     const versionNumber = versions.reduce((max, item) => Math.max(max, Number(item.version) || 0), 0) + 1;
     const uploadedAt = new Date().toISOString();
+    const technicalMetadata = await inspectTechnicalMetadata(path.join(STORAGE_DIR, storageName), originalName);
     const version = {
       version: versionNumber, name: originalName, originalName, storageName,
       mimeType: contentTypeFor(originalName, req.headers['content-type'] || 'application/octet-stream'),
       size, uploadedAt,
-      note: cleanText(decodeHeader(req.headers['x-version-note'], ''), 240) || `Versão ${versionNumber}`
+      note: cleanText(decodeHeader(req.headers['x-version-note'], ''), 240) || `Versão ${versionNumber}`,
+      ...(technicalMetadata ? { technicalMetadata } : {})
     };
 
     asset.versions = [...versions, version];
@@ -2559,7 +2789,8 @@ async function handleApi(req, res, url) {
         mimeType: sourceVersion.mimeType || contentTypeFor(sourceVersion.name || asset.name),
         size: sourceStat.size,
         uploadedAt: restoredAt,
-        note: 'Restaurada a partir da v' + requestedVersion
+        note: 'Restaurada a partir da v' + requestedVersion,
+        ...(sourceVersion.technicalMetadata ? { technicalMetadata: sourceVersion.technicalMetadata } : {})
       };
       asset.versions = [...versions, restoredVersion];
       asset.currentVersion = versionNumber;

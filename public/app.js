@@ -1536,6 +1536,34 @@ function populateAssetFolderSuggestions(projectId) {
     .map(folder => `<option value="${escapeHtml(folder)}"></option>`).join('');
 }
 
+
+function detectedTechnicalMetadataMarkup(metadata) {
+  if (!metadata) return '';
+  if (!metadata.available) {
+    return \`<div class="asset-detected-meta"><div class="detail-section-heading"><strong>Metadados detectados</strong><span>\${escapeHtml(metadata.format || 'Arquivo')}</span></div><p class="detail-muted">\${escapeHtml(metadata.message || 'Não foi possível identificar os dados técnicos deste arquivo.')}</p></div>\`;
+  }
+  let rows = [];
+  if (metadata.type === 'image') {
+    rows = [
+      ['Dimensões', \`\${metadata.width} × \${metadata.height} px\`],
+      ['Proporção', metadata.aspectRatio],
+      ['Pixels', new Intl.NumberFormat('pt-BR').format(metadata.pixelCount)]
+    ];
+  } else if (metadata.type === 'model3d') {
+    rows = [
+      ['Versão glTF', metadata.gltfVersion],
+      ['Meshes', metadata.meshCount],
+      ['Primitives', metadata.primitiveCount],
+      ['Nós', metadata.nodeCount],
+      ['Materiais', metadata.materialCount],
+      ['Animações', metadata.animationCount],
+      ['Vértices', new Intl.NumberFormat('pt-BR').format(metadata.vertexCount)]
+    ];
+  }
+  if (!rows.length) return '';
+  return \`<div class="asset-detected-meta"><div class="detail-section-heading"><strong>Metadados detectados</strong><span>Leitura automática</span></div><div class="technical-info-grid">\${rows.map(([label, value]) => \`<div class="technical-info-item"><span>\${escapeHtml(label)}</span><strong>\${escapeHtml(value)}</strong></div>\`).join('')}</div></div>\`;
+}
+
 function renderAssetDetails() {
   const asset = state.assets.find(item => item.id === state.selectedAssetId);
   if (!asset) return;
@@ -1573,6 +1601,7 @@ function renderAssetDetails() {
   ];
   $('#asset-detail-meta').innerHTML = `<div class="detail-section-heading"><strong>Informações técnicas</strong><span>${asset.versionCount || versions.length} versão(ões)</span></div>
     <div class="technical-info-grid">${rows.map(([label,value]) => `<div class="technical-info-item"><span>${label}</span><strong>${escapeHtml(value)}</strong></div>`).join('')}</div>
+    ${detectedTechnicalMetadataMarkup(selected.technicalMetadata)}
     <div class="asset-rights">
       <div class="detail-section-heading"><strong>Origem e licença</strong><span>Informações de uso</span></div>
       <div class="technical-info-grid asset-rights-grid">

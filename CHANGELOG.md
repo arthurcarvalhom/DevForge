@@ -1,3 +1,11 @@
+# 0.5.57 — 09/12/2026
+
+- Adicionada extração automática de metadados técnicos por versão para imagens PNG, JPEG, WebP, GIF e BMP: largura, altura, proporção e quantidade de pixels.
+- Adicionada leitura de metadados de modelos GLB/glTF: versão, meshes, primitives, nós, materiais, animações e vértices.
+- A extração ocorre no upload de arquivos e versões; assets anteriores são enriquecidos gradualmente quando a biblioteca é carregada.
+- Metadados inválidos não bloqueiam o upload, e a leitura de documentos glTF/GLB é limitada a 8 MB para evitar consumo excessivo de memória.
+- A interface mostra os dados da versão selecionada. O teste de integração valida dimensões PNG e contagens de geometria GLB.
+
 # 0.5.56 — 09/12/2026
 
 - Adicionado backup completo do workspace com cópia do banco local, todos os arquivos de storage/uploads e manifesto com tamanho e SHA-256.
