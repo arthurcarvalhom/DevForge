@@ -24,6 +24,8 @@ jobs:
         run: node --check public/app.js
       - name: Test Dialogue Studio flow analysis
         run: node --test tests/dialogue-analysis.test.js
+      - name: Test Dialogue Studio playable preview
+        run: node --test tests/dialogue-preview.test.js
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
