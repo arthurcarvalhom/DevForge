@@ -238,14 +238,15 @@ function setAssetLayout(layout) {
   renderAssets();
 }
 
-const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos', skill: 'Habilidades e Efeitos', quest: 'Missões' };
-const GAME_CONTENT_FOLDER_SUBTYPES = { sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados', spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais', gloves: 'Luvas', legs: 'Calças', boots: 'Botas', shield: 'Escudos', playable: 'Jogáveis', npc: 'NPCs', companion: 'Companheiros', merchant: 'Comerciantes', villager: 'Habitantes', beast: 'Feras', undead: 'Mortos-vivos', humanoid: 'Humanoides', demon: 'Demônios', boss: 'Chefes', construct: 'Construtos', active: 'Ativas', passive: 'Passivas', ultimate: 'Definitivas', buff: 'Bônus', debuff: 'Penalidades', heal: 'Cura', damage_over_time: 'Dano Contínuo', crowd_control: 'Controle', shield: 'Escudos', mobility: 'Mobilidade', main: 'Principais', side: 'Secundárias', daily: 'Diárias', weekly: 'Semanais', bounty: 'Contratos', event: 'Eventos', tutorial: 'Tutoriais', other: 'Outros' };
+const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos', skill: 'Habilidades e Efeitos', quest: 'Missões', lore: 'Lore e História' };
+const GAME_CONTENT_FOLDER_SUBTYPES = { sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados', spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais', gloves: 'Luvas', legs: 'Calças', boots: 'Botas', shield: 'Escudos', playable: 'Jogáveis', npc: 'NPCs', companion: 'Companheiros', merchant: 'Comerciantes', villager: 'Habitantes', beast: 'Feras', undead: 'Mortos-vivos', humanoid: 'Humanoides', demon: 'Demônios', boss: 'Chefes', construct: 'Construtos', active: 'Ativas', passive: 'Passivas', ultimate: 'Definitivas', buff: 'Bônus', debuff: 'Penalidades', heal: 'Cura', damage_over_time: 'Dano Contínuo', crowd_control: 'Controle', shield: 'Escudos', mobility: 'Mobilidade', main: 'Principais', side: 'Secundárias', daily: 'Diárias', weekly: 'Semanais', bounty: 'Contratos', event: 'Eventos', tutorial: 'Tutoriais', world: 'Mundos', lore_location: 'Locais', faction: 'Facções', lore_character: 'Personagens', historical_event: 'Eventos Históricos', artifact: 'Artefatos', lore_creature: 'Criaturas e Povos', legend: 'Lendas', other: 'Outros' };
 
 const CONTENT_LABELS = {
-  weapon: 'Arma', armor: 'Armadura', character: 'Personagem', enemy: 'Inimigo', quest: 'Missão',
+  weapon: 'Arma', armor: 'Armadura', character: 'Personagem', enemy: 'Inimigo', quest: 'Missão', lore: 'Lore / História',
   beast: 'Fera', undead: 'Morto-vivo', humanoid: 'Humanoide', demon: 'Demônio', boss: 'Chefe', construct: 'Construto',
   active: 'Ativa', passive: 'Passiva', ultimate: 'Definitiva', buff: 'Bônus', debuff: 'Penalidade', heal: 'Cura', damage_over_time: 'Dano contínuo', crowd_control: 'Controle', shield: 'Escudo', mobility: 'Mobilidade', skill: 'Habilidade / efeito',
   main: 'Principal', side: 'Secundária', daily: 'Diária', weekly: 'Semanal', bounty: 'Contrato', event: 'Evento', tutorial: 'Tutorial',
+  world: 'Mundo', lore_location: 'Local', faction: 'Facção', lore_character: 'Personagem', historical_event: 'Evento histórico', artifact: 'Artefato', lore_creature: 'Criatura ou povo', legend: 'Lenda',
   playable: 'Personagem jogável', npc: 'NPC', companion: 'Companheiro', merchant: 'Comerciante', villager: 'Habitante',
   sword: 'Espada', greatsword: 'Espadão', daggers: 'Adagas', bow: 'Arco', staff: 'Cajado',
   spear: 'Lança', axe: 'Machado', mace: 'Maça',
@@ -814,7 +815,8 @@ function openGameContentDetails(itemId) {
   const stats = item.stats || {};
   const requirements = item.requirements || {};
   const questData = item.questData || {};
-  const statRows = item.type === 'quest' ? [] : item.type === 'weapon'
+  const loreData = item.loreData || {};
+  const statRows = ['quest', 'lore'].includes(item.type) ? [] : item.type === 'weapon'
     ? [['Dano', stats.damage], ['Velocidade de ataque', stats.attackSpeed], ['Alcance', stats.range], ['Peso', stats.weight], ['Chance crítica', stats.criticalChance]]
     : item.type === 'character'
       ? [['Vida máxima', stats.health], ['Stamina máxima', stats.stamina], ['Força', stats.strength], ['Destreza', stats.dexterity], ['Inteligência', stats.intelligence], ['Defesa', stats.defense], ['Velocidade de movimento', stats.movementSpeed]]
@@ -850,13 +852,15 @@ function openGameContentDetails(itemId) {
   $('#game-content-generation-base-controls').classList.toggle('hidden', item.subtype !== 'sword');
   if (item.subtype === 'sword') populateGenerationBaseImageSelect(item);
   $('#game-content-detail-title').textContent = item.name;
-  const isVisualOnlyContent = ['skill', 'quest'].includes(item.type);
+  const isVisualOnlyContent = ['skill', 'quest', 'lore'].includes(item.type);
   $('#game-content-detail-model').closest('.content-detail-preview-panel')?.classList.toggle('hidden', isVisualOnlyContent);
   $('#game-content-model-generator').classList.toggle('hidden', isVisualOnlyContent);
-  $('#game-content-reference-heading').textContent = item.type === 'skill' ? 'Criar ícone visual da habilidade' : (item.type === 'quest' ? 'Criar ícone visual da missão' : 'Criar imagem de referência isolada');
+  $('#game-content-reference-heading').textContent = item.type === 'skill' ? 'Criar ícone visual da habilidade' : (item.type === 'quest' ? 'Criar ícone visual da missão' : (item.type === 'lore' ? 'Criar símbolo visual da história' : 'Criar imagem de referência isolada'));
   $('#game-content-reference-help').textContent = item.type === 'skill'
     ? 'Gera um ícone de habilidade ou efeito, remove o fundo e salva a imagem PNG no Asset Manager.'
-    : (item.type === 'quest' ? 'Gera um símbolo visual da missão, remove o fundo e salva a imagem PNG no Asset Manager. Missões não usam modelos 3D.' : 'Gera uma referência visual do conteúdo, remove automaticamente o fundo e salva PNG transparente para a reconstrução 3D.');
+    : (item.type === 'quest'
+      ? 'Gera um símbolo visual da missão, remove o fundo e salva a imagem PNG no Asset Manager. Missões não usam modelos 3D.'
+      : (item.type === 'lore' ? 'Gera um emblema para a entrada de lore, remove o fundo e salva uma imagem PNG no Asset Manager. Lore não usa modelos 3D.' : 'Gera uma referência visual do conteúdo, remove automaticamente o fundo e salva PNG transparente para a reconstrução 3D.'));
   $('#game-content-detail-subtitle').textContent = (CONTENT_LABELS[item.subtype] || item.subtype) + ' · ' + (CONTENT_LABELS[item.type] || item.type) + ' · ' + (CONTENT_LABELS[item.rarity] || item.rarity);
   $('#game-content-detail-reference').innerHTML = referencePreview;
   $('#game-content-detail-model').innerHTML = modelPreview;
@@ -883,12 +887,18 @@ function openGameContentDetails(itemId) {
   const questMarkup = item.type === 'quest'
     ? '<section class="content-detail-section"><h3>Configuração da missão</h3><div class="content-detail-requirements"><span><strong>Nível recomendado</strong> ' + esc(formatGameNumber(questData.recommendedLevel)) + '</span><span><strong>XP</strong> ' + esc(formatGameNumber(questData.experienceReward)) + '</span><span><strong>Moedas</strong> ' + esc(formatGameNumber(questData.currencyReward)) + '</span><span><strong>Repetível</strong> ' + (questData.repeatable ? 'Sim' : 'Não') + '</span></div></section>' + questListMarkup('Objetivos', questData.objectives) + questListMarkup('Pré-requisitos', questData.prerequisites) + questListMarkup('Recompensas', questData.rewards)
     : '';
+  const loreMarkup = item.type === 'lore'
+    ? (loreData.summary ? '<section class="content-detail-section"><h3>Resumo</h3><p>' + esc(loreData.summary) + '</p></section>' : '')
+      + (loreData.content ? '<section class="content-detail-section"><h3>Texto completo</h3><div style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(loreData.content) + '</div></section>' : '')
+      + questListMarkup('Referências relacionadas', loreData.relatedEntries)
+      + (loreData.tags?.length ? '<section class="content-detail-section"><h3>Etiquetas</h3><p>' + loreData.tags.map(esc).join(' · ') + '</p></section>' : '')
+    : '';
   const requirementsMarkup = requirementRows.length
     ? '<section class="content-detail-section"><h3>Requisitos de uso</h3><div class="content-detail-requirements">' + requirementRows.map(([label, value]) => '<span><strong>' + label + '</strong> ' + esc(formatGameNumber(value)) + '</span>').join('') + '</div></section>'
     : '';
   const folder = item.folderPath || gameContentFolderPath(item.type, item.subtype, item.name);
   $('#game-content-detail-information').innerHTML =
-    description + visualMarkup + questMarkup + statsMarkup + requirementsMarkup +
+    description + visualMarkup + questMarkup + loreMarkup + statsMarkup + requirementsMarkup +
     '<div class="content-detail-footnote"><span>Projeto</span><strong>' + esc(project?.name || 'Projeto não encontrado') + '</strong><span>Pasta virtual</span><strong>' + esc(folder) + '</strong></div>';
   $('#game-content-detail-edit').dataset.contentEdit = item.id;
   $('#game-content-detail-delete').dataset.contentDelete = item.id;
@@ -911,6 +921,7 @@ function renderGameContent() {
     const text = [
       item.name, item.description || '', visual.materials || '', visual.colors || '', visual.details || '',
       (item.questData?.objectives || []).join(' '), (item.questData?.prerequisites || []).join(' '), (item.questData?.rewards || []).join(' '),
+      item.loreData?.summary || '', item.loreData?.content || '', (item.loreData?.relatedEntries || []).join(' '), (item.loreData?.tags || []).join(' '),
       project?.name || '', CONTENT_LABELS[item.subtype] || item.subtype, CONTENT_LABELS[item.rarity] || item.rarity
     ].join(' ').toLowerCase();
     return projectOk && typeOk && folderOk && (!query || text.includes(query));
@@ -923,7 +934,7 @@ function renderGameContent() {
     const imageVersion = linkedImage ? (linkedImage.currentVersion || linkedImage.versions?.at(-1)?.version || 1) : 0;
     const thumbnail = linkedImage
       ? '<img src="' + assetFileUrl(linkedImage.id, imageVersion) + '" alt="" loading="lazy" />'
-      : '<span>' + (item.type === 'weapon' ? '⚔' : (item.type === 'character' ? '♙' : (item.type === 'enemy' ? '☠' : (item.type === 'skill' ? '✦' : (item.type === 'quest' ? '⚑' : '◇'))))) + '</span>';
+      : '<span>' + (item.type === 'weapon' ? '⚔' : (item.type === 'character' ? '♙' : (item.type === 'enemy' ? '☠' : (item.type === 'skill' ? '✦' : (item.type === 'quest' ? '⚑' : (item.type === 'lore' ? '▤' : '◇')))))) + '</span>';
     return '<article class="content-card content-card-compact">' +
       '<button type="button" class="content-card-open" data-content-details="' + escapeHtml(item.id) + '" aria-label="Abrir detalhes de ' + escapeHtml(item.name) + '">' +
         '<div class="content-card-top">' +
@@ -951,7 +962,8 @@ function populateContentSubtypes(type, selected = '') {
     character: [['playable','Personagem jogável'],['npc','NPC'],['companion','Companheiro'],['merchant','Comerciante'],['villager','Habitante'],['other','Outro']],
     enemy: [['beast','Fera'],['undead','Morto-vivo'],['humanoid','Humanoide'],['demon','Demônio'],['boss','Chefe'],['construct','Construto'],['other','Outro']],
     skill: [['active','Ativa'],['passive','Passiva'],['ultimate','Definitiva'],['buff','Bônus'],['debuff','Penalidade'],['heal','Cura'],['damage_over_time','Dano contínuo'],['crowd_control','Controle'],['shield','Escudo'],['mobility','Mobilidade'],['other','Outro']],
-    quest: [['main','Principal'],['side','Secundária'],['daily','Diária'],['weekly','Semanal'],['bounty','Contrato'],['event','Evento'],['tutorial','Tutorial'],['other','Outra']]
+    quest: [['main','Principal'],['side','Secundária'],['daily','Diária'],['weekly','Semanal'],['bounty','Contrato'],['event','Evento'],['tutorial','Tutorial'],['other','Outra']],
+    lore: [['world','Mundo'],['lore_location','Local'],['faction','Facção'],['lore_character','Personagem'],['historical_event','Evento histórico'],['artifact','Artefato'],['lore_creature','Criatura ou povo'],['legend','Lenda'],['other','Outro']]
   };
   const subtypes = subtypesByType[type] || subtypesByType.weapon;
   $('#game-content-subtype').innerHTML = subtypes.map(([value,label]) => `<option value="${value}">${label}</option>`).join('');
@@ -966,9 +978,12 @@ function updateContentTypeFields() {
   $('#enemy-stat-fields').classList.toggle('hidden', type !== 'enemy');
   $('#skill-stat-fields').classList.toggle('hidden', type !== 'skill');
   $('#quest-data-fields').classList.toggle('hidden', type !== 'quest');
-  $('#game-content-model-link-field').classList.toggle('hidden', ['skill', 'quest'].includes(type));
-  if (['skill', 'quest'].includes(type)) $('#game-content-model').value = '';
-  $('#game-content-visual-heading').textContent = type === 'skill' ? 'Visual e identidade do efeito' : (type === 'quest' ? 'Identidade visual da missão' : 'Detalhes visuais');
+  $('#lore-data-fields').classList.toggle('hidden', type !== 'lore');
+  $('#game-content-rarity-field').classList.toggle('hidden', type === 'lore');
+  $('#game-content-requirements-fields').classList.toggle('hidden', type === 'lore');
+  $('#game-content-model-link-field').classList.toggle('hidden', ['skill', 'quest', 'lore'].includes(type));
+  if (['skill', 'quest', 'lore'].includes(type)) $('#game-content-model').value = '';
+  $('#game-content-visual-heading').textContent = type === 'skill' ? 'Visual e identidade do efeito' : (type === 'quest' ? 'Identidade visual da missão' : (type === 'lore' ? 'Identidade visual da entrada' : 'Detalhes visuais'));
   populateContentSubtypes(type);
 }
 
@@ -1085,6 +1100,11 @@ function openGameContentModal(itemId = null) {
   $('#content-quest-experience-reward').value = questData.experienceReward ?? 0;
   $('#content-quest-currency-reward').value = questData.currencyReward ?? 0;
   $('#content-quest-repeatable').checked = questData.repeatable === true;
+  const loreData = item?.loreData || {};
+  $('#content-lore-summary').value = loreData.summary || '';
+  $('#content-lore-content').value = loreData.content || '';
+  $('#content-lore-related').value = (loreData.relatedEntries || []).join('\\n');
+  $('#content-lore-tags').value = (loreData.tags || []).join('\\n');
   updateContentTypeFields();
   populateContentSubtypes(item?.type || 'weapon', item?.subtype || '');
   $('#game-content-modal').showModal();
@@ -1141,7 +1161,9 @@ function normalizeContentSuggestion(raw, type, subtype) {
   const rarity = txt(raw.rarity, 20).toLowerCase();
   const stats = raw.stats && typeof raw.stats === 'object' ? raw.stats : {};
   const rawQuestData = raw.questData && typeof raw.questData === 'object' ? raw.questData : {};
+  const rawLoreData = raw.loreData && typeof raw.loreData === 'object' ? raw.loreData : {};
   const questLines = value => (Array.isArray(value) ? value : String(value ?? '').split(/\r?\n/)).slice(0, 20).map(line => txt(line, 180)).filter(Boolean);
+  const loreLines = (value, maxLength) => (Array.isArray(value) ? value : String(value ?? '').split(/\r?\n/)).slice(0, 20).map(line => txt(line, maxLength)).filter(Boolean);
   const visual = raw.visual && typeof raw.visual === 'object' ? raw.visual : {};
   const requirements = raw.requirements && typeof raw.requirements === 'object' ? raw.requirements : {};
   const name = txt(raw.name, 120);
@@ -1157,7 +1179,11 @@ function normalizeContentSuggestion(raw, type, subtype) {
       recommendedLevel: Math.round(num(rawQuestData.recommendedLevel, 1, 9999)), experienceReward: Math.round(num(rawQuestData.experienceReward, 0, 10000000)),
       currencyReward: Math.round(num(rawQuestData.currencyReward, 0, 10000000)), repeatable: rawQuestData.repeatable === true
     } : null,
-    stats: type === 'quest' ? {} : type === 'weapon'
+    loreData: type === 'lore' ? {
+      summary: txt(rawLoreData.summary, 500), content: txt(rawLoreData.content, 6000),
+      relatedEntries: loreLines(rawLoreData.relatedEntries, 140), tags: loreLines(rawLoreData.tags, 40)
+    } : null,
+    stats: ['quest', 'lore'].includes(type) ? {} : type === 'weapon'
       ? { damage: num(stats.damage, 0, 100000), attackSpeed: num(stats.attackSpeed, 1, 100), range: num(stats.range, 1, 100000), weight: num(stats.weight, 0, 100000), criticalChance: num(stats.criticalChance, 0, 100) }
       : type === 'character'
         ? { health: num(stats.health, 100, 100000), stamina: num(stats.stamina, 100, 100000), strength: num(stats.strength, 10, 9999), dexterity: num(stats.dexterity, 0, 9999), intelligence: num(stats.intelligence, 10, 9999), defense: num(stats.defense, 0, 100000), movementSpeed: num(stats.movementSpeed, 1, 100) }
@@ -1171,7 +1197,7 @@ function normalizeContentSuggestion(raw, type, subtype) {
 
 function renderContentSuggestion(item) {
   const rarities = { common: 'Comum', uncommon: 'Incomum', rare: 'Raro', epic: 'Épico', legendary: 'Lendário' };
-  const stats = item.type === 'quest' ? [] : item.type === 'weapon'
+  const stats = ['quest', 'lore'].includes(item.type) ? [] : item.type === 'weapon'
     ? [['Dano', item.stats.damage], ['Velocidade', item.stats.attackSpeed], ['Alcance', item.stats.range], ['Peso', item.stats.weight], ['Chance crítica', item.stats.criticalChance + '%']]
     : item.type === 'character'
       ? [['Vida máxima', item.stats.health], ['Stamina máxima', item.stats.stamina], ['Força', item.stats.strength], ['Destreza', item.stats.dexterity], ['Inteligência', item.stats.intelligence], ['Defesa', item.stats.defense], ['Velocidade', item.stats.movementSpeed]]
@@ -1188,16 +1214,18 @@ function renderContentSuggestion(item) {
   const reqHtml = reqs.length ? reqs.map(row => row[0] + ': ' + row[1]).join(' · ') : 'Sem requisitos sugeridos.';
   const subtype = CONTENT_LABELS[item.subtype] || item.subtype;
   const questData = item.questData || {};
+  const loreData = item.loreData || {};
   const questList = (label, values) => values?.length ? '<p><b>' + label + ':</b> ' + values.map(esc).join(' · ') + '</p>' : '';
   const questMarkup = item.type === 'quest' ? '<div class="content-ai-preview-section"><strong>Estrutura da missão</strong><p>Nível recomendado: ' + esc(questData.recommendedLevel) + ' · XP: ' + esc(questData.experienceReward) + ' · Moedas: ' + esc(questData.currencyReward) + ' · ' + (questData.repeatable ? 'Repetível' : 'Não repetível') + '</p>' + questList('Objetivos', questData.objectives) + questList('Pré-requisitos', questData.prerequisites) + questList('Recompensas', questData.rewards) + '</div>' : '';
+  const loreMarkup = item.type === 'lore' ? '<div class="content-ai-preview-section"><strong>Registro de lore</strong><p>' + esc(loreData.summary) + '</p>' + (loreData.content ? '<p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(loreData.content) + '</p>' : '') + questList('Referências relacionadas', loreData.relatedEntries) + questList('Etiquetas', loreData.tags) + '</div>' : '';
   $('#game-content-ai-preview').innerHTML =
     '<div class="content-ai-preview-heading"><strong>Prévia da sugestão</strong><span>Não foi salva</span></div>' +
     '<h3>' + esc(item.name) + '</h3><div class="content-ai-preview-meta">' + esc(subtype) + ' · ' + esc(rarities[item.rarity]) + '</div>' +
     '<p class="content-ai-preview-description">' + esc(item.description || 'Sem descrição sugerida.') + '</p>' +
     '<div class="content-ai-preview-section"><strong>Detalhes visuais</strong>' + visualHtml + '</div>' +
     (stats.length ? '<div class="content-ai-preview-section"><strong>Atributos sugeridos</strong><div class="content-ai-value-grid">' + statHtml + '</div></div>' : '') +
-    questMarkup +
-    '<div class="content-ai-preview-section"><strong>Requisitos</strong><p>' + escapeHtml(reqHtml) + '</p></div>' +
+    questMarkup + loreMarkup +
+    (item.type === 'lore' ? '' : '<div class="content-ai-preview-section"><strong>Requisitos</strong><p>' + escapeHtml(reqHtml) + '</p></div>') +
     '<p class="content-ai-disclaimer">Números iniciais: revise o equilíbrio conforme as regras do seu jogo.</p>';
   $('#game-content-ai-preview').classList.remove('hidden');
   $('#game-content-ai-apply').classList.remove('hidden');
@@ -1225,7 +1253,9 @@ async function generateGameContentSuggestion(mode = 'description') {
   const subtype = $('#game-content-subtype').value;
   const project = state.projects.find(entry => entry.id === $('#game-content-project').value);
   const names = state.gameContent.filter(entry => entry.projectId === $('#game-content-project').value).slice(0, 12).map(entry => entry.name);
-  const schema = type === 'weapon'
+  const schema = type === 'lore'
+    ? '{"name":"...","rarity":"common","description":"...","visual":{"materials":"","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{},"loreData":{"summary":"...","content":"...","relatedEntries":["..."],"tags":["..."]}}'
+    : type === 'weapon'
     ? '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","visual":{"materials":"...","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{"damage":0,"attackSpeed":1,"range":1,"weight":0,"criticalChance":0}}'
     : type === 'enemy'
        ? '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","visual":{"materials":"...","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{"enemyHealth":100,"enemyDamage":10,"enemyAttackSpeed":1,"enemyDefense":0,"enemyMovementSpeed":1,"detectionRange":1000,"attackRange":150,"xpReward":0}}'
@@ -1349,6 +1379,13 @@ function applyContentSuggestion() {
     $('#content-quest-experience-reward').value = questData.experienceReward;
     $('#content-quest-currency-reward').value = questData.currencyReward;
     $('#content-quest-repeatable').checked = questData.repeatable === true;
+  } else if (item.type === 'lore') {
+    const loreData = item.loreData || {};
+    $('#content-lore-summary').value = loreData.summary || '';
+    $('#content-lore-content').value = loreData.content || '';
+    $('#content-lore-related').value = (loreData.relatedEntries || []).join('\n');
+    $('#content-lore-tags').value = (loreData.tags || []).join('\n');
+    $('#game-content-rarity').value = 'common';
   } else {
     $('#content-defense').value = item.stats.defense;
     $('#content-armor-weight').value = item.stats.weight;
@@ -1385,7 +1422,7 @@ async function saveGameContent(event) {
           tickInterval: $('#content-skill-tick-interval').value,
           maxStacks: $('#content-skill-max-stacks').value
         }
-      : type === 'quest'
+      : ['quest', 'lore'].includes(type)
         ? {}
       : type === 'enemy'
       ? {
@@ -1419,7 +1456,7 @@ async function saveGameContent(event) {
     type,
     subtype: $('#game-content-subtype').value,
     name: $('#game-content-name').value,
-    rarity: $('#game-content-rarity').value,
+    rarity: type === 'lore' ? 'common' : $('#game-content-rarity').value,
     description: $('#game-content-description').value,
     stats,
     visual: {
@@ -1441,6 +1478,12 @@ async function saveGameContent(event) {
       experienceReward: $('#content-quest-experience-reward').value,
       currencyReward: $('#content-quest-currency-reward').value,
       repeatable: $('#content-quest-repeatable').checked
+    } : null,
+    loreData: type === 'lore' ? {
+      summary: $('#content-lore-summary').value,
+      content: $('#content-lore-content').value,
+      relatedEntries: $('#content-lore-related').value.split(/\r?\n/).map(line => line.trim()).filter(Boolean),
+      tags: $('#content-lore-tags').value.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
     } : null,
     linkedAssetId: $('#game-content-model').value || null,
     linkedImageAssetId: $('#game-content-image').value || null
