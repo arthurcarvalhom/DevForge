@@ -1,3 +1,11 @@
+# 0.5.63 — 10/12/2026
+
+- O Game Content Studio agora cadastra missões principais, secundárias, diárias, semanais, contratos, eventos e tutoriais.
+- Fichas de missão estruturam objetivos, pré-requisitos, recompensas, nível recomendado, XP, moedas e repetibilidade, com validação de limites no servidor.
+- O ATLAS gera sugestões revisáveis; o gerador local cria ícones 2D isolados para missões, sem reconstrução 3D.
+- O CSV geral exporta a estrutura narrativa; o preset Unreal continua restrito a armas e armaduras até a fase final.
+- O teste Windows verifica limites, persistência parcial, CSV, duplicação independente e exclusão do preset Unreal.
+
 # 0.5.62 — 10/12/2026
 
 - O Game Content Studio agora cadastra habilidades e efeitos, com categorias de ativas, passivas, definitivas, bônus, penalidades, cura, dano contínuo, controle, escudos e mobilidade.

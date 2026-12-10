@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101218" />
-  <meta name="devforge-version" content="0.5.62" />
+  <meta name="devforge-version" content="0.5.63" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
   <link rel="icon" href="/favicon.svg?v=0.5.62" type="image/svg+xml" />
@@ -136,7 +136,7 @@
         <div class="toolbar content-toolbar">
           <label class="search-box"><span>⌕</span><input type="search" id="game-content-search" placeholder="Buscar por nome, descrição ou tipo..." /></label>
           <select id="game-content-project-filter" aria-label="Filtrar conteúdo por projeto"><option value="">Todos os projetos</option></select>
-          <select id="game-content-type-filter" aria-label="Filtrar por tipo de conteúdo"><option value="">Armas, armaduras e personagens</option><option value="weapon">Armas</option><option value="armor">Armaduras</option><option value="character">Personagens</option><option value="enemy">Inimigos</option><option value="skill">Habilidades / efeitos</option></select>
+          <select id="game-content-type-filter" aria-label="Filtrar por tipo de conteúdo"><option value="">Todos os tipos de conteúdo</option><option value="weapon">Armas</option><option value="armor">Armaduras</option><option value="character">Personagens</option><option value="enemy">Inimigos</option><option value="skill">Habilidades / efeitos</option><option value="quest">Missões</option></select>
           <select id="game-content-folder-filter" aria-label="Filtrar por pasta"><option value="">Todas as pastas</option></select>
         </div>
         <p class="asset-results-count" id="game-content-count" aria-live="polite">0 itens</p>
@@ -303,7 +303,7 @@
       </div>
       <label class="field-label">Projeto<select id="game-content-project" required></select></label>
       <div class="content-form-row">
-        <label class="field-label">Tipo<select id="game-content-type"><option value="weapon">Arma</option><option value="armor">Armadura</option><option value="character">Personagem</option><option value="enemy">Inimigo</option><option value="skill">Habilidade / efeito</option></select></label>
+        <label class="field-label">Tipo<select id="game-content-type"><option value="weapon">Arma</option><option value="armor">Armadura</option><option value="character">Personagem</option><option value="enemy">Inimigo</option><option value="skill">Habilidade / efeito</option><option value="quest">Missão</option></select></label>
         <label class="field-label">Categoria<select id="game-content-subtype"></select></label>
       </div>
       <div class="content-form-row">
@@ -409,6 +409,18 @@
           <label class="field-label">Acúmulos máximos<input id="content-skill-max-stacks" type="number" min="0" max="1000" step="1" value="1" /></label>
         </div>
       </section>
+      <section id="quest-data-fields" class="content-stat-fields hidden">
+        <div class="detail-section-heading"><strong>Estrutura da missão</strong><span>Objetivos, progressão e recompensas</span></div>
+        <div class="content-form-grid">
+          <label class="field-label">Nível recomendado<input id="content-quest-recommended-level" type="number" min="0" max="9999" step="1" value="1" /></label>
+          <label class="field-label">Recompensa de XP<input id="content-quest-experience-reward" type="number" min="0" max="10000000" step="1" value="0" /></label>
+          <label class="field-label">Recompensa em moedas<input id="content-quest-currency-reward" type="number" min="0" max="10000000" step="1" value="0" /></label>
+          <label class="field-label content-field-full">Objetivos <span class="optional">(um por linha, até 20)</span><textarea id="content-quest-objectives" rows="4" maxlength="4000" placeholder="Investigar a mina abandonada&#10;Derrotar o guardião"></textarea></label>
+          <label class="field-label content-field-full">Pré-requisitos <span class="optional">(um por linha)</span><textarea id="content-quest-prerequisites" rows="3" maxlength="4000" placeholder="Concluir a missão anterior&#10;Alcançar o nível recomendado"></textarea></label>
+          <label class="field-label content-field-full">Recompensas adicionais <span class="optional">(um por linha)</span><textarea id="content-quest-rewards" rows="3" maxlength="4000" placeholder="Chave da mina&#10;Acesso à região subterrânea"></textarea></label>
+          <label class="field-label"><span><input id="content-quest-repeatable" type="checkbox" /> Missão repetível</span></label>
+        </div>
+      </section>
       <p class="content-form-note">O modelo 3D é uma referência ao arquivo do Asset Manager. A exportação estruturada para Unreal Engine e Unity será adicionada em uma etapa futura.</p>
       <div class="modal-actions"><button class="button button-secondary" type="button" data-close-dialog>Cancelar</button><button class="button button-primary" id="game-content-save" type="submit">Salvar item</button></div>
     </form>
@@ -492,6 +504,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.62-ui" defer></script>
+  <script src="/app.js?v=0.5.63-ui" defer></script>
 </body>
 </html>

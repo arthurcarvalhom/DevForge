@@ -70,7 +70,7 @@ try {
     }
   }
   Assert-True $ready 'O servidor de teste não ficou pronto.'
-  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.62') 'A API não informou a versão 0.5.62.'
+  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.63') 'A API não informou a versão 0.5.63.'
 
   $projectJson = @{ name = 'Export Smoke'; description = 'Projeto temporário para validar o ZIP.' } | ConvertTo-Json -Compress
   $projectResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/projects') -ContentType 'application/json' -Body $projectJson
@@ -608,7 +608,94 @@ try {
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $skillDuplicate.item.id) | Out-Null
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $skillResult.item.id) | Out-Null
 
-  Write-Host 'PASS: personagens, inimigos e habilidades/efeitos; atributos, limites, CSV, duplicação independente, preset Unreal, backups, metadados, integridade e histórico validados.'
+  $questObject = @{
+    projectId = $projectId
+    type = 'quest'
+    subtype = 'side'
+    name = 'O Eco da Mina'
+    description = 'Investigue os túneis esquecidos e descubra o que interrompeu as escavações.'
+    rarity = 'rare'
+    questData = @{
+      objectives = @('Investigar a mina abandonada', 'Derrotar o guardião subterrâneo')
+      prerequisites = @('Concluir O Chamado do Vilarejo')
+      rewards = @('Chave da galeria antiga', 'Acesso à região subterrânea')
+      recommendedLevel = 18
+      experienceReward = 850
+      currencyReward = 120
+      repeatable = $false
+    }
+    linkedAssetId = $modelAsset.id
+  }
+  $questJson = $questObject | ConvertTo-Json -Depth 8 -Compress
+  $questResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $questJson
+  Assert-True ($questResult.item.type -eq 'quest') 'A API não aceitou o tipo Missão.'
+  Assert-True ($questResult.item.subtype -eq 'side') 'A API não preservou a categoria Secundária.'
+  Assert-True ($questResult.item.folderPath -like 'Itens do Jogo/Missões/Secundárias/*') 'A missão não recebeu uma pasta própria.'
+  Assert-True ($questResult.item.questData.objectives.Count -eq 2) 'Os objetivos da missão não foram salvos.'
+  Assert-True ($questResult.item.questData.objectives[0] -eq 'Investigar a mina abandonada') 'O primeiro objetivo foi alterado.'
+  Assert-True ($questResult.item.questData.prerequisites[0] -eq 'Concluir O Chamado do Vilarejo') 'O pré-requisito não foi salvo.'
+  Assert-True ($questResult.item.questData.rewards.Count -eq 2) 'As recompensas adicionais não foram salvas.'
+  Assert-True ([int]$questResult.item.questData.recommendedLevel -eq 18) 'O nível recomendado não foi salvo.'
+  Assert-True ([int]$questResult.item.questData.experienceReward -eq 850) 'A recompensa de XP não foi salva.'
+  Assert-True ([int]$questResult.item.questData.currencyReward -eq 120) 'A recompensa em moedas não foi salva.'
+  Assert-True ($questResult.item.questData.repeatable -eq $false) 'A opção de repetição não foi preservada.'
+  Assert-True ($null -eq $questResult.item.linkedAssetId) 'Uma missão não deveria manter vínculo com modelo 3D.'
+
+  $invalidQuest = $questObject.Clone()
+  $invalidQuest.name = 'Missão com objetivos demais'
+  $invalidQuest.questData = @{
+    objectives = @(1..21 | ForEach-Object { "Objetivo $_" })
+    prerequisites = @()
+    rewards = @()
+    recommendedLevel = 1
+    experienceReward = 0
+    currencyReward = 0
+    repeatable = $false
+  }
+  $invalidQuestJson = $invalidQuest | ConvertTo-Json -Depth 8 -Compress
+  $invalidQuestRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $invalidQuestJson -ErrorAction Stop | Out-Null
+  } catch {
+    $invalidQuestRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'Mais de 20 objetivos deveriam retornar HTTP 400.'
+  }
+  Assert-True $invalidQuestRejected 'A API aceitou mais de 20 objetivos.'
+
+  $questExportZip = Join-Path $testRoot 'quest-export.zip'
+  Invoke-WebRequest -UseBasicParsing -Uri ($baseUrl + '/api/projects/' + $projectId + '/export') -OutFile $questExportZip | Out-Null
+  $questExportFolder = Join-Path $testRoot 'quest-export'
+  [System.IO.Compression.ZipFile]::ExtractToDirectory($questExportZip, $questExportFolder)
+  $questCsvRows = @(Import-Csv -Path (Join-Path $questExportFolder 'game-content.csv') -Delimiter ';' -Encoding utf8)
+  $questCsvRow = @($questCsvRows | Where-Object { $_.id -eq $questResult.item.id })[0]
+  Assert-True ([bool]$questCsvRow) 'A exportação CSV não incluiu a missão.'
+  Assert-True ($questCsvRow.tipo -eq 'quest') 'O CSV não identificou o tipo como quest.'
+  Assert-True ($questCsvRow.categoria -eq 'side') 'O CSV não exportou a categoria da missão.'
+  Assert-True ($questCsvRow.objetivos_missao -like '*Investigar a mina abandonada*') 'O CSV não exportou os objetivos.'
+  Assert-True ($questCsvRow.pre_requisitos_missao -like '*O Chamado do Vilarejo*') 'O CSV não exportou os pré-requisitos.'
+  Assert-True ($questCsvRow.recompensas_missao -like '*Chave da galeria antiga*') 'O CSV não exportou as recompensas adicionais.'
+  Assert-True ([int]$questCsvRow.nivel_recomendado -eq 18) 'O CSV não exportou o nível recomendado.'
+  Assert-True ([int]$questCsvRow.recompensa_xp_missao -eq 850) 'O CSV não exportou a recompensa de XP.'
+  Assert-True ([int]$questCsvRow.recompensa_moeda_missao -eq 120) 'O CSV não exportou a recompensa em moedas.'
+  Assert-True ($questCsvRow.missao_repetivel -eq 'False') 'O CSV não exportou a opção de repetição.'
+  $questUnrealRows = @(Import-Csv -Path (Join-Path $questExportFolder 'unreal\\GameContent.csv') -Delimiter ',' -Encoding utf8)
+  Assert-True ($questUnrealRows.Count -eq 1) 'O preset Unreal recebeu uma missão antes da fase final.'
+  Assert-True ($questUnrealRows[0].DevForgeId -eq $itemResult.item.id) 'A inclusão de missão alterou a arma exportada pelo preset Unreal.'
+
+  $questDuplicate = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content/' + $questResult.item.id + '/duplicate')
+  Assert-True ($questDuplicate.item.type -eq 'quest') 'A duplicação não preservou o tipo Missão.'
+  Assert-True ($questDuplicate.item.questData.objectives.Count -eq 2) 'A duplicação não preservou os objetivos.'
+  $questCloneUpdate = @{ questData = @{ rewards = @('Recompensa exclusiva da cópia') } } | ConvertTo-Json -Depth 5 -Compress
+  Invoke-RestMethod -Method Patch -Uri ($baseUrl + '/api/game-content/' + $questDuplicate.item.id) -ContentType 'application/json' -Body $questCloneUpdate | Out-Null
+  $questItemsAfterEdit = Invoke-RestMethod -Uri ($baseUrl + '/api/game-content')
+  $originalQuestAfterEdit = @($questItemsAfterEdit.items | Where-Object { $_.id -eq $questResult.item.id })[0]
+  $questCloneAfterEdit = @($questItemsAfterEdit.items | Where-Object { $_.id -eq $questDuplicate.item.id })[0]
+  Assert-True ($originalQuestAfterEdit.questData.rewards[0] -eq 'Chave da galeria antiga') 'Editar a cópia alterou as recompensas da missão original.'
+  Assert-True ($questCloneAfterEdit.questData.rewards[0] -eq 'Recompensa exclusiva da cópia') 'As recompensas da cópia não foram atualizadas.'
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questDuplicate.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questResult.item.id) | Out-Null
+
+  Write-Host 'PASS: personagens, inimigos, habilidades/efeitos e missões; limites, objetivos, recompensas, CSV, duplicação independente, preset Unreal, backups, metadados, integridade e histórico validados.'
 } finally {
   if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
   $env:HOST = $oldHost
