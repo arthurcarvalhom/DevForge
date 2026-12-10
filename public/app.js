@@ -238,12 +238,11 @@ function setAssetLayout(layout) {
   renderAssets();
 }
 
-const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens' };
-const GAME_CONTENT_FOLDER_SUBTYPES = { sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados', spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais', gloves: 'Luvas', legs: 'Calças', boots: 'Botas', shield: 'Escudos', playable: 'Jogáveis', npc: 'NPCs', companion: 'Companheiros', merchant: 'Comerciantes', villager: 'Habitantes', other: 'Outros' };
+const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras' };
+const GAME_CONTENT_FOLDER_SUBTYPES = { sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados', spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais', gloves: 'Luvas', legs: 'Calças', boots: 'Botas', shield: 'Escudos', other: 'Outros' };
 
 const CONTENT_LABELS = {
-  weapon: 'Arma', armor: 'Armadura', character: 'Personagem',
-  playable: 'Personagem jogável', npc: 'NPC', companion: 'Companheiro', merchant: 'Comerciante', villager: 'Habitante',
+  weapon: 'Arma', armor: 'Armadura',
   sword: 'Espada', greatsword: 'Espadão', daggers: 'Adagas', bow: 'Arco', staff: 'Cajado',
   spear: 'Lança', axe: 'Machado', mace: 'Maça',
   helmet: 'Capacete', chest: 'Peitoral', gloves: 'Luvas', legs: 'Calças', boots: 'Botas', shield: 'Escudo', other: 'Outro',
@@ -812,9 +811,7 @@ function openGameContentDetails(itemId) {
   const requirements = item.requirements || {};
   const statRows = item.type === 'weapon'
     ? [['Dano', stats.damage], ['Velocidade de ataque', stats.attackSpeed], ['Alcance', stats.range], ['Peso', stats.weight], ['Chance crítica', stats.criticalChance]]
-    : item.type === 'character'
-      ? [['Vida máxima', stats.health], ['Stamina máxima', stats.stamina], ['Força', stats.strength], ['Destreza', stats.dexterity], ['Inteligência', stats.intelligence], ['Defesa', stats.defense], ['Velocidade de movimento', stats.movementSpeed]]
-      : [['Defesa', stats.defense], ['Peso', stats.weight], ['Resistência física', stats.physicalResistance], ['Resistência mágica', stats.magicResistance]];
+    : [['Defesa', stats.defense], ['Peso', stats.weight], ['Resistência física', stats.physicalResistance], ['Resistência mágica', stats.magicResistance]];
   const requirementRows = [['Nível', requirements.level], ['Força', requirements.strength], ['Destreza', requirements.dexterity], ['Inteligência', requirements.intelligence]]
     .filter(([, value]) => value !== null && value !== undefined && Number(value) > 0);
   const visualRows = [['Materiais', visual.materials], ['Cores', visual.colors], ['Aparência', visual.details]]
@@ -903,7 +900,7 @@ function renderGameContent() {
     const imageVersion = linkedImage ? (linkedImage.currentVersion || linkedImage.versions?.at(-1)?.version || 1) : 0;
     const thumbnail = linkedImage
       ? '<img src="' + assetFileUrl(linkedImage.id, imageVersion) + '" alt="" loading="lazy" />'
-      : '<span>' + (item.type === 'weapon' ? '⚔' : (item.type === 'character' ? '♙' : '◇')) + '</span>';
+      : '<span>' + (item.type === 'weapon' ? '⚔' : '◇') + '</span>';
     return '<article class="content-card content-card-compact">' +
       '<button type="button" class="content-card-open" data-content-details="' + escapeHtml(item.id) + '" aria-label="Abrir detalhes de ' + escapeHtml(item.name) + '">' +
         '<div class="content-card-top">' +
@@ -921,26 +918,22 @@ function renderGameContent() {
   $('#game-content-empty-title').textContent = state.gameContent.length ? 'Nenhum item encontrado' : 'Seu catálogo ainda está vazio';
   $('#game-content-empty-text').textContent = state.gameContent.length
     ? 'Tente ajustar a busca ou os filtros.'
-    : 'Cadastre sua primeira arma, armadura ou personagem para começar a estruturar o conteúdo do jogo.';
+    : 'Cadastre sua primeira arma ou armadura para começar a estruturar o conteúdo do jogo.';
 }
 
 function populateContentSubtypes(type, selected = '') {
-  const subtypesByType = {
-    weapon: [['sword','Espada'],['greatsword','Espadão'],['daggers','Adagas'],['bow','Arco'],['staff','Cajado'],['spear','Lança'],['axe','Machado'],['mace','Maça'],['other','Outro']],
-    armor: [['helmet','Capacete'],['chest','Peitoral'],['gloves','Luvas'],['legs','Calças'],['boots','Botas'],['shield','Escudo'],['other','Outro']],
-    character: [['playable','Personagem jogável'],['npc','NPC'],['companion','Companheiro'],['merchant','Comerciante'],['villager','Habitante'],['other','Outro']]
-  };
-  const subtypes = subtypesByType[type] || subtypesByType.weapon;
+  const subtypes = type === 'armor'
+    ? [['helmet','Capacete'],['chest','Peitoral'],['gloves','Luvas'],['legs','Calças'],['boots','Botas'],['shield','Escudo'],['other','Outro']]
+    : [['sword','Espada'],['greatsword','Espadão'],['daggers','Adagas'],['bow','Arco'],['staff','Cajado'],['spear','Lança'],['axe','Machado'],['mace','Maça'],['other','Outro']];
   $('#game-content-subtype').innerHTML = subtypes.map(([value,label]) => `<option value="${value}">${label}</option>`).join('');
   if (subtypes.some(([value]) => value === selected)) $('#game-content-subtype').value = selected;
 }
 
 function updateContentTypeFields() {
-  const type = $('#game-content-type').value;
-  $('#weapon-stat-fields').classList.toggle('hidden', type !== 'weapon');
-  $('#armor-stat-fields').classList.toggle('hidden', type !== 'armor');
-  $('#character-stat-fields').classList.toggle('hidden', type !== 'character');
-  populateContentSubtypes(type);
+  const armor = $('#game-content-type').value === 'armor';
+  $('#weapon-stat-fields').classList.toggle('hidden', armor);
+  $('#armor-stat-fields').classList.toggle('hidden', !armor);
+  populateContentSubtypes(armor ? 'armor' : 'weapon');
 }
 
 function populateReferenceGenerationItemSelect() {
@@ -1024,13 +1017,6 @@ function openGameContentModal(itemId = null) {
   $('#content-armor-weight').value = stats.weight ?? 0;
   $('#content-physical-resistance').value = stats.physicalResistance ?? 0;
   $('#content-magic-resistance').value = stats.magicResistance ?? 0;
-  $('#content-character-health').value = stats.health ?? 100;
-  $('#content-character-stamina').value = stats.stamina ?? 100;
-  $('#content-character-strength').value = stats.strength ?? 10;
-  $('#content-character-dexterity').value = stats.dexterity ?? 10;
-  $('#content-character-intelligence').value = stats.intelligence ?? 10;
-  $('#content-character-defense').value = stats.defense ?? 0;
-  $('#content-character-speed').value = stats.movementSpeed ?? 1;
   updateContentTypeFields();
   populateContentSubtypes(item?.type || 'weapon', item?.subtype || '');
   $('#game-content-modal').showModal();
@@ -1098,9 +1084,7 @@ function normalizeContentSuggestion(raw, type, subtype) {
     requirements: { level: req(requirements.level), strength: req(requirements.strength), dexterity: req(requirements.dexterity), intelligence: req(requirements.intelligence) },
     stats: type === 'weapon'
       ? { damage: num(stats.damage, 0, 100000), attackSpeed: num(stats.attackSpeed, 1, 100), range: num(stats.range, 1, 100000), weight: num(stats.weight, 0, 100000), criticalChance: num(stats.criticalChance, 0, 100) }
-      : type === 'character'
-        ? { health: num(stats.health, 100, 100000), stamina: num(stats.stamina, 100, 100000), strength: num(stats.strength, 10, 9999), dexterity: num(stats.dexterity, 10, 9999), intelligence: num(stats.intelligence, 10, 9999), defense: num(stats.defense, 0, 100000), movementSpeed: num(stats.movementSpeed, 1, 100) }
-        : { defense: num(stats.defense, 0, 100000), weight: num(stats.weight, 0, 100000), physicalResistance: num(stats.physicalResistance, 0, 100), magicResistance: num(stats.magicResistance, 0, 100) }
+      : { defense: num(stats.defense, 0, 100000), weight: num(stats.weight, 0, 100000), physicalResistance: num(stats.physicalResistance, 0, 100), magicResistance: num(stats.magicResistance, 0, 100) }
   };
 }
 
@@ -1108,9 +1092,7 @@ function renderContentSuggestion(item) {
   const rarities = { common: 'Comum', uncommon: 'Incomum', rare: 'Raro', epic: 'Épico', legendary: 'Lendário' };
   const stats = item.type === 'weapon'
     ? [['Dano', item.stats.damage], ['Velocidade', item.stats.attackSpeed], ['Alcance', item.stats.range], ['Peso', item.stats.weight], ['Chance crítica', item.stats.criticalChance + '%']]
-    : item.type === 'character'
-      ? [['Vida máxima', item.stats.health], ['Stamina máxima', item.stats.stamina], ['Força', item.stats.strength], ['Destreza', item.stats.dexterity], ['Inteligência', item.stats.intelligence], ['Defesa', item.stats.defense], ['Velocidade', item.stats.movementSpeed]]
-      : [['Defesa', item.stats.defense], ['Peso', item.stats.weight], ['Resist. física', item.stats.physicalResistance + '%'], ['Resist. mágica', item.stats.magicResistance + '%']];
+    : [['Defesa', item.stats.defense], ['Peso', item.stats.weight], ['Resist. física', item.stats.physicalResistance + '%'], ['Resist. mágica', item.stats.magicResistance + '%']];
   const visual = [['Materiais', item.visual.materials], ['Cores', item.visual.colors], ['Aparência', item.visual.details]].filter(row => row[1]);
   const reqs = [['Nível', item.requirements.level], ['Força', item.requirements.strength], ['Destreza', item.requirements.dexterity], ['Inteligência', item.requirements.intelligence]].filter(row => row[1] !== null);
   const esc = value => escapeHtml(value || '—');
@@ -1154,13 +1136,11 @@ async function generateGameContentSuggestion(mode = 'description') {
   const names = state.gameContent.filter(entry => entry.projectId === $('#game-content-project').value).slice(0, 12).map(entry => entry.name);
   const schema = type === 'weapon'
     ? '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","visual":{"materials":"...","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{"damage":0,"attackSpeed":1,"range":1,"weight":0,"criticalChance":0}}'
-    : type === 'character'
-      ? '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","visual":{"materials":"...","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{"health":100,"stamina":100,"strength":10,"dexterity":10,"intelligence":10,"defense":0,"movementSpeed":1}}'
-      : '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","visual":{"materials":"...","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{"defense":0,"weight":0,"physicalResistance":0,"magicResistance":0}}';
+    : '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","visual":{"materials":"...","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{"defense":0,"weight":0,"physicalResistance":0,"magicResistance":0}}';
   const request = [
     'Você gera fichas do Game Content Studio do DevForge.',
     randomMode
-      ? 'Crie UMA ideia original e surpreendente para este conteúdo de jogo. Não espere uma descrição do usuário: invente conceito, nome, aparência e função coerentes com o tipo selecionado.'
+      ? 'Crie UMA ideia original e surpreendente para este equipamento. Não espere uma descrição do usuário: invente conceito, nome, aparência, materiais e função coerentes com o jogo.'
       : 'Crie uma sugestão de ficha com base na descrição abaixo.',
     'Responda SOMENTE com JSON válido, sem Markdown ou explicações.',
     'Use exatamente os campos e tipos do esquema. Atributos são sugestões iniciais, não universalmente balanceados; evite números exagerados.',
@@ -1189,7 +1169,7 @@ async function generateGameContentSuggestion(mode = 'description') {
       body: JSON.stringify({
         messages: [{ role: 'user', content: request }],
         sessionKey: state.contentAiSessionKey,
-        sessionTitle: randomMode ? 'DevForge — Ideias aleatórias de Game Content' : 'DevForge — Sugestões de Game Content'
+        sessionTitle: randomMode ? 'DevForge — Ideias aleatórias de equipamento' : 'DevForge — Sugestões de equipamento'
       })
     });
     if (requestId !== state.contentGenerationRequestId) return;
@@ -1234,14 +1214,6 @@ function applyContentSuggestion() {
     $('#content-range').value = item.stats.range;
     $('#content-weapon-weight').value = item.stats.weight;
     $('#content-critical').value = item.stats.criticalChance;
-  } else if (item.type === 'character') {
-    $('#content-character-health').value = item.stats.health;
-    $('#content-character-stamina').value = item.stats.stamina;
-    $('#content-character-strength').value = item.stats.strength;
-    $('#content-character-dexterity').value = item.stats.dexterity;
-    $('#content-character-intelligence').value = item.stats.intelligence;
-    $('#content-character-defense').value = item.stats.defense;
-    $('#content-character-speed').value = item.stats.movementSpeed;
   } else {
     $('#content-defense').value = item.stats.defense;
     $('#content-armor-weight').value = item.stats.weight;
@@ -1266,22 +1238,12 @@ async function saveGameContent(event) {
         weight: $('#content-weapon-weight').value,
         criticalChance: $('#content-critical').value
       }
-    : type === 'character'
-      ? {
-          health: $('#content-character-health').value,
-          stamina: $('#content-character-stamina').value,
-          strength: $('#content-character-strength').value,
-          dexterity: $('#content-character-dexterity').value,
-          intelligence: $('#content-character-intelligence').value,
-          defense: $('#content-character-defense').value,
-          movementSpeed: $('#content-character-speed').value
-        }
-      : {
-          defense: $('#content-defense').value,
-          weight: $('#content-armor-weight').value,
-          physicalResistance: $('#content-physical-resistance').value,
-          magicResistance: $('#content-magic-resistance').value
-        };
+    : {
+        defense: $('#content-defense').value,
+        weight: $('#content-armor-weight').value,
+        physicalResistance: $('#content-physical-resistance').value,
+        magicResistance: $('#content-magic-resistance').value
+      };
   const body = {
     projectId: $('#game-content-project').value,
     type,

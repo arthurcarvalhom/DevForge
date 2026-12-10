@@ -434,6 +434,9 @@ try {
   Assert-True ([int]$characterCsvRow.destreza -eq 38) 'O CSV não exportou a destreza do personagem.'
   Assert-True ([int]$characterCsvRow.inteligencia -eq 41) 'O CSV não exportou a inteligência do personagem.'
   Assert-True ([double]$characterCsvRow.velocidade_movimento -eq 1.15) 'O CSV não exportou a velocidade de movimento do personagem.'
+  $characterUnrealRows = @(Import-Csv -Path (Join-Path $characterExportFolder 'unreal\GameContent.csv') -Delimiter ',' -Encoding utf8)
+  Assert-True ($characterUnrealRows.Count -eq 1) 'O preset Unreal recebeu um personagem antes da fase de integração.'
+  Assert-True ($characterUnrealRows[0].DevForgeId -eq $itemResult.item.id) 'O preset Unreal deixou de exportar a arma que já era suportada.'
 
   $characterDuplicate = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content/' + $characterResult.item.id + '/duplicate')
   Assert-True ($characterDuplicate.item.type -eq 'character') 'A duplicação não preservou o tipo Personagem.'

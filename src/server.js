@@ -1857,7 +1857,8 @@ async function handleApi(req, res, url) {
       const unrealDirectory = path.join(packageDirectory, 'unreal');
       await fsp.mkdir(unrealDirectory, { recursive: true });
       await Promise.all([
-        fsp.writeFile(path.join(unrealDirectory, 'GameContent.csv'), buildUnrealGameContentCsv(projectItems), 'utf8'),
+        // O preset atual suporta somente armas e armaduras; personagens aguardam a fase final de integração Unreal.
+        fsp.writeFile(path.join(unrealDirectory, 'GameContent.csv'), buildUnrealGameContentCsv(projectItems.filter(item => item.type === 'weapon' || item.type === 'armor')), 'utf8'),
         fsp.writeFile(path.join(unrealDirectory, 'AssetMapping.csv'), buildUnrealAssetMappingCsv(exportedAssets), 'utf8'),
         fsp.writeFile(path.join(unrealDirectory, 'FDevForgeGameContentRow.h'), buildUnrealGameContentRowHeader(), 'utf8'),
         fsp.writeFile(path.join(unrealDirectory, 'README-IMPORT.txt'), buildUnrealImportReadme(), 'utf8')

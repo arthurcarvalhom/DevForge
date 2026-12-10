@@ -3,7 +3,7 @@
 - O Game Content Studio agora cadastra personagens jogáveis, NPCs, companheiros, comerciantes e habitantes, além de armas e armaduras.
 - Personagens possuem atributos próprios: vida máxima, stamina máxima, força, destreza, inteligência, defesa e velocidade de movimento, com limites validados pela API.
 - A ficha, filtros, pastas virtuais, sugestões do ATLAS e geração local de imagem de referência reconhecem o tipo Personagem.
-- O CSV geral do Game Content exporta os novos atributos; o formato específico do importador Unreal permanece inalterado.
+- O CSV geral do Game Content exporta os novos atributos; personagens ficam fora do preset Unreal até a fase final, preservando o formato atualmente suportado para armas e armaduras.
 - O teste Windows verifica cadastro, limites, exportação CSV, duplicação e independência dos atributos de personagens.
 
 # 0.5.59 — 10/12/2026
