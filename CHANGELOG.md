@@ -1,3 +1,11 @@
+# 0.5.69 — 10/12/2026
+
+- Adicionada prévia jogável de diálogos diretamente no Dialogue Studio, sem salvar o conteúdo.
+- O teste exibe personagem e fala, oferece as escolhas disponíveis e percorre os destinos cadastrados.
+- Inclui voltar, reiniciar, fechar teste, indicação de passo e trilha de nós percorridos; ciclos intencionais podem ser simulados.
+- A prévia usa uma cópia dos dados do editor e só inicia quando a análise não encontra erros impeditivos.
+- A lógica de navegação foi separada em módulo independente, com testes automatizados de início, avanço, finais, retorno, reinício e ciclos.
+
 # 0.5.68 — 10/12/2026
 
 - Adicionada análise automática do Dialogue Studio: identifica falas inacessíveis, textos de fala/escolha vazios, rótulos de escolha duplicados e referências inválidas.
