@@ -1,3 +1,12 @@
+# 0.5.66 — 10/12/2026
+
+- O Dialogue Studio agora possui um construtor visual em cartões: participantes, fala inicial, personagens, texto de cada fala e escolhas são editados por campos próprios.
+- IDs de nós são gerados automaticamente; o usuário escolhe o destino pelo nome/ID da fala em uma lista, ou encerra a conversa sem digitar JSON.
+- É possível adicionar e remover falas e escolhas dentro dos limites do servidor. Ao remover uma fala, referências a ela viram finais e o ponto inicial é atualizado quando necessário.
+- Personagens que falam são sincronizados com a lista de participantes, preservando participantes adicionais informados manualmente.
+- O formato JSON interno, a validação do servidor e a exportação CSV permanecem compatíveis com diálogos já cadastrados.
+- Ajustes de layout tornam o construtor utilizável em telas menores; o JSON fica oculto e é atualizado automaticamente pelo editor.
+
 # 0.5.65 — 10/12/2026
 
 - Adicionado o tipo Diálogo ao Game Content Studio, com conversas, cenas/cinemáticas, diálogos de missão, conversas ambientais, comerciantes e tutoriais.
