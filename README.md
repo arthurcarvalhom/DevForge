@@ -14,6 +14,14 @@ Protótipo local de um workspace para desenvolvedores de jogos. A página inicia
 O encerrador valida os processos e para somente o servidor DevForge e a instância do ComfyUI iniciada pelo próprio DevForge; instâncias do ComfyUI abertas manualmente, o ATLAS e outros processos Node.js não são encerrados. Os registros e logs ficam na pasta local `data/`. Não é necessário executar `npm install`.
 
 ## Novidades 0.5.54
+- O Asset Manager pode localizar arquivos duplicados comparando o conteúdo real (SHA-256) de todas as versões armazenadas.
+- O relatório informa os assets e versões repetidos, a quantidade de cópias e o espaço potencialmente recuperável. A análise é somente leitura e não remove arquivos.
+
+## Novidades 0.5.53
+- Adicionada auditoria de integridade para conferir se cada versão cadastrada existe e mantém o tamanho esperado.
+- A verificação pode abranger toda a biblioteca ou somente o projeto selecionado, sem alterar os arquivos.
+
+## Novidades 0.5.52
 - O Asset Manager permite restaurar qualquer versão anterior como uma nova versão atual, sem sobrescrever o arquivo nem apagar o histórico.
 - A restauração preserva os bytes originais, registra a versão de origem e pede confirmação antes de executar.
 

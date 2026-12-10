@@ -1,4 +1,4 @@
-# 0.5.54 — 10/12/2026
+# 0.5.54 — 09/12/2026
 
 - Adicionada busca de arquivos duplicados no Asset Manager usando hash SHA-256, comparando o conteúdo real de todas as versões armazenadas.
 - O relatório agrupa cópias idênticas, informa assets/versões envolvidos e estima o espaço potencialmente recuperável.
