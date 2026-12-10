@@ -642,7 +642,7 @@ function buildUnrealImportReadme() {
     '1. Extraia o ZIP inteiro em uma pasta. Nao separe unreal/ da pasta assets/.',
     '2. Abra o projeto C++ no Unreal Engine 5.6.',
     '3. Se Execute Python Script nao aparecer no menu File, habilite Python Editor Script Plugin em Edit > Plugins > Scripting e reinicie o Editor.',
-    '4. No menu File, escolha Execute Python Script e selecione unreal/ImportDevForgePackage.py.'
+    '4. No menu File, escolha Execute Python Script e selecione unreal/ImportDevForgePackage.py.',
     '5. Na primeira execucao, o script copia o plugin e habilita as dependencias necessarias no .uproject.',
     '6. Feche e abra novamente o projeto. Aceite a compilacao do plugin DevForgeImporter.',
     '7. Execute o mesmo script novamente pelo menu File > Execute Python Script.',
