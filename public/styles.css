@@ -445,3 +445,37 @@
 .backup-restore-panel input[type=file]{background:#191c26;border:1px solid #303648;border-radius:8px;padding:9px;color:#c4cad8;font-size:10px;width:100%}
 .backup-restore-panel .export-info-note{margin-top:12px}
 @media(max-width:600px){.backup-restore-actions{display:grid;grid-template-columns:1fr}.backup-restore-actions button{width:100%}}
+
+
+/* Dialogue Studio 0.5.66 — visual conversation builder */
+.dialogue-editor-toolbar{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(190px,.75fr);gap:12px;align-items:start;margin:12px 0}
+.dialogue-editor-toolbar .field-label{min-width:0}
+.dialogue-editor-summary{display:flex;align-items:center;justify-content:space-between;margin:6px 0 10px;padding:9px 11px;border:1px solid #343b4e;border-radius:8px;background:#202635;color:#c9d1e2;font-size:12px;font-weight:650}
+.dialogue-node-list{display:grid;gap:12px;margin:0 0 12px}
+.dialogue-node-card{min-width:0;padding:13px;border:1px solid #3a4357;border-radius:10px;background:#1b202b;box-shadow:0 4px 14px #080a101c}
+.dialogue-node-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px}
+.dialogue-node-heading>div{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
+.dialogue-node-number{color:#9ba9c5;font-size:10px;font-weight:800;letter-spacing:.09em}
+.dialogue-node-heading code{padding:3px 7px;border:1px solid #39445a;border-radius:5px;background:#242c3b;color:#d8e0ef;font-size:11px}
+.dialogue-start-label{padding:3px 7px;border-radius:5px;background:#253d37;color:#92d8b6;font-size:9px;font-weight:800;letter-spacing:.06em}
+.dialogue-remove-node{flex:0 0 auto;color:#d5a1a1}
+.dialogue-node-fields{display:grid;grid-template-columns:minmax(140px,.34fr) minmax(0,1fr);gap:10px}
+.dialogue-node-fields .field-label,.dialogue-choice-row .field-label{min-width:0}
+.dialogue-node-text-field{grid-column:2}
+.dialogue-choices-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 7px;padding-top:10px;border-top:1px solid #343b4b;color:#d5dced;font-size:11px}
+.dialogue-choices-heading span{color:#8e9ab0;font-size:10px}
+.dialogue-choice-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(170px,.8fr) 34px;gap:8px;align-items:end;margin:8px 0;padding:9px;border:1px solid #343b4b;border-radius:8px;background:#171c26}
+.dialogue-remove-choice{width:34px;height:36px;align-self:end;color:#d5a1a1}
+.dialogue-empty-choices{margin:8px 0;color:#929db1;font-size:11px}
+.dialogue-add-choice{margin-top:8px;padding:7px 10px;font-size:11px}
+#content-dialogue-start{width:100%}
+#content-dialogue-participants{min-height:66px;resize:vertical}
+@media(max-width:650px){
+  .dialogue-editor-toolbar,.dialogue-node-fields{grid-template-columns:1fr}
+  .dialogue-node-text-field{grid-column:1}
+  .dialogue-choice-row{grid-template-columns:minmax(0,1fr) 34px}
+  .dialogue-choice-row .field-label:first-child{grid-column:1/-1}
+  .dialogue-choice-row .field-label:nth-child(2){grid-column:1}
+  .dialogue-remove-choice{grid-column:2;grid-row:2}
+  .dialogue-node-heading{align-items:flex-start}
+}

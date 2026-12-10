@@ -995,6 +995,157 @@ function updateContentTypeFields() {
   populateContentSubtypes(type);
 }
 
+function normalizeDialogueEditorData(raw) {
+  const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const participants = [...new Set((Array.isArray(source.participants) ? source.participants : [])
+    .map(value => String(value ?? '').trim().slice(0, 80))
+    .filter(Boolean))].slice(0, 12);
+  const sourceNodes = Array.isArray(source.nodes) ? source.nodes.slice(0, 40) : [];
+  const nodes = sourceNodes.map((node, index) => ({
+    id: String(node?.id || ('fala_' + (index + 1))).trim().slice(0, 40),
+    speaker: String(node?.speaker || participants[0] || 'NPC').trim().slice(0, 80),
+    text: String(node?.text || '').slice(0, 4000),
+    choices: (Array.isArray(node?.choices) ? node.choices : []).slice(0, 8).map(choice => ({
+      text: String(choice?.text || '').trim().slice(0, 240),
+      nextNodeId: choice?.nextNodeId ? String(choice.nextNodeId).trim().slice(0, 40) : null
+    }))
+  }));
+  if (!nodes.length) {
+    nodes.push({ id: 'fala_1', speaker: participants[0] || 'NPC', text: '', choices: [] });
+  }
+  const ids = new Set();
+  nodes.forEach((node, index) => {
+    if (!/^[a-z0-9_-]{1,40}$/i.test(node.id) || ids.has(node.id)) {
+      node.id = 'fala_' + (index + 1);
+      while (ids.has(node.id)) node.id += '_novo';
+    }
+    ids.add(node.id);
+  });
+  nodes.forEach(node => {
+    node.choices = node.choices.map(choice => ({
+      ...choice,
+      nextNodeId: choice.nextNodeId && ids.has(choice.nextNodeId) ? choice.nextNodeId : null
+    }));
+  });
+  nodes.forEach(node => {
+    const speaker = node.speaker.trim();
+    if (speaker && participants.length < 12 && !participants.some(name => name.toLocaleLowerCase('pt-BR') === speaker.toLocaleLowerCase('pt-BR'))) {
+      participants.push(speaker);
+    }
+  });
+  const requestedStart = String(source.startNodeId || '');
+  return {
+    startNodeId: ids.has(requestedStart) ? requestedStart : nodes[0].id,
+    participants,
+    nodes
+  };
+}
+
+function readDialogueEditorData() {
+  const participants = $('#content-dialogue-participants').value
+    .split(/\r?\n/)
+    .map(value => value.trim())
+    .filter(Boolean);
+  const nodes = $$('#content-dialogue-nodes .dialogue-node-card').map(card => ({
+    id: card.dataset.nodeId,
+    speaker: card.querySelector('[data-dialogue-field="speaker"]').value.trim(),
+    text: card.querySelector('[data-dialogue-field="text"]').value,
+    choices: [...card.querySelectorAll('.dialogue-choice-row')].map(row => ({
+      text: row.querySelector('[data-dialogue-choice-field="text"]').value.trim(),
+      nextNodeId: row.querySelector('[data-dialogue-choice-field="target"]').value || null
+    }))
+  }));
+  return normalizeDialogueEditorData({
+    startNodeId: $('#content-dialogue-start').value,
+    participants,
+    nodes
+  });
+}
+
+function renderDialogueEditor(raw = null) {
+  let source = raw;
+  if (!source) {
+    try { source = JSON.parse($('#content-dialogue-json').value || '{}'); }
+    catch { source = {}; }
+  }
+  const data = normalizeDialogueEditorData(source);
+  $('#content-dialogue-participants').value = data.participants.join('\n');
+  $('#content-dialogue-start').innerHTML = data.nodes.map(node =>
+    '<option value="' + escapeHtml(node.id) + '">' + escapeHtml(node.id) + ' · ' + escapeHtml(node.speaker || 'Sem personagem') + '</option>'
+  ).join('');
+  $('#content-dialogue-start').value = data.startNodeId;
+  $('#content-dialogue-nodes').innerHTML = data.nodes.map((node, nodeIndex) => {
+    const choices = node.choices.map((choice, choiceIndex) => {
+      const options = '<option value="">Encerrar conversa</option>' + data.nodes.map(target =>
+        '<option value="' + escapeHtml(target.id) + '">' + escapeHtml(target.id) + ' · ' + escapeHtml(target.speaker || 'Sem personagem') + '</option>'
+      ).join('');
+      return '<div class="dialogue-choice-row" data-choice-index="' + choiceIndex + '">' +
+        '<label class="field-label">Texto da escolha<input data-dialogue-choice-field="text" maxlength="240" value="' + escapeHtml(choice.text) + '" placeholder="Ex.: Perguntar sobre a cidade" /></label>' +
+        '<label class="field-label">Próxima fala<select data-dialogue-choice-field="target">' + options + '</select></label>' +
+        '<button class="icon-button dialogue-remove-choice" type="button" data-dialogue-action="remove-choice" data-node-index="' + nodeIndex + '" data-choice-index="' + choiceIndex + '" aria-label="Remover escolha">×</button>' +
+        '</div>';
+    }).join('');
+    const isStart = node.id === data.startNodeId;
+    return '<article class="dialogue-node-card" data-node-index="' + nodeIndex + '" data-node-id="' + escapeHtml(node.id) + '">' +
+      '<header class="dialogue-node-heading"><div><span class="dialogue-node-number">FALA ' + String(nodeIndex + 1).padStart(2, '0') + '</span><code>' + escapeHtml(node.id) + '</code>' +
+      (isStart ? '<span class="dialogue-start-label">INÍCIO</span>' : '') + '</div>' +
+      '<button class="button button-quiet dialogue-remove-node" type="button" data-dialogue-action="remove-node" data-node-index="' + nodeIndex + '"' + (data.nodes.length <= 1 ? ' disabled' : '') + '>Remover fala</button></header>' +
+      '<div class="dialogue-node-fields"><label class="field-label">Personagem que fala<input data-dialogue-field="speaker" maxlength="80" value="' + escapeHtml(node.speaker) + '" placeholder="Ex.: Guarda" /></label>' +
+      '<label class="field-label dialogue-node-text-field">Fala<textarea data-dialogue-field="text" rows="3" maxlength="4000" placeholder="Escreva o que este personagem diz...">' + escapeHtml(node.text) + '</textarea></label></div>' +
+      '<div class="dialogue-choices-heading"><strong>Escolhas do jogador / respostas</strong><span>' + node.choices.length + ' de 8</span></div>' +
+      (choices || '<p class="dialogue-empty-choices">Esta fala não oferece escolhas e termina a conversa.</p>') +
+      '<button class="button button-secondary dialogue-add-choice" type="button" data-dialogue-action="add-choice" data-node-index="' + nodeIndex + '"' + (node.choices.length >= 8 ? ' disabled' : '') + '>＋ Adicionar escolha</button>' +
+      '</article>';
+  }).join('');
+  data.nodes.forEach((node, nodeIndex) => {
+    node.choices.forEach((choice, choiceIndex) => {
+      const select = $('#content-dialogue-nodes').querySelector('[data-node-index="' + nodeIndex + '"] [data-choice-index="' + choiceIndex + '"] [data-dialogue-choice-field="target"]');
+      if (select) select.value = choice.nextNodeId || '';
+    });
+  });
+  const choiceCount = data.nodes.reduce((total, node) => total + node.choices.length, 0);
+  const endingCount = data.nodes.reduce((total, node) => total + node.choices.filter(choice => !choice.nextNodeId).length + (node.choices.length ? 0 : 1), 0);
+  $('#content-dialogue-summary').textContent = data.nodes.length + ' falas · ' + choiceCount + ' escolhas · ' + endingCount + ' finais possíveis';
+  $('#content-dialogue-json').value = JSON.stringify(data, null, 2);
+}
+
+function handleDialogueEditorAction(event) {
+  const button = event.target.closest('[data-dialogue-action]');
+  if (!button || button.disabled) return;
+  event.preventDefault();
+  const data = readDialogueEditorData();
+  const action = button.dataset.dialogueAction;
+  const nodeIndex = Number(button.dataset.nodeIndex);
+  if (action === 'add-node') {
+    if (data.nodes.length >= 40) return toast('O diálogo já atingiu o limite de 40 falas.', 'error');
+    let idNumber = 1;
+    while (data.nodes.some(node => node.id === 'fala_' + idNumber)) idNumber += 1;
+    data.nodes.push({ id: 'fala_' + idNumber, speaker: data.participants[0] || 'NPC', text: '', choices: [] });
+  } else if (action === 'remove-node') {
+    if (data.nodes.length <= 1 || !data.nodes[nodeIndex]) return;
+    const removedId = data.nodes[nodeIndex].id;
+    data.nodes.splice(nodeIndex, 1);
+    data.nodes.forEach(node => {
+      node.choices.forEach(choice => {
+        if (choice.nextNodeId === removedId) choice.nextNodeId = null;
+      });
+    });
+    if (data.startNodeId === removedId) data.startNodeId = data.nodes[0].id;
+  } else if (action === 'add-choice') {
+    const node = data.nodes[nodeIndex];
+    if (!node || node.choices.length >= 8) return toast('Cada fala pode ter no máximo 8 escolhas.', 'error');
+    node.choices.push({ text: '', nextNodeId: null });
+  } else if (action === 'remove-choice') {
+    const node = data.nodes[nodeIndex];
+    const choiceIndex = Number(button.dataset.choiceIndex);
+    if (!node || !node.choices[choiceIndex]) return;
+    node.choices.splice(choiceIndex, 1);
+  } else {
+    return;
+  }
+  renderDialogueEditor(data);
+}
+
 function populateReferenceGenerationItemSelect() {
   const select = $('#game-content-image-item');
   const previous = select.value;
@@ -1113,9 +1264,10 @@ function openGameContentModal(itemId = null) {
   $('#content-lore-content').value = loreData.content || '';
   $('#content-lore-related').value = (loreData.relatedEntries || []).join('\\n');
   $('#content-lore-tags').value = (loreData.tags || []).join('\\n');
-  const dialogueData = item?.dialogueData || { startNodeId: 'inicio', participants: ['NPC'], nodes: [{ id: 'inicio', speaker: 'NPC', text: '...', choices: [] }] };
+  const dialogueData = item?.dialogueData || { startNodeId: 'fala_1', participants: ['NPC'], nodes: [{ id: 'fala_1', speaker: 'NPC', text: '', choices: [] }] };
   $('#content-dialogue-json').value = JSON.stringify(dialogueData, null, 2);
   updateContentTypeFields();
+  renderDialogueEditor(dialogueData);
   populateContentSubtypes(item?.type || 'weapon', item?.subtype || '');
   $('#game-content-modal').showModal();
 }
@@ -1409,6 +1561,7 @@ function applyContentSuggestion() {
     $('#game-content-rarity').value = 'common';
   } else if (item.type === 'dialogue') {
     $('#content-dialogue-json').value = JSON.stringify(item.dialogueData, null, 2);
+    renderDialogueEditor(item.dialogueData);
     $('#game-content-rarity').value = 'common';
   } else {
     $('#content-defense').value = item.stats.defense;
@@ -1477,8 +1630,13 @@ async function saveGameContent(event) {
             };
   let dialogueData = null;
   if (type === 'dialogue') {
-    try { dialogueData = JSON.parse($('#content-dialogue-json').value); }
-    catch { toast('O JSON do diálogo está inválido. Corrija a estrutura antes de salvar.', 'error'); return; }
+    try {
+      dialogueData = readDialogueEditorData();
+      $('#content-dialogue-json').value = JSON.stringify(dialogueData, null, 2);
+    } catch (error) {
+      toast('Não foi possível preparar o diálogo: ' + error.message, 'error');
+      return;
+    }
   }
   const body = {
     projectId: $('#game-content-project').value,
@@ -2540,6 +2698,7 @@ function bindEvents() {
   $('#game-content-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-empty-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-form').addEventListener('submit', saveGameContent);
+  $('#dialogue-data-fields').addEventListener('click', handleDialogueEditorAction);
   $('#game-content-detail-edit').addEventListener('click', () => {
     const itemId = $('#game-content-detail-edit').dataset.contentEdit;
     $('#game-content-detail-modal').close();
