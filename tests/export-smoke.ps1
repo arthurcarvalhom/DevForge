@@ -949,6 +949,18 @@ try {
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $skillDuplicate.item.id) | Out-Null
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $skillResult.item.id) | Out-Null
 
+  $questRewardItemObject = @{
+    projectId = $projectId
+    type = 'item'
+    subtype = 'potion'
+    name = 'Poção da Mina'
+    description = 'Poção reservada como recompensa da missão.'
+    rarity = 'uncommon'
+    itemData = @{ stackable = $true; maxStack = 20; weight = 0.5; buyPrice = 25; sellPrice = 10 }
+  }
+  $questRewardItemJson = $questRewardItemObject | ConvertTo-Json -Depth 8 -Compress
+  $questRewardItemResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $questRewardItemJson
+
   $questObject = @{
     projectId = $projectId
     type = 'quest'
@@ -963,6 +975,7 @@ try {
       recommendedLevel = 18
       experienceReward = 850
       currencyReward = 120
+      rewardItems = @(@{ itemId = $questRewardItemResult.item.id; quantity = 3 })
       repeatable = $false
     }
     linkedAssetId = $modelAsset.id
@@ -980,6 +993,9 @@ try {
   Assert-True ([int]$questResult.item.questData.experienceReward -eq 850) 'A recompensa de XP não foi salva.'
   Assert-True ([int]$questResult.item.questData.currencyReward -eq 120) 'A recompensa em moedas não foi salva.'
   Assert-True ($questResult.item.questData.repeatable -eq $false) 'A opção de repetição não foi preservada.'
+  Assert-True ($questResult.item.questData.rewardItems.Count -eq 1) 'A missão não preservou os itens vinculados de recompensa.'
+  Assert-True ($questResult.item.questData.rewardItems[0].itemId -eq $questRewardItemResult.item.id) 'A recompensa não manteve o ID do item do catálogo.'
+  Assert-True ($questResult.item.questData.rewardItems[0].name -eq 'Poção da Mina' -and [int]$questResult.item.questData.rewardItems[0].quantity -eq 3) 'Nome ou quantidade da recompensa estão incorretos.'
   Assert-True ($null -eq $questResult.item.linkedAssetId) 'Uma missão não deveria manter vínculo com modelo 3D.'
 
   $invalidQuest = $questObject.Clone()
@@ -1003,6 +1019,50 @@ try {
   }
   Assert-True $invalidQuestRejected 'A API aceitou mais de 20 objetivos.'
 
+  $invalidQuestRewardReference = $questObject.Clone()
+  $invalidQuestRewardReference.name = 'Missão com item inexistente'
+  $invalidQuestRewardReference.questData = @{
+    objectives = @('Objetivo válido')
+    prerequisites = @()
+    rewards = @()
+    rewardItems = @(@{ itemId = '11111111-1111-4111-8111-111111111111'; quantity = 1 })
+    recommendedLevel = 1
+    experienceReward = 1
+    currencyReward = 0
+    repeatable = $false
+  }
+  $invalidRewardReferenceRejected = $false
+  try {
+    $badRewardJson = $invalidQuestRewardReference | ConvertTo-Json -Depth 8 -Compress
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $badRewardJson -ErrorAction Stop | Out-Null
+  } catch {
+    $invalidRewardReferenceRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'Referência de item inexistente deveria retornar HTTP 400.'
+  }
+  Assert-True $invalidRewardReferenceRejected 'A API aceitou um item de recompensa inexistente.'
+
+  $invalidQuestRewardQuantity = $questObject.Clone()
+  $invalidQuestRewardQuantity.name = 'Missão com quantidade inválida'
+  $invalidQuestRewardQuantity.questData = @{
+    objectives = @('Objetivo válido')
+    prerequisites = @()
+    rewards = @()
+    rewardItems = @(@{ itemId = $questRewardItemResult.item.id; quantity = 10000 })
+    recommendedLevel = 1
+    experienceReward = 1
+    currencyReward = 0
+    repeatable = $false
+  }
+  $invalidRewardQuantityRejected = $false
+  try {
+    $badQuantityJson = $invalidQuestRewardQuantity | ConvertTo-Json -Depth 8 -Compress
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $badQuantityJson -ErrorAction Stop | Out-Null
+  } catch {
+    $invalidRewardQuantityRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'Quantidade acima de 9.999 deveria retornar HTTP 400.'
+  }
+  Assert-True $invalidRewardQuantityRejected 'A API aceitou quantidade inválida para a recompensa.'
+
   $questExportZip = Join-Path $testRoot 'quest-export.zip'
   Invoke-WebRequest -UseBasicParsing -Uri ($baseUrl + '/api/projects/' + $projectId + '/export') -OutFile $questExportZip | Out-Null
   $questExportFolder = Join-Path $testRoot 'quest-export'
@@ -1019,9 +1079,42 @@ try {
   Assert-True ([int]$questCsvRow.recompensa_xp_missao -eq 850) 'O CSV não exportou a recompensa de XP.'
   Assert-True ([int]$questCsvRow.recompensa_moeda_missao -eq 120) 'O CSV não exportou a recompensa em moedas.'
   Assert-True ($questCsvRow.missao_repetivel -eq 'False') 'O CSV não exportou a opção de repetição.'
+  $questCsvRewardItems = @($questCsvRow.itens_recompensa_missao | ConvertFrom-Json)
+  Assert-True ($questCsvRewardItems.Count -eq 1) 'O CSV não exportou os itens vinculados de recompensa.'
+  Assert-True ($questCsvRewardItems[0].itemId -eq $questRewardItemResult.item.id -and [int]$questCsvRewardItems[0].quantity -eq 3) 'O CSV não exportou ID e quantidade do item de recompensa.'
   $questUnrealRows = @(Import-Csv -Path (Join-Path $questExportFolder 'unreal\\GameContent.csv') -Delimiter ',' -Encoding utf8)
   Assert-True ($questUnrealRows.Count -eq 1) 'O preset Unreal recebeu uma missão antes da fase final.'
   Assert-True ($questUnrealRows[0].DevForgeId -eq $itemResult.item.id) 'A inclusão de missão alterou a arma exportada pelo preset Unreal.'
+
+  $questRewardRename = @{ name = 'Poção da Mina Aprimorada' } | ConvertTo-Json -Depth 5 -Compress
+  Invoke-RestMethod -Method Patch -Uri ($baseUrl + '/api/game-content/' + $questRewardItemResult.item.id) -ContentType 'application/json' -Body $questRewardRename | Out-Null
+  $questAfterRewardRename = Invoke-RestMethod -Uri ($baseUrl + '/api/game-content')
+  $questRewardNameSync = @($questAfterRewardRename.items | Where-Object { $_.id -eq $questResult.item.id })[0]
+  Assert-True ($questRewardNameSync.questData.rewardItems[0].name -eq 'Poção da Mina Aprimorada') 'Renomear o item não sincronizou o nome da recompensa da missão.'
+
+  $questRewardAward = Invoke-RestMethod -Method Post -Uri $experienceUrl -ContentType 'application/json' -Body (@{ sourceType = 'quest'; sourceId = $questResult.item.id } | ConvertTo-Json -Compress)
+  Assert-True ($questRewardAward.inventoryRewards.Count -eq 1 -and $questRewardAward.inventoryRewards[0].quantity -eq 3) 'Concluir a missão não retornou os itens recebidos.'
+  Assert-True ($questRewardAward.inventoryRewards[0].name -eq 'Poção da Mina Aprimorada') 'A recompensa concedida não usou o nome atualizado do item.'
+  $inventoryAfterQuestReward = Invoke-RestMethod -Uri $inventoryUrl
+  $questPotionStock = @($inventoryAfterQuestReward.items | Where-Object { $_.itemId -eq $questRewardItemResult.item.id })[0]
+  Assert-True ([bool]$questPotionStock -and $questPotionStock.quantity -eq 3) 'Concluir a missão não adicionou a quantidade de itens ao inventário.'
+  $duplicateQuestItemRewardRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri $experienceUrl -ContentType 'application/json' -Body (@{ sourceType = 'quest'; sourceId = $questResult.item.id } | ConvertTo-Json -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $duplicateQuestItemRewardRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Receber novamente uma missão não repetível deveria retornar HTTP 409.'
+  }
+  Assert-True $duplicateQuestItemRewardRejected 'Uma missão não repetível entregou os itens duas vezes.'
+
+  $rewardItemDeleteBlocked = $false
+  try {
+    Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questRewardItemResult.item.id) -ErrorAction Stop | Out-Null
+  } catch {
+    $rewardItemDeleteBlocked = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Excluir um item usado por uma missão deveria retornar HTTP 409.'
+  }
+  Assert-True $rewardItemDeleteBlocked 'A API permitiu excluir um item vinculado a uma missão.'
 
   $questDuplicate = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content/' + $questResult.item.id + '/duplicate')
   Assert-True ($questDuplicate.item.type -eq 'quest') 'A duplicação não preservou o tipo Missão.'
@@ -1033,8 +1126,10 @@ try {
   $questCloneAfterEdit = @($questItemsAfterEdit.items | Where-Object { $_.id -eq $questDuplicate.item.id })[0]
   Assert-True ($originalQuestAfterEdit.questData.rewards[0] -eq 'Chave da galeria antiga') 'Editar a cópia alterou as recompensas da missão original.'
   Assert-True ($questCloneAfterEdit.questData.rewards[0] -eq 'Recompensa exclusiva da cópia') 'As recompensas da cópia não foram atualizadas.'
+  Assert-True ($questCloneAfterEdit.questData.rewardItems[0].itemId -eq $questRewardItemResult.item.id -and [int]$questCloneAfterEdit.questData.rewardItems[0].quantity -eq 3) 'A edição parcial apagou os itens vinculados da cópia.'
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questDuplicate.item.id) | Out-Null
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questResult.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questRewardItemResult.item.id) | Out-Null
 
 
   # Conteúdo narrativo: diálogos e lore
