@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101218" />
-  <meta name="devforge-version" content="0.5.65" />
+  <meta name="devforge-version" content="0.5.66" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.65" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.65-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.66" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.66-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -32,7 +32,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.65</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.66</span></div>
       </div>
     </aside>
 
@@ -238,7 +238,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.5.65</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.5.66</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -431,12 +431,21 @@
         </div>
       </section>
       <section id="dialogue-data-fields" class="content-stat-fields hidden">
-        <div class="detail-section-heading"><strong>Fluxo de diálogo</strong><span>Conversas, escolhas e ramificações</span></div>
-        <p class="content-model-help">Cada nó representa uma fala. As escolhas apontam para o ID do próximo nó; use null para encerrar a conversa. O nó inicial precisa existir.</p>
-        <label class="field-label content-field-full">Estrutura do diálogo (JSON) <span class="optional">até 40 nós · até 8 escolhas por nó</span>
-          <textarea id="content-dialogue-json" rows="16" maxlength="48000" spellcheck="false" placeholder='{"startNodeId":"inicio","participants":["Jogador","Guarda"],"nodes":[{"id":"inicio","speaker":"Guarda","text":"O que deseja?","choices":[{"text":"Passar","nextNodeId":"fim"},{"text":"Sair","nextNodeId":null}]},{"id":"fim","speaker":"Guarda","text":"Pode passar.","choices":[]}]}'></textarea>
-        </label>
-        <small class="content-model-help">O DevForge valida IDs repetidos, personagens, nó inicial e todos os destinos antes de salvar.</small>
+        <div class="detail-section-heading"><strong>Construtor visual de diálogos</strong><span>Falas, escolhas e ramificações</span></div>
+        <p class="content-model-help">Monte a conversa por etapas. Cada cartão representa uma fala; as escolhas indicam para qual fala a conversa continua. Uma escolha sem destino encerra o diálogo.</p>
+        <div class="dialogue-editor-toolbar">
+          <label class="field-label">Participantes <span class="optional">um nome por linha · até 12</span>
+            <textarea id="content-dialogue-participants" rows="3" maxlength="1000" placeholder="Guarda&#10;Jogador"></textarea>
+          </label>
+          <label class="field-label">Começar a conversa por
+            <select id="content-dialogue-start"></select>
+          </label>
+        </div>
+        <div class="dialogue-editor-summary" id="content-dialogue-summary" aria-live="polite">1 fala · 0 escolhas</div>
+        <div class="dialogue-node-list" id="content-dialogue-nodes"></div>
+        <button class="button button-secondary button-wide" id="content-dialogue-add-node" type="button" data-dialogue-action="add-node">＋ Adicionar fala</button>
+        <textarea id="content-dialogue-json" hidden aria-hidden="true"></textarea>
+        <small class="content-model-help">O DevForge gera os IDs das falas automaticamente e verifica todos os destinos antes de salvar. O limite é de 40 falas e 8 escolhas por fala.</small>
       </section>
       <p class="content-form-note">O modelo 3D é uma referência ao arquivo do Asset Manager. A exportação estruturada para Unreal Engine e Unity será adicionada em uma etapa futura.</p>
       <div class="modal-actions"><button class="button button-secondary" type="button" data-close-dialog>Cancelar</button><button class="button button-primary" id="game-content-save" type="submit">Salvar item</button></div>
@@ -521,6 +530,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.65-ui" defer></script>
+  <script src="/app.js?v=0.5.66-ui" defer></script>
 </body>
 </html>
