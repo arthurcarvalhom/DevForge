@@ -28,7 +28,7 @@ const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
 const MAX_PROJECT_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_BACKUP_ARCHIVE_BYTES = MAX_PROJECT_EXPORT_BYTES + 32 * 1024 * 1024;
-const APP_VERSION = '0.5.66';
+const APP_VERSION = '0.5.67';
 let activeApiRequests = 0;
 let backupRestoreLock = false;
 let backupRestoreDrain = null;
@@ -103,7 +103,7 @@ async function ensureStorage() {
   try {
     await fsp.access(DB_FILE);
   } catch {
-    await fsp.writeFile(DB_FILE, JSON.stringify({ projects: [], assets: [], gameContent: [], atlasConversationId: null }, null, 2));
+    await fsp.writeFile(DB_FILE, JSON.stringify({ projects: [], assets: [], gameContent: [], projectInventories: {}, craftingHistory: [], atlasConversationId: null }, null, 2));
   }
 }
 
@@ -115,6 +115,8 @@ async function readStore() {
       projects: Array.isArray(parsed.projects) ? parsed.projects : [],
       assets: Array.isArray(parsed.assets) ? parsed.assets : [],
       gameContent: Array.isArray(parsed.gameContent) ? parsed.gameContent : [],
+      projectInventories: parsed.projectInventories && typeof parsed.projectInventories === 'object' && !Array.isArray(parsed.projectInventories) ? parsed.projectInventories : {},
+      craftingHistory: Array.isArray(parsed.craftingHistory) ? parsed.craftingHistory.slice(-500) : [],
       atlasConversationId: typeof parsed.atlasConversationId === 'string' ? parsed.atlasConversationId : null,
       atlasTaskConversations: parsed.atlasTaskConversations && typeof parsed.atlasTaskConversations === 'object' && !Array.isArray(parsed.atlasTaskConversations)
         ? Object.fromEntries(Object.entries(parsed.atlasTaskConversations)
@@ -1917,6 +1919,94 @@ async function handleApi(req, res, url) {
     return sendJson(res, 201, { project: projectWithCounts(project, store.assets) });
   }
 
+
+
+  const projectInventoryMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/inventory$/i);
+  const projectInventoryAdjustMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/inventory\/adjust$/i);
+  const projectCraftMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/craft$/i);
+
+  if (projectInventoryMatch && req.method === 'GET') {
+    const projectId = projectInventoryMatch[1];
+    const store = await readStore();
+    const project = store.projects.find(entry => entry.id === projectId);
+    if (!project) return sendError(res, 404, 'Projeto não encontrado.');
+    const inventory = store.projectInventories[projectId] && typeof store.projectInventories[projectId] === 'object'
+      ? store.projectInventories[projectId] : {};
+    const items = Object.entries(inventory).map(([itemId, quantity]) => {
+      const item = store.gameContent.find(entry => entry.id === itemId && entry.projectId === projectId && entry.type === 'item');
+      return item && Number.isInteger(quantity) && quantity > 0
+        ? { itemId, name: item.name, subtype: item.subtype, quantity, stackable: item.itemData?.stackable !== false, maxStack: item.itemData?.maxStack || 99, weight: item.itemData?.weight || 0 }
+        : null;
+    }).filter(Boolean).sort((a,b) => a.name.localeCompare(b.name, 'pt-BR'));
+    return sendJson(res, 200, { projectId, items, totalEntries: items.length, history: store.craftingHistory.filter(entry => entry.projectId === projectId).slice(-30).reverse() });
+  }
+
+  if (projectInventoryAdjustMatch && req.method === 'POST') {
+    let body;
+    try { body = await readJson(req, 8 * 1024); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    const projectId = projectInventoryAdjustMatch[1];
+    const itemId = cleanText(body.itemId, 64);
+    const delta = Number(body.delta);
+    if (!itemId || !Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 999999) return sendError(res, 400, 'Informe um item e uma quantidade inteira entre -999.999 e 999.999, diferente de zero.');
+    const store = await readStore();
+    if (!store.projects.some(entry => entry.id === projectId)) return sendError(res, 404, 'Projeto não encontrado.');
+    const item = store.gameContent.find(entry => entry.id === itemId && entry.projectId === projectId && entry.type === 'item');
+    if (!item) return sendError(res, 404, 'O item precisa existir no catálogo do mesmo projeto.');
+    const inventory = store.projectInventories[projectId] ||= {};
+    const nextQuantity = (Number(inventory[itemId]) || 0) + delta;
+    if (nextQuantity < 0) return sendError(res, 409, 'Estoque insuficiente para retirar essa quantidade.');
+    if (nextQuantity > 999999999) return sendError(res, 400, 'O estoque máximo por item é 999.999.999 unidades.');
+    if (nextQuantity === 0) delete inventory[itemId];
+    else inventory[itemId] = nextQuantity;
+    await writeStore(store);
+    return sendJson(res, 200, { projectId, itemId, itemName: item.name, quantity: nextQuantity });
+  }
+
+  if (projectCraftMatch && req.method === 'POST') {
+    let body;
+    try { body = await readJson(req, 8 * 1024); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    const projectId = projectCraftMatch[1];
+    const recipeId = cleanText(body.recipeId, 64);
+    const craftCount = body.quantity === undefined ? 1 : Number(body.quantity);
+    if (!recipeId || !Number.isInteger(craftCount) || craftCount < 1 || craftCount > 999) return sendError(res, 400, 'Informe uma receita e uma quantidade de fabricação entre 1 e 999.');
+    const store = await readStore();
+    if (!store.projects.some(entry => entry.id === projectId)) return sendError(res, 404, 'Projeto não encontrado.');
+    const recipe = store.gameContent.find(entry => entry.id === recipeId && entry.projectId === projectId && entry.type === 'recipe');
+    if (!recipe || !recipe.recipeData) return sendError(res, 404, 'Receita não encontrada neste projeto.');
+    const inventory = store.projectInventories[projectId] ||= {};
+    const required = recipe.recipeData.ingredients.map(line => ({
+      itemId: line.itemId, name: line.name, quantity: line.quantity * craftCount,
+      available: Number(inventory[line.itemId]) || 0
+    }));
+    const missing = required.filter(line => line.available < line.quantity);
+    if (missing.length) return sendError(res, 409, 'Materiais insuficientes: ' + missing.map(line => line.name + ' (precisa ' + line.quantity + ', possui ' + line.available + ')').join('; '), { missing });
+    const produced = recipe.recipeData.outputs.map(line => ({
+      itemId: line.itemId, name: line.name, quantity: line.quantity * craftCount,
+      available: Number(inventory[line.itemId]) || 0
+    }));
+    for (const line of required) {
+      const next = (Number(inventory[line.itemId]) || 0) - line.quantity;
+      if (next === 0) delete inventory[line.itemId];
+      else inventory[line.itemId] = next;
+    }
+    for (const line of produced) {
+      const next = (Number(inventory[line.itemId]) || 0) + line.quantity;
+      if (next > 999999999) return sendError(res, 409, 'A fabricação excederia o limite de estoque de ' + line.name + '.');
+      inventory[line.itemId] = next;
+    }
+    const transaction = {
+      id: randomUUID(), projectId, recipeId, recipeName: recipe.name, quantity: craftCount,
+      consumed: required.map(({itemId,name,quantity}) => ({itemId,name,quantity})),
+      produced: produced.map(({itemId,name,quantity}) => ({itemId,name,quantity})),
+      createdAt: new Date().toISOString()
+    };
+    store.craftingHistory.push(transaction);
+    store.craftingHistory = store.craftingHistory.slice(-500);
+    await writeStore(store);
+    return sendJson(res, 200, { ok: true, transaction, inventory: Object.entries(inventory).map(([itemId,quantity]) => ({ itemId, quantity })) });
+  }
 
   const projectExportMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/export$/i);
   if (projectExportMatch && req.method === 'GET') {

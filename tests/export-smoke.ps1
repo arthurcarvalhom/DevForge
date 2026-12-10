@@ -70,7 +70,7 @@ try {
     }
   }
   Assert-True $ready 'O servidor de teste não ficou pronto.'
-  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.66') 'A API não informou a versão 0.5.66.'
+  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.67') 'A API não informou a versão 0.5.67.'
 
   $projectJson = @{ name = 'Export Smoke'; description = 'Projeto temporário para validar o ZIP.' } | ConvertTo-Json -Compress
   $projectResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/projects') -ContentType 'application/json' -Body $projectJson
@@ -641,6 +641,43 @@ try {
   $recipeSkill = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body (@{
     projectId = $projectId; type = 'skill'; subtype = 'passive'; name = 'Metalurgia Básica';
   } | ConvertTo-Json -Depth 8 -Compress)
+
+  $inventoryUrl = $baseUrl + '/api/projects/' + $projectId + '/inventory'
+  $adjustUrl = $baseUrl + '/api/projects/' + $projectId + '/inventory/adjust'
+  $craftUrl = $baseUrl + '/api/projects/' + $projectId + '/craft'
+  $stockIron = Invoke-RestMethod -Method Post -Uri $adjustUrl -ContentType 'application/json' -Body (@{ itemId = $recipeIngredient.item.id; delta = 10 } | ConvertTo-Json -Compress)
+  $stockCoal = Invoke-RestMethod -Method Post -Uri $adjustUrl -ContentType 'application/json' -Body (@{ itemId = $recipeSecondIngredient.item.id; delta = 5 } | ConvertTo-Json -Compress)
+  Assert-True ($stockIron.quantity -eq 10 -and $stockCoal.quantity -eq 5) 'O ajuste de estoque não atualizou as quantidades.'
+  $inventoryBeforeCraft = Invoke-RestMethod -Uri $inventoryUrl
+  Assert-True ($inventoryBeforeCraft.items.Count -eq 2) 'A consulta de inventário não listou os itens adicionados.'
+  $insufficientCraftRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri $craftUrl -ContentType 'application/json' -Body (@{ recipeId = $recipeResult.item.id; quantity = 4 } | ConvertTo-Json -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $insufficientCraftRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Fabricação sem materiais deveria retornar HTTP 409.'
+  }
+  Assert-True $insufficientCraftRejected 'A fabricação ocorreu sem estoque suficiente.'
+  $craftResult = Invoke-RestMethod -Method Post -Uri $craftUrl -ContentType 'application/json' -Body (@{ recipeId = $recipeResult.item.id; quantity = 2 } | ConvertTo-Json -Compress)
+  Assert-True ($craftResult.ok -and $craftResult.transaction.consumed.Count -eq 2 -and $craftResult.transaction.produced[0].quantity -eq 2) 'A fabricação não registrou o consumo e a produção corretos.'
+  $inventoryAfterCraft = Invoke-RestMethod -Uri $inventoryUrl
+  $ironAfterCraft = @($inventoryAfterCraft.items | Where-Object { $_.itemId -eq $recipeIngredient.item.id })[0]
+  $coalAfterCraft = @($inventoryAfterCraft.items | Where-Object { $_.itemId -eq $recipeSecondIngredient.item.id })[0]
+  $barsAfterCraft = @($inventoryAfterCraft.items | Where-Object { $_.itemId -eq $recipeOutput.item.id })[0]
+  Assert-True ($ironAfterCraft.quantity -eq 4 -and $coalAfterCraft.quantity -eq 3 -and $barsAfterCraft.quantity -eq 2) 'O inventário final não corresponde aos ingredientes consumidos e resultados produzidos.'
+  $noStockRemoval = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri $adjustUrl -ContentType 'application/json' -Body (@{ itemId = $recipeIngredient.item.id; delta = -99 } | ConvertTo-Json -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $noStockRemoval = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Retirada acima do estoque deveria retornar HTTP 409.'
+  }
+  Assert-True $noStockRemoval 'O inventário aceitou estoque negativo.'
+  Assert-True ($inventoryAfterCraft.history.Count -ge 1) 'O histórico de fabricação não foi persistido.'
+  Invoke-RestMethod -Method Post -Uri $adjustUrl -ContentType 'application/json' -Body (@{ itemId = $recipeIngredient.item.id; delta = -4 } | ConvertTo-Json -Compress) | Out-Null
+  Invoke-RestMethod -Method Post -Uri $adjustUrl -ContentType 'application/json' -Body (@{ itemId = $recipeSecondIngredient.item.id; delta = -3 } | ConvertTo-Json -Compress) | Out-Null
+  Invoke-RestMethod -Method Post -Uri $adjustUrl -ContentType 'application/json' -Body (@{ itemId = $recipeOutput.item.id; delta = -2 } | ConvertTo-Json -Compress) | Out-Null
+
   $recipeObject = @{
     projectId = $projectId; type = 'recipe'; subtype = 'smithing'; name = 'Fundir Barra de Ferro';
     description = 'Receita de teste da ferraria.';
@@ -895,7 +932,7 @@ try {
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questDuplicate.item.id) | Out-Null
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questResult.item.id) | Out-Null
 
-  Write-Host 'PASS: personagens, inimigos, habilidades/efeitos, missões, itens e receitas; loot/fabricação por ID, validação, proteções de referência, CSV e duplicação independente, preset Unreal, backups, metadados, integridade e histórico validados.'
+  Write-Host 'PASS: personagens, inimigos, habilidades/efeitos, missões, itens, receitas e inventário; fabricação consome e produz materiais, bloqueia estoque insuficiente, mantém histórico, CSV, duplicação, preset Unreal, backups e integridade validados.'
 } finally {
   if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
   $env:HOST = $oldHost
