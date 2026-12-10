@@ -1037,7 +1037,7 @@ function normalizeDialogueEditorData(raw) {
 
 function readDialogueEditorData() {
   const participants = $('#content-dialogue-participants').value
-    .split(/\\r?\\n/)
+    .split(/\r?\n/)
     .map(value => value.trim())
     .filter(Boolean);
   const nodes = $('#content-dialogue-nodes .dialogue-node-card').map(card => ({
@@ -1261,6 +1261,7 @@ function openGameContentModal(itemId = null) {
   const dialogueData = item?.dialogueData || { startNodeId: 'inicio', participants: ['NPC'], nodes: [{ id: 'inicio', speaker: 'NPC', text: '...', choices: [] }] };
   $('#content-dialogue-json').value = JSON.stringify(dialogueData, null, 2);
   updateContentTypeFields();
+  renderDialogueEditor(dialogueData);
   populateContentSubtypes(item?.type || 'weapon', item?.subtype || '');
   $('#game-content-modal').showModal();
 }
@@ -1554,6 +1555,7 @@ function applyContentSuggestion() {
     $('#game-content-rarity').value = 'common';
   } else if (item.type === 'dialogue') {
     $('#content-dialogue-json').value = JSON.stringify(item.dialogueData, null, 2);
+    renderDialogueEditor(item.dialogueData);
     $('#game-content-rarity').value = 'common';
   } else {
     $('#content-defense').value = item.stats.defense;
@@ -1622,8 +1624,13 @@ async function saveGameContent(event) {
             };
   let dialogueData = null;
   if (type === 'dialogue') {
-    try { dialogueData = JSON.parse($('#content-dialogue-json').value); }
-    catch { toast('O JSON do diálogo está inválido. Corrija a estrutura antes de salvar.', 'error'); return; }
+    try {
+      dialogueData = readDialogueEditorData();
+      $('#content-dialogue-json').value = JSON.stringify(dialogueData, null, 2);
+    } catch (error) {
+      toast('Não foi possível preparar o diálogo: ' + error.message, 'error');
+      return;
+    }
   }
   const body = {
     projectId: $('#game-content-project').value,
@@ -2685,6 +2692,7 @@ function bindEvents() {
   $('#game-content-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-empty-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-form').addEventListener('submit', saveGameContent);
+  $('#dialogue-data-fields').addEventListener('click', handleDialogueEditorAction);
   $('#game-content-detail-edit').addEventListener('click', () => {
     const itemId = $('#game-content-detail-edit').dataset.contentEdit;
     $('#game-content-detail-modal').close();
