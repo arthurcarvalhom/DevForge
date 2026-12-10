@@ -148,8 +148,11 @@ function sendJson(res, statusCode, payload) {
   res.end(body);
 }
 
-function sendError(res, statusCode, message) {
-  sendJson(res, statusCode, { error: message });
+function sendError(res, statusCode, message, code = null) {
+  sendJson(res, statusCode, {
+    error: message,
+    ...(code ? { code } : {})
+  });
 }
 
 async function readJson(req, maxBytes = 1024 * 1024) {
@@ -2301,11 +2304,11 @@ async function handleApi(req, res, url) {
   if (pathname === '/api/game-content' && req.method === 'POST') {
     let body;
     try { body = await readJson(req, 48 * 1024); }
-    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message, error.code); }
     const store = await readStore();
     let item;
     try { item = buildGameContentRecord(body, store); }
-    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message, error.code); }
     store.gameContent.push(item);
     syncGameContentAssetFolders(store, item);
     await writeStore(store);
@@ -2340,7 +2343,7 @@ async function handleApi(req, res, url) {
     try {
       duplicate = buildGameContentRecord({ ...source, name: copyName }, store);
     } catch (error) {
-      return sendError(res, error.statusCode || 400, error.message);
+      return sendError(res, error.statusCode || 400, error.message, error.code);
     }
     store.gameContent.push(duplicate);
     // Os assets continuam compartilhados por referência. Não movemos suas pastas
@@ -2356,7 +2359,7 @@ async function handleApi(req, res, url) {
 
     let body;
     try { body = await readJson(req, 12 * 1024); }
-    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message, error.code); }
 
     const localStatus = await getComfyUIStatus();
     if (!localStatus.connected) return sendError(res, 503, 'ComfyUI local está fechado ou indisponível. Abra o servidor local na porta 8188.');
@@ -2660,7 +2663,7 @@ async function handleApi(req, res, url) {
     } catch (error) {
       if (createdStorageName) await fsp.rm(path.join(STORAGE_DIR, path.basename(createdStorageName)), { force: true }).catch(() => {});
       console.error('Erro ao gerar referência visual:', error.message);
-      return sendError(res, error.statusCode || 500, error.message || 'Não foi possível salvar a imagem gerada. Os dados do item foram preservados.');
+      return sendError(res, error.statusCode || 500, error.message || 'Não foi possível salvar a imagem gerada. Os dados do item foram preservados.', error.code);
     } finally {
       activeImageGenerations.delete(itemId);
     }
@@ -2966,7 +2969,7 @@ async function handleApi(req, res, url) {
     } catch (error) {
       if (createdStorageName) await fsp.rm(path.join(STORAGE_DIR, path.basename(createdStorageName)), { force: true }).catch(() => {});
       console.error('Erro ao gerar modelo 3D local:', error.message);
-      return sendError(res, error.statusCode || 500, error.message || 'Não foi possível salvar o GLB. A imagem de referência original foi preservada.');
+      return sendError(res, error.statusCode || 500, error.message || 'Não foi possível salvar o GLB. A imagem de referência original foi preservada.', error.code);
     } finally {
       activeModelGenerations.delete(itemId);
     }
@@ -2976,13 +2979,13 @@ async function handleApi(req, res, url) {
   if (gameContentMatch && req.method === 'PATCH') {
     let body;
     try { body = await readJson(req, 48 * 1024); }
-    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message, error.code); }
     const store = await readStore();
     const index = store.gameContent.findIndex(item => item.id === gameContentMatch[1]);
     if (index < 0) return sendError(res, 404, 'Item de jogo não encontrado.');
     let updated;
     try { updated = buildGameContentRecord(body, store, store.gameContent[index]); }
-    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message, error.code); }
     syncGameContentAssetFolders(store, updated, store.gameContent[index]);
     store.gameContent[index] = updated;
     await writeStore(store);
@@ -3150,7 +3153,7 @@ async function handleApi(req, res, url) {
     const id = assetMetadataMatch[1];
     let body;
     try { body = await readJson(req, 24 * 1024); }
-    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message, error.code); }
 
     const store = await readStore();
     const asset = store.assets.find(item => item.id === id);
@@ -3231,7 +3234,12 @@ async function handleApi(req, res, url) {
     };
     store.assets.push(asset);
     project.updatedAt = asset.createdAt;
-    await writeStore(store);
+    try {
+      await writeStore(store);
+    } catch (error) {
+      await fsp.rm(path.join(STORAGE_DIR, storageName), { force: true }).catch(() => {});
+      throw error;
+    }
     return sendJson(res, 201, { asset });
   }
 
@@ -3278,7 +3286,12 @@ async function handleApi(req, res, url) {
     asset.updatedAt = uploadedAt;
     const project = store.projects.find(item => item.id === asset.projectId);
     if (project) project.updatedAt = uploadedAt;
-    await writeStore(store);
+    try {
+      await writeStore(store);
+    } catch (error) {
+      await fsp.rm(path.join(STORAGE_DIR, storageName), { force: true }).catch(() => {});
+      throw error;
+    }
     return sendJson(res, 201, { asset: normalizeAssetRecord(asset), version });
   }
 
@@ -3287,7 +3300,7 @@ async function handleApi(req, res, url) {
     const id = restoreVersionMatch[1];
     let body;
     try { body = await readJson(req, 4 * 1024); }
-    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message, error.code); }
     const requestedVersion = Number(body.version);
     if (!Number.isInteger(requestedVersion) || requestedVersion < 1) return sendError(res, 400, 'Informe uma versão válida para restaurar.');
     const store = await readStore();
@@ -3338,7 +3351,7 @@ async function handleApi(req, res, url) {
     } catch (error) {
       await fsp.rm(destinationPath, { force: true }).catch(() => {});
       console.error('Falha ao restaurar versão do asset:', error.message);
-      return sendError(res, 500, 'Não foi possível restaurar a versão. O histórico original foi preservado.');
+      return sendError(res, error.statusCode || 500, error.code === 'STORE_WRITE_CONFLICT' ? error.message : 'Não foi possível restaurar a versão. O histórico original foi preservado.', error.code);
     }
   }
 
@@ -3362,11 +3375,12 @@ async function handleApi(req, res, url) {
       }
     }
     const versions = getAssetVersions(asset);
+    // Primeiro confirma a remoção no banco. Se houver conflito, os arquivos continuam intactos.
+    await writeStore(store);
     await Promise.all(versions.map(version => {
       const storedName = version.storageName || asset.storageName;
       return storedName ? fsp.rm(path.join(STORAGE_DIR, path.basename(storedName)), { force: true }).catch(() => {}) : Promise.resolve();
     }));
-    await writeStore(store);
     return sendJson(res, 200, { ok: true, unlinkedContent: unlinkedContent.length });
   }
 
@@ -3460,7 +3474,7 @@ async function handleApi(req, res, url) {
   if (pathname === '/api/ai/chat' && req.method === 'POST') {
     let body;
     try { body = await readJson(req, 128 * 1024); }
-    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message, error.code); }
     const inputMessages = Array.isArray(body.messages) ? body.messages : [];
     const messages = inputMessages
       .filter(item => item && ['user', 'assistant'].includes(item.role))
@@ -3661,7 +3675,7 @@ const server = http.createServer(async (req, res) => {
     await serveStatic(req, res, url.pathname);
   } catch (error) {
     console.error('Erro no servidor:', error);
-    if (!res.headersSent) sendError(res, error.statusCode || 500, error.message || 'Erro interno do servidor.');
+    if (!res.headersSent) sendError(res, error.statusCode || 500, error.message || 'Erro interno do servidor.', error.code);
     else res.destroy();
   }
 });
