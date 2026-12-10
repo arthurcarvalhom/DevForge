@@ -185,7 +185,7 @@ function safeFolderSegment(value) {
   return safe.slice(0, 80) || 'Sem nome';
 }
 
-const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos', skill: 'Habilidades e Efeitos', quest: 'Missões', lore: 'Lore e História' };
+const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos', skill: 'Habilidades e Efeitos', quest: 'Missões', lore: 'Lore e História', dialogue: 'Diálogos' };
 const GAME_CONTENT_FOLDER_SUBTYPES = {
   sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados',
   spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais',
@@ -195,6 +195,7 @@ const GAME_CONTENT_FOLDER_SUBTYPES = {
   active: 'Ativas', passive: 'Passivas', ultimate: 'Definitivas', buff: 'Bônus', debuff: 'Penalidades', heal: 'Cura', damage_over_time: 'Dano Contínuo', crowd_control: 'Controle', shield: 'Escudos', mobility: 'Mobilidade',
   main: 'Principais', side: 'Secundárias', daily: 'Diárias', weekly: 'Semanais', bounty: 'Contratos', event: 'Eventos', tutorial: 'Tutoriais',
   world: 'Mundos', lore_location: 'Locais', faction: 'Facções', lore_character: 'Personagens', historical_event: 'Eventos Históricos', artifact: 'Artefatos', lore_creature: 'Criaturas e Povos', legend: 'Lendas',
+  conversation: 'Conversas', cinematic: 'Cenas e Cinemáticas', quest_dialogue: 'Diálogos de Missão', ambient: 'Conversas Ambientais', merchant_dialogue: 'Comerciantes', tutorial_dialogue: 'Tutoriais de Diálogo',
   other: 'Outros'
 };
 
@@ -299,7 +300,8 @@ const GAME_CONTENT_SUBTYPES = {
   enemy: ['beast', 'undead', 'humanoid', 'demon', 'boss', 'construct', 'other'],
   skill: ['active', 'passive', 'ultimate', 'buff', 'debuff', 'heal', 'damage_over_time', 'crowd_control', 'shield', 'mobility', 'other'],
   quest: ['main', 'side', 'daily', 'weekly', 'bounty', 'event', 'tutorial', 'other'],
-  lore: ['world', 'lore_location', 'faction', 'lore_character', 'historical_event', 'artifact', 'lore_creature', 'legend', 'other']
+  lore: ['world', 'lore_location', 'faction', 'lore_character', 'historical_event', 'artifact', 'lore_creature', 'legend', 'other'],
+  dialogue: ['conversation', 'cinematic', 'quest_dialogue', 'ambient', 'merchant_dialogue', 'tutorial_dialogue', 'other']
 };
 const GAME_CONTENT_STAT_LIMITS = {
   weapon: { damage: 100000, attackSpeed: 100, range: 100000, weight: 100000, criticalChance: 100 },
@@ -308,7 +310,8 @@ const GAME_CONTENT_STAT_LIMITS = {
   enemy: { enemyHealth: 100000, enemyDamage: 100000, enemyAttackSpeed: 100, enemyDefense: 100000, enemyMovementSpeed: 100, detectionRange: 100000, attackRange: 100000, xpReward: 10000000 },
   skill: { power: 100000, resourceCost: 100000, cooldown: 86400, duration: 86400, range: 100000, areaRadius: 100000, castTime: 3600, tickInterval: 3600, maxStacks: 1000 },
   quest: {},
-  lore: {}
+  lore: {},
+  dialogue: {}
 };
 const GAME_CONTENT_RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
 const GAME_CONTENT_MODEL_EXTENSIONS = new Set(['glb', 'gltf', 'fbx', 'obj', 'stl', 'dae', 'blend', 'usd', 'usdz']);
@@ -342,7 +345,7 @@ function buildGameContentRecord(body, store, existing = null) {
   }
 
   const rawLinkedAssetId = Object.hasOwn(body, 'linkedAssetId') ? body.linkedAssetId : existing?.linkedAssetId;
-  const linkedAssetId = ['skill', 'quest', 'lore'].includes(type) ? null : (cleanText(rawLinkedAssetId, 64) || null);
+  const linkedAssetId = ['skill', 'quest', 'lore', 'dialogue'].includes(type) ? null : (cleanText(rawLinkedAssetId, 64) || null);
   if (linkedAssetId) {
     const linkedAsset = store.assets.find(asset => asset.id === linkedAssetId);
     const latestVersionName = linkedAsset ? (getAssetVersions(linkedAsset).at(-1)?.name || linkedAsset.name || '') : '';
@@ -366,7 +369,7 @@ function buildGameContentRecord(body, store, existing = null) {
   const rawGenerationBaseImageAssetId = Object.hasOwn(body, 'generationBaseImageAssetId')
     ? body.generationBaseImageAssetId
     : existing?.generationBaseImageAssetId;
-  const generationBaseImageAssetId = ['skill', 'quest', 'lore'].includes(type) ? null : (cleanText(rawGenerationBaseImageAssetId, 64) || null);
+  const generationBaseImageAssetId = ['skill', 'quest', 'lore', 'dialogue'].includes(type) ? null : (cleanText(rawGenerationBaseImageAssetId, 64) || null);
   if (generationBaseImageAssetId) {
     const baseImageAsset = store.assets.find(asset => asset.id === generationBaseImageAssetId);
     const baseVersion = baseImageAsset
@@ -468,6 +471,69 @@ function buildGameContentRecord(body, store, existing = null) {
     };
   }
 
+  let dialogueData = null;
+  if (type === 'dialogue') {
+    const incomingDialogue = body.dialogueData && typeof body.dialogueData === 'object' && !Array.isArray(body.dialogueData) ? body.dialogueData : null;
+    const existingDialogue = existing?.dialogueData || {};
+    const dialogueField = key => incomingDialogue && Object.hasOwn(incomingDialogue, key) ? incomingDialogue[key] : existingDialogue[key];
+    const participantsRaw = dialogueField('participants');
+    const participants = participantsRaw === undefined || participantsRaw === null
+      ? []
+      : Array.isArray(participantsRaw) ? participantsRaw : null;
+    if (!participants) throw Object.assign(new Error('Os participantes precisam ser uma lista de nomes.'), { statusCode: 400 });
+    if (participants.length > 12) throw Object.assign(new Error('O diálogo aceita no máximo 12 participantes.'), { statusCode: 400 });
+    const cleanParticipants = [...new Set(participants.map(value => cleanText(value, 80)).filter(Boolean))];
+    const nodesRaw = dialogueField('nodes');
+    if (!Array.isArray(nodesRaw) || nodesRaw.length < 1 || nodesRaw.length > 40) {
+      throw Object.assign(new Error('O diálogo precisa ter entre 1 e 40 nós.'), { statusCode: 400 });
+    }
+    const nodeIds = new Set();
+    const nodes = nodesRaw.map((node, index) => {
+      if (!node || typeof node !== 'object' || Array.isArray(node)) {
+        throw Object.assign(new Error(`O nó ${index + 1} é inválido.`), { statusCode: 400 });
+      }
+      const id = cleanText(node.id, 40);
+      if (!/^[a-z0-9_-]{1,40}$/i.test(id) || nodeIds.has(id)) {
+        throw Object.assign(new Error(`O ID do nó ${index + 1} é inválido ou duplicado.`), { statusCode: 400 });
+      }
+      nodeIds.add(id);
+      const speaker = cleanText(node.speaker, 80);
+      const text = cleanText(node.text, 4000);
+      if (!speaker || !text) throw Object.assign(new Error(`O nó "${id}" precisa de personagem e fala.`), { statusCode: 400 });
+      if (cleanParticipants.length && !cleanParticipants.some(name => name.toLocaleLowerCase('pt-BR') === speaker.toLocaleLowerCase('pt-BR'))) {
+        throw Object.assign(new Error(`O personagem "${speaker}" não está na lista de participantes.`), { statusCode: 400 });
+      }
+      const choicesRaw = node.choices === undefined || node.choices === null ? [] : node.choices;
+      if (!Array.isArray(choicesRaw) || choicesRaw.length > 8) {
+        throw Object.assign(new Error(`O nó "${id}" aceita no máximo 8 escolhas.`), { statusCode: 400 });
+      }
+      const choices = choicesRaw.map((choice, choiceIndex) => {
+        if (!choice || typeof choice !== 'object' || Array.isArray(choice)) {
+          throw Object.assign(new Error(`A escolha ${choiceIndex + 1} do nó "${id}" é inválida.`), { statusCode: 400 });
+        }
+        const choiceText = cleanText(choice.text, 240);
+        const nextNodeId = choice.nextNodeId === null || choice.nextNodeId === undefined || choice.nextNodeId === ''
+          ? null : cleanText(choice.nextNodeId, 40);
+        if (!choiceText) throw Object.assign(new Error(`Toda escolha do nó "${id}" precisa de um texto.`), { statusCode: 400 });
+        if (nextNodeId && !/^[a-z0-9_-]{1,40}$/i.test(nextNodeId)) {
+          throw Object.assign(new Error(`O destino da escolha "${choiceText}" é inválido.`), { statusCode: 400 });
+        }
+        return { text: choiceText, nextNodeId };
+      });
+      return { id, speaker, text, choices };
+    });
+    const startNodeId = cleanText(dialogueField('startNodeId'), 40);
+    if (!nodeIds.has(startNodeId)) throw Object.assign(new Error('O nó inicial precisa apontar para um nó existente.'), { statusCode: 400 });
+    for (const node of nodes) {
+      for (const choice of node.choices) {
+        if (choice.nextNodeId && !nodeIds.has(choice.nextNodeId)) {
+          throw Object.assign(new Error(`A escolha "${choice.text}" aponta para o nó inexistente "${choice.nextNodeId}".`), { statusCode: 400 });
+        }
+      }
+    }
+    dialogueData = { startNodeId, participants: cleanParticipants, nodes };
+  }
+
   const now = new Date().toISOString();
   return {
     id: existing?.id || randomUUID(),
@@ -482,6 +548,7 @@ function buildGameContentRecord(body, store, existing = null) {
     requirements,
     questData,
     loreData,
+    dialogueData,
     linkedAssetId,
     linkedImageAssetId,
     generationBaseImageAssetId,
@@ -565,6 +632,7 @@ function buildGameContentExportCsv(items) {
     'potencia_habilidade', 'custo_recurso', 'recarga_segundos', 'duracao_segundos', 'alcance_habilidade', 'raio_area', 'conjuracao_segundos', 'intervalo_pulsos', 'maximo_acumulos',
     'objetivos_missao', 'pre_requisitos_missao', 'recompensas_missao', 'nivel_recomendado', 'recompensa_xp_missao', 'recompensa_moeda_missao', 'missao_repetivel',
     'resumo_lore', 'texto_lore', 'referencias_relacionadas_lore', 'tags_lore',
+    'inicio_dialogo', 'participantes_dialogo', 'nos_dialogo_json',
     'nivel_requerido', 'forca_requerida', 'destreza_requerida', 'inteligencia_requerida',
     'materiais', 'cores', 'detalhes_visuais',
     'asset_modelo_id', 'asset_imagem_id', 'imagem_base_id',
@@ -584,6 +652,7 @@ function buildGameContentExportCsv(items) {
       (item.questData?.objectives || []).join(' | '), (item.questData?.prerequisites || []).join(' | '), (item.questData?.rewards || []).join(' | '),
       item.questData?.recommendedLevel, item.questData?.experienceReward, item.questData?.currencyReward, item.questData?.repeatable,
       item.loreData?.summary, item.loreData?.content, (item.loreData?.relatedEntries || []).join(' | '), (item.loreData?.tags || []).join(' | '),
+      item.dialogueData?.startNodeId, (item.dialogueData?.participants || []).join(' | '), JSON.stringify(item.dialogueData || {}),
       requirements.level, requirements.strength, requirements.dexterity, requirements.intelligence,
       visual.materials, visual.colors, visual.details,
       item.linkedAssetId, item.linkedImageAssetId, item.generationBaseImageAssetId,
