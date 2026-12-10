@@ -1234,14 +1234,16 @@ function renderContentSuggestion(item) {
   const questList = (label, values) => values?.length ? '<p><b>' + label + ':</b> ' + values.map(esc).join(' · ') + '</p>' : '';
   const questMarkup = item.type === 'quest' ? '<div class="content-ai-preview-section"><strong>Estrutura da missão</strong><p>Nível recomendado: ' + esc(questData.recommendedLevel) + ' · XP: ' + esc(questData.experienceReward) + ' · Moedas: ' + esc(questData.currencyReward) + ' · ' + (questData.repeatable ? 'Repetível' : 'Não repetível') + '</p>' + questList('Objetivos', questData.objectives) + questList('Pré-requisitos', questData.prerequisites) + questList('Recompensas', questData.rewards) + '</div>' : '';
   const loreMarkup = item.type === 'lore' ? '<div class="content-ai-preview-section"><strong>Registro de lore</strong><p>' + esc(loreData.summary) + '</p>' + (loreData.content ? '<p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(loreData.content) + '</p>' : '') + questList('Referências relacionadas', loreData.relatedEntries) + questList('Etiquetas', loreData.tags) + '</div>' : '';
+  const dialogueData = item.dialogueData || {};
+  const dialogueMarkup = item.type === 'dialogue' ? '<div class="content-ai-preview-section"><strong>Fluxo de diálogo</strong><p>Nó inicial: ' + esc(dialogueData.startNodeId) + ' · Participantes: ' + (dialogueData.participants || []).map(esc).join(', ') + '</p>' + (dialogueData.nodes || []).map(node => '<p><b>' + esc(node.id) + ' · ' + esc(node.speaker) + ':</b> ' + esc(node.text) + (node.choices?.length ? '<br>Escolhas: ' + node.choices.map(choice => esc(choice.text) + ' → ' + esc(choice.nextNodeId || 'Final')).join(' · ') : ' · Final') + '</p>').join('') + '</div>' : '';
   $('#game-content-ai-preview').innerHTML =
     '<div class="content-ai-preview-heading"><strong>Prévia da sugestão</strong><span>Não foi salva</span></div>' +
     '<h3>' + esc(item.name) + '</h3><div class="content-ai-preview-meta">' + esc(subtype) + ' · ' + esc(rarities[item.rarity]) + '</div>' +
     '<p class="content-ai-preview-description">' + esc(item.description || 'Sem descrição sugerida.') + '</p>' +
     '<div class="content-ai-preview-section"><strong>Detalhes visuais</strong>' + visualHtml + '</div>' +
     (stats.length ? '<div class="content-ai-preview-section"><strong>Atributos sugeridos</strong><div class="content-ai-value-grid">' + statHtml + '</div></div>' : '') +
-    questMarkup + loreMarkup +
-    (item.type === 'lore' ? '' : '<div class="content-ai-preview-section"><strong>Requisitos</strong><p>' + escapeHtml(reqHtml) + '</p></div>') +
+    questMarkup + loreMarkup + dialogueMarkup +
+    (['lore', 'dialogue'].includes(item.type) ? '' : '<div class="content-ai-preview-section"><strong>Requisitos</strong><p>' + escapeHtml(reqHtml) + '</p></div>') +
     '<p class="content-ai-disclaimer">Números iniciais: revise o equilíbrio conforme as regras do seu jogo.</p>';
   $('#game-content-ai-preview').classList.remove('hidden');
   $('#game-content-ai-apply').classList.remove('hidden');
