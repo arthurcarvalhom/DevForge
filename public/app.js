@@ -1114,7 +1114,7 @@ function renderDialogueEditor(raw = null) {
   updateDialogueEditorSummary(data);
   $('#content-dialogue-json').value = JSON.stringify(data, null, 2);
   renderDialogueFlowGraph(data);
-  renderDialogueFlowAnalysis(data);
+  renderDialogueFlowAnalysis(source);
 }
 
 
