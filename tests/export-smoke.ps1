@@ -70,7 +70,7 @@ try {
     }
   }
   Assert-True $ready 'O servidor de teste não ficou pronto.'
-  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.63') 'A API não informou a versão 0.5.63.'
+  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.64') 'A API não informou a versão 0.5.63.'
 
   $projectJson = @{ name = 'Export Smoke'; description = 'Projeto temporário para validar o ZIP.' } | ConvertTo-Json -Compress
   $projectResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/projects') -ContentType 'application/json' -Body $projectJson
@@ -695,7 +695,83 @@ try {
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questDuplicate.item.id) | Out-Null
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questResult.item.id) | Out-Null
 
-  Write-Host 'PASS: personagens, inimigos, habilidades/efeitos e missões; limites, objetivos, recompensas, CSV, duplicação independente, preset Unreal, backups, metadados, integridade e histórico validados.'
+  $loreObject = @{
+    projectId = $projectId
+    type = 'lore'
+    subtype = 'historical_event'
+    name = 'A Queda da Lua Rubra'
+    description = 'O acontecimento que encerrou a Segunda Era.'
+    rarity = 'common'
+    loreData = @{
+      summary = 'Uma noite de eclipse marcou o fim da Segunda Era.'
+      content = "Naquela noite, a lua ficou vermelha.`nAs cidades apagaram suas forjas e os antigos pactos foram quebrados."
+      relatedEntries = @('A Segunda Era', 'Ordem do Véu')
+      tags = @('origem', 'eclipse', 'história antiga')
+    }
+    linkedAssetId = $modelAsset.id
+  }
+  $loreJson = $loreObject | ConvertTo-Json -Depth 8 -Compress
+  $loreResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $loreJson
+  Assert-True ($loreResult.item.type -eq 'lore') 'A API não aceitou o tipo Lore.'
+  Assert-True ($loreResult.item.subtype -eq 'historical_event') 'A API não preservou a categoria Evento histórico.'
+  Assert-True ($loreResult.item.folderPath -like 'Itens do Jogo/Lore e História/Eventos Históricos/*') 'A entrada de lore não recebeu pasta própria.'
+  Assert-True ($loreResult.item.loreData.summary -like '*Segunda Era*') 'O resumo da entrada de lore não foi salvo.'
+  Assert-True ($loreResult.item.loreData.content -like '*pactos foram quebrados*') 'O texto completo da entrada de lore não foi salvo.'
+  Assert-True ($loreResult.item.loreData.relatedEntries.Count -eq 2) 'As referências relacionadas não foram salvas.'
+  Assert-True ($loreResult.item.loreData.tags.Count -eq 3) 'As etiquetas de lore não foram salvas.'
+  Assert-True ($null -eq $loreResult.item.linkedAssetId) 'Uma entrada de lore não deveria manter vínculo com modelo 3D.'
+  Assert-True ($null -eq $loreResult.item.generationBaseImageAssetId) 'Uma entrada de lore não deveria manter imagem-base de reconstrução 3D.'
+
+  $invalidLore = $loreObject.Clone()
+  $invalidLore.name = 'Lore com referências demais'
+  $invalidLore.loreData = @{
+    summary = 'Teste de limite.'
+    content = 'Conteúdo de teste.'
+    relatedEntries = @(1..21 | ForEach-Object { "Referência $_" })
+    tags = @()
+  }
+  $invalidLoreJson = $invalidLore | ConvertTo-Json -Depth 8 -Compress
+  $invalidLoreRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $invalidLoreJson -ErrorAction Stop | Out-Null
+  } catch {
+    $invalidLoreRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'Mais de 20 referências deveriam retornar HTTP 400.'
+  }
+  Assert-True $invalidLoreRejected 'A API aceitou mais de 20 referências relacionadas.'
+
+  $loreExportZip = Join-Path $testRoot 'lore-export.zip'
+  Invoke-WebRequest -UseBasicParsing -Uri ($baseUrl + '/api/projects/' + $projectId + '/export') -OutFile $loreExportZip | Out-Null
+  $loreExportFolder = Join-Path $testRoot 'lore-export'
+  [System.IO.Compression.ZipFile]::ExtractToDirectory($loreExportZip, $loreExportFolder)
+  $loreCsvRows = @(Import-Csv -Path (Join-Path $loreExportFolder 'game-content.csv') -Delimiter ';' -Encoding utf8)
+  $loreCsvRow = @($loreCsvRows | Where-Object { $_.id -eq $loreResult.item.id })[0]
+  Assert-True ([bool]$loreCsvRow) 'A exportação CSV não incluiu a entrada de lore.'
+  Assert-True ($loreCsvRow.tipo -eq 'lore') 'O CSV não identificou o tipo como lore.'
+  Assert-True ($loreCsvRow.categoria -eq 'historical_event') 'O CSV não exportou a categoria de lore.'
+  Assert-True ($loreCsvRow.resumo_lore -like '*Segunda Era*') 'O CSV não exportou o resumo.'
+  Assert-True ($loreCsvRow.texto_lore -like '*pactos foram quebrados*') 'O CSV não exportou o texto completo.'
+  Assert-True ($loreCsvRow.referencias_relacionadas_lore -like '*Ordem do Véu*') 'O CSV não exportou as referências relacionadas.'
+  Assert-True ($loreCsvRow.tags_lore -like '*história antiga*') 'O CSV não exportou as etiquetas.'
+  $loreUnrealRows = @(Import-Csv -Path (Join-Path $loreExportFolder 'unreal\GameContent.csv') -Delimiter ',' -Encoding utf8)
+  Assert-True ($loreUnrealRows.Count -eq 1) 'O preset Unreal recebeu uma entrada de lore antes da fase final.'
+  Assert-True ($loreUnrealRows[0].DevForgeId -eq $itemResult.item.id) 'A inclusão de lore alterou a arma exportada pelo preset Unreal.'
+
+  $loreDuplicate = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content/' + $loreResult.item.id + '/duplicate')
+  Assert-True ($loreDuplicate.item.type -eq 'lore') 'A duplicação não preservou o tipo Lore.'
+  Assert-True ($loreDuplicate.item.loreData.content -eq $loreResult.item.loreData.content) 'A duplicação não preservou o texto completo de lore.'
+  $loreCloneUpdate = @{ loreData = @{ content = 'Texto exclusivo da cópia.'; relatedEntries = @('Referência exclusiva') } } | ConvertTo-Json -Depth 5 -Compress
+  Invoke-RestMethod -Method Patch -Uri ($baseUrl + '/api/game-content/' + $loreDuplicate.item.id) -ContentType 'application/json' -Body $loreCloneUpdate | Out-Null
+  $loreItemsAfterEdit = Invoke-RestMethod -Uri ($baseUrl + '/api/game-content')
+  $originalLoreAfterEdit = @($loreItemsAfterEdit.items | Where-Object { $_.id -eq $loreResult.item.id })[0]
+  $loreCloneAfterEdit = @($loreItemsAfterEdit.items | Where-Object { $_.id -eq $loreDuplicate.item.id })[0]
+  Assert-True ($originalLoreAfterEdit.loreData.content -eq $loreResult.item.loreData.content) 'Editar a cópia alterou o texto original de lore.'
+  Assert-True ($loreCloneAfterEdit.loreData.content -eq 'Texto exclusivo da cópia.') 'O texto da cópia não foi atualizado.'
+  Assert-True ($loreCloneAfterEdit.loreData.relatedEntries[0] -eq 'Referência exclusiva') 'As referências da cópia não foram atualizadas.'
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $loreDuplicate.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $loreResult.item.id) | Out-Null
+
+  Write-Host 'PASS: personagens, inimigos, habilidades/efeitos, missões e lore; limites, texto narrativo, referências, etiquetas, CSV, duplicação independente, preset Unreal, backups, metadados, integridade e histórico validados.'
 } finally {
   if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
   $env:HOST = $oldHost
