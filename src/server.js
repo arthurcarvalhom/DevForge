@@ -339,7 +339,7 @@ function buildGameContentRecord(body, store, existing = null) {
     throw Object.assign(new Error('Escolha uma categoria válida para o tipo de conteúdo selecionado.'), { statusCode: 400 });
   }
 
-  const rarity = type === 'lore' ? 'common' : cleanText(body.rarity ?? existing?.rarity ?? 'common', 20);
+  const rarity = ['lore', 'dialogue'].includes(type) ? 'common' : cleanText(body.rarity ?? existing?.rarity ?? 'common', 20);
   if (!GAME_CONTENT_RARITIES.includes(rarity)) {
     throw Object.assign(new Error('Escolha uma raridade válida.'), { statusCode: 400 });
   }
