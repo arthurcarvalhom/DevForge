@@ -1129,6 +1129,15 @@ try {
   Assert-True ($questCloneAfterEdit.questData.rewardItems[0].itemId -eq $questRewardItemResult.item.id -and [int]$questCloneAfterEdit.questData.rewardItems[0].quantity -eq 3) 'A edição parcial apagou os itens vinculados da cópia.'
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questDuplicate.item.id) | Out-Null
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questResult.item.id) | Out-Null
+  $rewardItemStockDeleteBlocked = $false
+  try {
+    Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questRewardItemResult.item.id) -ErrorAction Stop | Out-Null
+  } catch {
+    $rewardItemStockDeleteBlocked = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Excluir um item com estoque positivo deveria retornar HTTP 409.'
+  }
+  Assert-True $rewardItemStockDeleteBlocked 'A API permitiu excluir um item que ainda estava no inventário.'
+  Invoke-RestMethod -Method Post -Uri $adjustUrl -ContentType 'application/json' -Body (@{ itemId = $questRewardItemResult.item.id; delta = -3 } | ConvertTo-Json -Compress) | Out-Null
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questRewardItemResult.item.id) | Out-Null
 
 
