@@ -70,7 +70,7 @@ try {
     }
   }
   Assert-True $ready 'O servidor de teste não ficou pronto.'
-  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.64') 'A API não informou a versão 0.5.63.'
+  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.65') 'A API não informou a versão 0.5.65.'
 
   $projectJson = @{ name = 'Export Smoke'; description = 'Projeto temporário para validar o ZIP.' } | ConvertTo-Json -Compress
   $projectResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/projects') -ContentType 'application/json' -Body $projectJson
@@ -771,7 +771,71 @@ try {
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $loreDuplicate.item.id) | Out-Null
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $loreResult.item.id) | Out-Null
 
-  Write-Host 'PASS: personagens, inimigos, habilidades/efeitos, missões e lore; limites, texto narrativo, referências, etiquetas, CSV, duplicação independente, preset Unreal, backups, metadados, integridade e histórico validados.'
+  $dialogueObject = @{
+    projectId = $projectId
+    type = 'dialogue'
+    subtype = 'conversation'
+    name = 'A Guarda do Portão'
+    description = 'Conversa ramificada com um guarda da cidade.'
+    dialogueData = @{
+      startNodeId = 'inicio'
+      participants = @('Guarda', 'Jogador')
+      nodes = @(
+        @{ id = 'inicio'; speaker = 'Guarda'; text = 'O que deseja?'; choices = @(
+          @{ text = 'Pedir passagem'; nextNodeId = 'autorizado' },
+          @{ text = 'Ameaçar o guarda'; nextNodeId = 'hostil' }
+        ) },
+        @{ id = 'autorizado'; speaker = 'Guarda'; text = 'Pode entrar.'; choices = @() },
+        @{ id = 'hostil'; speaker = 'Guarda'; text = 'Afaste-se!'; choices = @(
+          @{ text = 'Recuar'; nextNodeId = $null }
+        ) }
+      )
+    }
+    linkedAssetId = $modelAsset.id
+  }
+  $dialogueJson = $dialogueObject | ConvertTo-Json -Depth 10 -Compress
+  $dialogueResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $dialogueJson
+  Assert-True ($dialogueResult.item.type -eq 'dialogue') 'A API não aceitou o tipo Diálogo.'
+  Assert-True ($dialogueResult.item.dialogueData.nodes.Count -eq 3) 'Os nós do diálogo não foram salvos.'
+  Assert-True ($dialogueResult.item.dialogueData.nodes[0].choices[1].nextNodeId -eq 'hostil') 'A ramificação do diálogo foi alterada.'
+  Assert-True ($dialogueResult.item.folderPath -like 'Itens do Jogo/Diálogos/Conversas/*') 'O diálogo não recebeu uma pasta própria.'
+  Assert-True ($null -eq $dialogueResult.item.linkedAssetId) 'Um diálogo não deveria manter vínculo com modelo 3D.'
+  Assert-True ($null -eq $dialogueResult.item.generationBaseImageAssetId) 'Um diálogo não deveria manter imagem-base de reconstrução 3D.'
+
+  $invalidDialogue = @{
+    projectId = $projectId
+    type = 'dialogue'
+    subtype = 'conversation'
+    name = 'Diálogo inválido'
+    dialogueData = @{
+      startNodeId = 'inicio'
+      participants = @('Guarda')
+      nodes = @(@{ id = 'inicio'; speaker = 'Guarda'; text = 'Escolha.'; choices = @(@{ text = 'Continuar'; nextNodeId = 'inexistente' }) })
+    }
+  } | ConvertTo-Json -Depth 8 -Compress
+  $invalidDialogueRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $invalidDialogue -ErrorAction Stop | Out-Null
+  } catch {
+    $invalidDialogueRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'Destino inexistente deveria retornar HTTP 400.'
+  }
+  Assert-True $invalidDialogueRejected 'A API aceitou um diálogo com destino inexistente.'
+
+  $dialogueExportZip = Join-Path $testRoot 'dialogue-export.zip'
+  Invoke-WebRequest -UseBasicParsing -Uri ($baseUrl + '/api/projects/' + $projectId + '/export') -OutFile $dialogueExportZip | Out-Null
+  $dialogueExportFolder = Join-Path $testRoot 'dialogue-export'
+  [System.IO.Compression.ZipFile]::ExtractToDirectory($dialogueExportZip, $dialogueExportFolder)
+  $dialogueCsvRows = @(Import-Csv -Path (Join-Path $dialogueExportFolder 'game-content.csv') -Delimiter ';' -Encoding utf8)
+  $dialogueCsvRow = @($dialogueCsvRows | Where-Object { $_.id -eq $dialogueResult.item.id })[0]
+  Assert-True ([bool]$dialogueCsvRow) 'A exportação CSV não incluiu o diálogo.'
+  Assert-True ($dialogueCsvRow.inicio_dialogo -eq 'inicio') 'O CSV não exportou o nó inicial.'
+  Assert-True ($dialogueCsvRow.nos_dialogo_json -like '*autorizado*') 'O CSV não exportou os nós e suas escolhas.'
+  $dialogueUnrealRows = @(Import-Csv -Path (Join-Path $dialogueExportFolder 'unreal\\GameContent.csv') -Delimiter ',' -Encoding utf8)
+  Assert-True ($dialogueUnrealRows.Count -eq 1) 'O preset Unreal recebeu um diálogo antes da fase final.'
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $dialogueResult.item.id) | Out-Null
+
+  Write-Host 'PASS: personagens, inimigos, habilidades/efeitos, missões, lore e diálogos; limites, texto narrativo, referências, etiquetas, ramificações, destinos, CSV, duplicação independente, preset Unreal, backups, metadados, integridade e histórico validados.'
 } finally {
   if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
   $env:HOST = $oldHost

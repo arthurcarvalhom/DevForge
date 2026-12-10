@@ -238,15 +238,16 @@ function setAssetLayout(layout) {
   renderAssets();
 }
 
-const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos', skill: 'Habilidades e Efeitos', quest: 'Missões', lore: 'Lore e História' };
-const GAME_CONTENT_FOLDER_SUBTYPES = { sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados', spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais', gloves: 'Luvas', legs: 'Calças', boots: 'Botas', shield: 'Escudos', playable: 'Jogáveis', npc: 'NPCs', companion: 'Companheiros', merchant: 'Comerciantes', villager: 'Habitantes', beast: 'Feras', undead: 'Mortos-vivos', humanoid: 'Humanoides', demon: 'Demônios', boss: 'Chefes', construct: 'Construtos', active: 'Ativas', passive: 'Passivas', ultimate: 'Definitivas', buff: 'Bônus', debuff: 'Penalidades', heal: 'Cura', damage_over_time: 'Dano Contínuo', crowd_control: 'Controle', shield: 'Escudos', mobility: 'Mobilidade', main: 'Principais', side: 'Secundárias', daily: 'Diárias', weekly: 'Semanais', bounty: 'Contratos', event: 'Eventos', tutorial: 'Tutoriais', world: 'Mundos', lore_location: 'Locais', faction: 'Facções', lore_character: 'Personagens', historical_event: 'Eventos Históricos', artifact: 'Artefatos', lore_creature: 'Criaturas e Povos', legend: 'Lendas', other: 'Outros' };
+const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos', skill: 'Habilidades e Efeitos', quest: 'Missões', lore: 'Lore e História', dialogue: 'Diálogos' };
+const GAME_CONTENT_FOLDER_SUBTYPES = { sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados', spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais', gloves: 'Luvas', legs: 'Calças', boots: 'Botas', shield: 'Escudos', playable: 'Jogáveis', npc: 'NPCs', companion: 'Companheiros', merchant: 'Comerciantes', villager: 'Habitantes', beast: 'Feras', undead: 'Mortos-vivos', humanoid: 'Humanoides', demon: 'Demônios', boss: 'Chefes', construct: 'Construtos', active: 'Ativas', passive: 'Passivas', ultimate: 'Definitivas', buff: 'Bônus', debuff: 'Penalidades', heal: 'Cura', damage_over_time: 'Dano Contínuo', crowd_control: 'Controle', shield: 'Escudos', mobility: 'Mobilidade', main: 'Principais', side: 'Secundárias', daily: 'Diárias', weekly: 'Semanais', bounty: 'Contratos', event: 'Eventos', tutorial: 'Tutoriais', world: 'Mundos', lore_location: 'Locais', faction: 'Facções', lore_character: 'Personagens', historical_event: 'Eventos Históricos', artifact: 'Artefatos', lore_creature: 'Criaturas e Povos', legend: 'Lendas', conversation: 'Conversas', cinematic: 'Cenas e Cinemáticas', quest_dialogue: 'Diálogos de Missão', ambient: 'Conversas Ambientais', merchant_dialogue: 'Comerciantes', tutorial_dialogue: 'Tutoriais de Diálogo', other: 'Outros' };
 
 const CONTENT_LABELS = {
-  weapon: 'Arma', armor: 'Armadura', character: 'Personagem', enemy: 'Inimigo', quest: 'Missão', lore: 'Lore / História',
+  weapon: 'Arma', armor: 'Armadura', character: 'Personagem', enemy: 'Inimigo', quest: 'Missão', lore: 'Lore / História', dialogue: 'Diálogo',
   beast: 'Fera', undead: 'Morto-vivo', humanoid: 'Humanoide', demon: 'Demônio', boss: 'Chefe', construct: 'Construto',
   active: 'Ativa', passive: 'Passiva', ultimate: 'Definitiva', buff: 'Bônus', debuff: 'Penalidade', heal: 'Cura', damage_over_time: 'Dano contínuo', crowd_control: 'Controle', shield: 'Escudo', mobility: 'Mobilidade', skill: 'Habilidade / efeito',
   main: 'Principal', side: 'Secundária', daily: 'Diária', weekly: 'Semanal', bounty: 'Contrato', event: 'Evento', tutorial: 'Tutorial',
   world: 'Mundo', lore_location: 'Local', faction: 'Facção', lore_character: 'Personagem', historical_event: 'Evento histórico', artifact: 'Artefato', lore_creature: 'Criatura ou povo', legend: 'Lenda',
+  conversation: 'Conversa', cinematic: 'Cena / Cinemática', quest_dialogue: 'Diálogo de missão', ambient: 'Conversa ambiental', merchant_dialogue: 'Comerciante', tutorial_dialogue: 'Tutorial de diálogo',
   playable: 'Personagem jogável', npc: 'NPC', companion: 'Companheiro', merchant: 'Comerciante', villager: 'Habitante',
   sword: 'Espada', greatsword: 'Espadão', daggers: 'Adagas', bow: 'Arco', staff: 'Cajado',
   spear: 'Lança', axe: 'Machado', mace: 'Maça',
@@ -816,7 +817,7 @@ function openGameContentDetails(itemId) {
   const requirements = item.requirements || {};
   const questData = item.questData || {};
   const loreData = item.loreData || {};
-  const statRows = ['quest', 'lore'].includes(item.type) ? [] : item.type === 'weapon'
+  const statRows = ['quest', 'lore', 'dialogue'].includes(item.type) ? [] : item.type === 'weapon'
     ? [['Dano', stats.damage], ['Velocidade de ataque', stats.attackSpeed], ['Alcance', stats.range], ['Peso', stats.weight], ['Chance crítica', stats.criticalChance]]
     : item.type === 'character'
       ? [['Vida máxima', stats.health], ['Stamina máxima', stats.stamina], ['Força', stats.strength], ['Destreza', stats.dexterity], ['Inteligência', stats.intelligence], ['Defesa', stats.defense], ['Velocidade de movimento', stats.movementSpeed]]
@@ -852,7 +853,7 @@ function openGameContentDetails(itemId) {
   $('#game-content-generation-base-controls').classList.toggle('hidden', item.subtype !== 'sword');
   if (item.subtype === 'sword') populateGenerationBaseImageSelect(item);
   $('#game-content-detail-title').textContent = item.name;
-  const isVisualOnlyContent = ['skill', 'quest', 'lore'].includes(item.type);
+  const isVisualOnlyContent = ['skill', 'quest', 'lore', 'dialogue'].includes(item.type);
   $('#game-content-detail-model').closest('.content-detail-preview-panel')?.classList.toggle('hidden', isVisualOnlyContent);
   $('#game-content-model-generator').classList.toggle('hidden', isVisualOnlyContent);
   $('#game-content-reference-heading').textContent = item.type === 'skill' ? 'Criar ícone visual da habilidade' : (item.type === 'quest' ? 'Criar ícone visual da missão' : (item.type === 'lore' ? 'Criar símbolo visual da história' : 'Criar imagem de referência isolada'));
@@ -887,6 +888,11 @@ function openGameContentDetails(itemId) {
   const questMarkup = item.type === 'quest'
     ? '<section class="content-detail-section"><h3>Configuração da missão</h3><div class="content-detail-requirements"><span><strong>Nível recomendado</strong> ' + esc(formatGameNumber(questData.recommendedLevel)) + '</span><span><strong>XP</strong> ' + esc(formatGameNumber(questData.experienceReward)) + '</span><span><strong>Moedas</strong> ' + esc(formatGameNumber(questData.currencyReward)) + '</span><span><strong>Repetível</strong> ' + (questData.repeatable ? 'Sim' : 'Não') + '</span></div></section>' + questListMarkup('Objetivos', questData.objectives) + questListMarkup('Pré-requisitos', questData.prerequisites) + questListMarkup('Recompensas', questData.rewards)
     : '';
+  const dialogueData = item.dialogueData || {};
+  const dialogueNodes = Array.isArray(dialogueData.nodes) ? dialogueData.nodes : [];
+  const dialogueMarkup = item.type === 'dialogue'
+    ? '<section class="content-detail-section"><h3>Fluxo de diálogo</h3><p><strong>Nó inicial:</strong> ' + esc(dialogueData.startNodeId) + ' · <strong>Participantes:</strong> ' + (dialogueData.participants || []).map(esc).join(', ') + '</p>' + dialogueNodes.map(node => '<div class="content-detail-section"><h4>' + esc(node.id) + ' · ' + esc(node.speaker) + '</h4><p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(node.text) + '</p>' + (node.choices?.length ? '<ul>' + node.choices.map(choice => '<li>' + esc(choice.text) + ' → ' + esc(choice.nextNodeId || 'Final') + '</li>').join('') + '</ul>' : '<small>Fim de conversa</small>') + '</div>').join('') + '</section>'
+    : '';
   const loreMarkup = item.type === 'lore'
     ? (loreData.summary ? '<section class="content-detail-section"><h3>Resumo</h3><p>' + esc(loreData.summary) + '</p></section>' : '')
       + (loreData.content ? '<section class="content-detail-section"><h3>Texto completo</h3><div style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(loreData.content) + '</div></section>' : '')
@@ -898,7 +904,7 @@ function openGameContentDetails(itemId) {
     : '';
   const folder = item.folderPath || gameContentFolderPath(item.type, item.subtype, item.name);
   $('#game-content-detail-information').innerHTML =
-    description + visualMarkup + questMarkup + loreMarkup + statsMarkup + requirementsMarkup +
+    description + visualMarkup + questMarkup + loreMarkup + dialogueMarkup + statsMarkup + requirementsMarkup +
     '<div class="content-detail-footnote"><span>Projeto</span><strong>' + esc(project?.name || 'Projeto não encontrado') + '</strong><span>Pasta virtual</span><strong>' + esc(folder) + '</strong></div>';
   $('#game-content-detail-edit').dataset.contentEdit = item.id;
   $('#game-content-detail-delete').dataset.contentDelete = item.id;
@@ -922,6 +928,7 @@ function renderGameContent() {
       item.name, item.description || '', visual.materials || '', visual.colors || '', visual.details || '',
       (item.questData?.objectives || []).join(' '), (item.questData?.prerequisites || []).join(' '), (item.questData?.rewards || []).join(' '),
       item.loreData?.summary || '', item.loreData?.content || '', (item.loreData?.relatedEntries || []).join(' '), (item.loreData?.tags || []).join(' '),
+      item.dialogueData?.participants?.join(' ') || '', ...(item.dialogueData?.nodes || []).flatMap(node => [node.speaker, node.text, ...(node.choices || []).map(choice => choice.text)]),
       project?.name || '', CONTENT_LABELS[item.subtype] || item.subtype, CONTENT_LABELS[item.rarity] || item.rarity
     ].join(' ').toLowerCase();
     return projectOk && typeOk && folderOk && (!query || text.includes(query));
@@ -979,11 +986,12 @@ function updateContentTypeFields() {
   $('#skill-stat-fields').classList.toggle('hidden', type !== 'skill');
   $('#quest-data-fields').classList.toggle('hidden', type !== 'quest');
   $('#lore-data-fields').classList.toggle('hidden', type !== 'lore');
-  $('#game-content-rarity-field').classList.toggle('hidden', type === 'lore');
-  $('#game-content-requirements-fields').classList.toggle('hidden', type === 'lore');
-  $('#game-content-model-link-field').classList.toggle('hidden', ['skill', 'quest', 'lore'].includes(type));
-  if (['skill', 'quest', 'lore'].includes(type)) $('#game-content-model').value = '';
-  $('#game-content-visual-heading').textContent = type === 'skill' ? 'Visual e identidade do efeito' : (type === 'quest' ? 'Identidade visual da missão' : (type === 'lore' ? 'Identidade visual da entrada' : 'Detalhes visuais'));
+  $('#dialogue-data-fields').classList.toggle('hidden', type !== 'dialogue');
+  $('#game-content-rarity-field').classList.toggle('hidden', ['lore', 'dialogue'].includes(type));
+  $('#game-content-requirements-fields').classList.toggle('hidden', ['lore', 'dialogue'].includes(type));
+  $('#game-content-model-link-field').classList.toggle('hidden', ['skill', 'quest', 'lore', 'dialogue'].includes(type));
+  if (['skill', 'quest', 'lore', 'dialogue'].includes(type)) $('#game-content-model').value = '';
+  $('#game-content-visual-heading').textContent = type === 'skill' ? 'Visual e identidade do efeito' : (type === 'quest' ? 'Identidade visual da missão' : (type === 'lore' ? 'Identidade visual da entrada' : (type === 'dialogue' ? 'Identidade visual da conversa' : 'Detalhes visuais')));
   populateContentSubtypes(type);
 }
 
@@ -1105,6 +1113,8 @@ function openGameContentModal(itemId = null) {
   $('#content-lore-content').value = loreData.content || '';
   $('#content-lore-related').value = (loreData.relatedEntries || []).join('\\n');
   $('#content-lore-tags').value = (loreData.tags || []).join('\\n');
+  const dialogueData = item?.dialogueData || { startNodeId: 'inicio', participants: ['NPC'], nodes: [{ id: 'inicio', speaker: 'NPC', text: '...', choices: [] }] };
+  $('#content-dialogue-json').value = JSON.stringify(dialogueData, null, 2);
   updateContentTypeFields();
   populateContentSubtypes(item?.type || 'weapon', item?.subtype || '');
   $('#game-content-modal').showModal();
@@ -1162,6 +1172,7 @@ function normalizeContentSuggestion(raw, type, subtype) {
   const stats = raw.stats && typeof raw.stats === 'object' ? raw.stats : {};
   const rawQuestData = raw.questData && typeof raw.questData === 'object' ? raw.questData : {};
   const rawLoreData = raw.loreData && typeof raw.loreData === 'object' ? raw.loreData : {};
+  const rawDialogueData = raw.dialogueData && typeof raw.dialogueData === 'object' ? raw.dialogueData : {};
   const questLines = value => (Array.isArray(value) ? value : String(value ?? '').split(/\r?\n/)).slice(0, 20).map(line => txt(line, 180)).filter(Boolean);
   const loreLines = (value, maxLength) => (Array.isArray(value) ? value : String(value ?? '').split(/\r?\n/)).slice(0, 20).map(line => txt(line, maxLength)).filter(Boolean);
   const visual = raw.visual && typeof raw.visual === 'object' ? raw.visual : {};
@@ -1183,7 +1194,12 @@ function normalizeContentSuggestion(raw, type, subtype) {
       summary: txt(rawLoreData.summary, 500), content: txt(rawLoreData.content, 6000),
       relatedEntries: loreLines(rawLoreData.relatedEntries, 140), tags: loreLines(rawLoreData.tags, 40)
     } : null,
-    stats: ['quest', 'lore'].includes(type) ? {} : type === 'weapon'
+    dialogueData: type === 'dialogue' ? {
+      startNodeId: txt(rawDialogueData.startNodeId, 40),
+      participants: (Array.isArray(rawDialogueData.participants) ? rawDialogueData.participants : []).slice(0, 12).map(value => txt(value, 80)).filter(Boolean),
+      nodes: (Array.isArray(rawDialogueData.nodes) ? rawDialogueData.nodes : []).slice(0, 40).map(node => ({ id: txt(node?.id, 40), speaker: txt(node?.speaker, 80), text: txt(node?.text, 4000), choices: (Array.isArray(node?.choices) ? node.choices : []).slice(0, 8).map(choice => ({ text: txt(choice?.text, 240), nextNodeId: choice?.nextNodeId ? txt(choice.nextNodeId, 40) : null })) }))
+    } : null,
+    stats: ['quest', 'lore', 'dialogue'].includes(type) ? {} : type === 'weapon'
       ? { damage: num(stats.damage, 0, 100000), attackSpeed: num(stats.attackSpeed, 1, 100), range: num(stats.range, 1, 100000), weight: num(stats.weight, 0, 100000), criticalChance: num(stats.criticalChance, 0, 100) }
       : type === 'character'
         ? { health: num(stats.health, 100, 100000), stamina: num(stats.stamina, 100, 100000), strength: num(stats.strength, 10, 9999), dexterity: num(stats.dexterity, 0, 9999), intelligence: num(stats.intelligence, 10, 9999), defense: num(stats.defense, 0, 100000), movementSpeed: num(stats.movementSpeed, 1, 100) }
@@ -1197,7 +1213,7 @@ function normalizeContentSuggestion(raw, type, subtype) {
 
 function renderContentSuggestion(item) {
   const rarities = { common: 'Comum', uncommon: 'Incomum', rare: 'Raro', epic: 'Épico', legendary: 'Lendário' };
-  const stats = ['quest', 'lore'].includes(item.type) ? [] : item.type === 'weapon'
+  const stats = ['quest', 'lore', 'dialogue'].includes(item.type) ? [] : item.type === 'weapon'
     ? [['Dano', item.stats.damage], ['Velocidade', item.stats.attackSpeed], ['Alcance', item.stats.range], ['Peso', item.stats.weight], ['Chance crítica', item.stats.criticalChance + '%']]
     : item.type === 'character'
       ? [['Vida máxima', item.stats.health], ['Stamina máxima', item.stats.stamina], ['Força', item.stats.strength], ['Destreza', item.stats.dexterity], ['Inteligência', item.stats.intelligence], ['Defesa', item.stats.defense], ['Velocidade', item.stats.movementSpeed]]
@@ -1218,14 +1234,16 @@ function renderContentSuggestion(item) {
   const questList = (label, values) => values?.length ? '<p><b>' + label + ':</b> ' + values.map(esc).join(' · ') + '</p>' : '';
   const questMarkup = item.type === 'quest' ? '<div class="content-ai-preview-section"><strong>Estrutura da missão</strong><p>Nível recomendado: ' + esc(questData.recommendedLevel) + ' · XP: ' + esc(questData.experienceReward) + ' · Moedas: ' + esc(questData.currencyReward) + ' · ' + (questData.repeatable ? 'Repetível' : 'Não repetível') + '</p>' + questList('Objetivos', questData.objectives) + questList('Pré-requisitos', questData.prerequisites) + questList('Recompensas', questData.rewards) + '</div>' : '';
   const loreMarkup = item.type === 'lore' ? '<div class="content-ai-preview-section"><strong>Registro de lore</strong><p>' + esc(loreData.summary) + '</p>' + (loreData.content ? '<p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(loreData.content) + '</p>' : '') + questList('Referências relacionadas', loreData.relatedEntries) + questList('Etiquetas', loreData.tags) + '</div>' : '';
+  const dialogueData = item.dialogueData || {};
+  const dialogueMarkup = item.type === 'dialogue' ? '<div class="content-ai-preview-section"><strong>Fluxo de diálogo</strong><p>Nó inicial: ' + esc(dialogueData.startNodeId) + ' · Participantes: ' + (dialogueData.participants || []).map(esc).join(', ') + '</p>' + (dialogueData.nodes || []).map(node => '<p><b>' + esc(node.id) + ' · ' + esc(node.speaker) + ':</b> ' + esc(node.text) + (node.choices?.length ? '<br>Escolhas: ' + node.choices.map(choice => esc(choice.text) + ' → ' + esc(choice.nextNodeId || 'Final')).join(' · ') : ' · Final') + '</p>').join('') + '</div>' : '';
   $('#game-content-ai-preview').innerHTML =
     '<div class="content-ai-preview-heading"><strong>Prévia da sugestão</strong><span>Não foi salva</span></div>' +
     '<h3>' + esc(item.name) + '</h3><div class="content-ai-preview-meta">' + esc(subtype) + ' · ' + esc(rarities[item.rarity]) + '</div>' +
     '<p class="content-ai-preview-description">' + esc(item.description || 'Sem descrição sugerida.') + '</p>' +
     '<div class="content-ai-preview-section"><strong>Detalhes visuais</strong>' + visualHtml + '</div>' +
     (stats.length ? '<div class="content-ai-preview-section"><strong>Atributos sugeridos</strong><div class="content-ai-value-grid">' + statHtml + '</div></div>' : '') +
-    questMarkup + loreMarkup +
-    (item.type === 'lore' ? '' : '<div class="content-ai-preview-section"><strong>Requisitos</strong><p>' + escapeHtml(reqHtml) + '</p></div>') +
+    questMarkup + loreMarkup + dialogueMarkup +
+    (['lore', 'dialogue'].includes(item.type) ? '' : '<div class="content-ai-preview-section"><strong>Requisitos</strong><p>' + escapeHtml(reqHtml) + '</p></div>') +
     '<p class="content-ai-disclaimer">Números iniciais: revise o equilíbrio conforme as regras do seu jogo.</p>';
   $('#game-content-ai-preview').classList.remove('hidden');
   $('#game-content-ai-apply').classList.remove('hidden');
@@ -1253,7 +1271,9 @@ async function generateGameContentSuggestion(mode = 'description') {
   const subtype = $('#game-content-subtype').value;
   const project = state.projects.find(entry => entry.id === $('#game-content-project').value);
   const names = state.gameContent.filter(entry => entry.projectId === $('#game-content-project').value).slice(0, 12).map(entry => entry.name);
-  const schema = type === 'lore'
+  const schema = type === 'dialogue'
+    ? '{"name":"...","rarity":"common","description":"...","visual":{"materials":"","colors":"","details":""},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{},"dialogueData":{"startNodeId":"inicio","participants":["NPC","Jogador"],"nodes":[{"id":"inicio","speaker":"NPC","text":"...","choices":[{"text":"...","nextNodeId":"fim"}]},{"id":"fim","speaker":"NPC","text":"...","choices":[]}]}}'
+    : type === 'lore'
     ? '{"name":"...","rarity":"common","description":"...","visual":{"materials":"","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{},"loreData":{"summary":"...","content":"...","relatedEntries":["..."],"tags":["..."]}}'
     : type === 'weapon'
     ? '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","visual":{"materials":"...","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{"damage":0,"attackSpeed":1,"range":1,"weight":0,"criticalChance":0}}'
@@ -1274,6 +1294,7 @@ async function generateGameContentSuggestion(mode = 'description') {
     'Responda SOMENTE com JSON válido, sem Markdown ou explicações.',
     'Use exatamente os campos e tipos do esquema. Atributos são sugestões iniciais, não universalmente balanceados; evite números exagerados.',
     'Não crie arquivos, imagens ou modelos 3D. Não diga que salvou o item.',
+    type === 'dialogue' ? 'Para diálogos, crie IDs únicos simples, participantes consistentes e destinos existentes. Use nextNodeId null para finais. Crie escolhas e ramificações coerentes.' : '',
     'Tipo fixo: ' + type + '. Categoria fixa: ' + subtype + '. Não altere esses valores.',
     'Projeto: ' + (project ? project.name : 'Projeto atual') + '. Contexto: ' + (project && project.description ? project.description : 'Não informado.'),
     'Itens existentes para evitar nomes repetidos: ' + (names.length ? names.join(', ') : 'nenhum') + '. Crie uma ideia diferente deles.',
@@ -1386,6 +1407,9 @@ function applyContentSuggestion() {
     $('#content-lore-related').value = (loreData.relatedEntries || []).join('\n');
     $('#content-lore-tags').value = (loreData.tags || []).join('\n');
     $('#game-content-rarity').value = 'common';
+  } else if (item.type === 'dialogue') {
+    $('#content-dialogue-json').value = JSON.stringify(item.dialogueData, null, 2);
+    $('#game-content-rarity').value = 'common';
   } else {
     $('#content-defense').value = item.stats.defense;
     $('#content-armor-weight').value = item.stats.weight;
@@ -1422,7 +1446,7 @@ async function saveGameContent(event) {
           tickInterval: $('#content-skill-tick-interval').value,
           maxStacks: $('#content-skill-max-stacks').value
         }
-      : ['quest', 'lore'].includes(type)
+      : ['quest', 'lore', 'dialogue'].includes(type)
         ? {}
       : type === 'enemy'
       ? {
@@ -1451,6 +1475,11 @@ async function saveGameContent(event) {
               physicalResistance: $('#content-physical-resistance').value,
               magicResistance: $('#content-magic-resistance').value
             };
+  let dialogueData = null;
+  if (type === 'dialogue') {
+    try { dialogueData = JSON.parse($('#content-dialogue-json').value); }
+    catch { toast('O JSON do diálogo está inválido. Corrija a estrutura antes de salvar.', 'error'); return; }
+  }
   const body = {
     projectId: $('#game-content-project').value,
     type,
@@ -1485,6 +1514,7 @@ async function saveGameContent(event) {
       relatedEntries: $('#content-lore-related').value.split(/\r?\n/).map(line => line.trim()).filter(Boolean),
       tags: $('#content-lore-tags').value.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
     } : null,
+    dialogueData,
     linkedAssetId: $('#game-content-model').value || null,
     linkedImageAssetId: $('#game-content-image').value || null
   };

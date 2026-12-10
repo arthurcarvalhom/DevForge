@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101218" />
-  <meta name="devforge-version" content="0.5.64" />
+  <meta name="devforge-version" content="0.5.65" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.64" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.64-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.65" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.65-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -32,7 +32,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.64</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.65</span></div>
       </div>
     </aside>
 
@@ -107,7 +107,7 @@
 
       <section class="view" id="view-content">
         <div class="page-heading compact-heading">
-          <div><div class="eyebrow">DADOS DO JOGO</div><h1>Game Content Studio</h1><p>Cadastre armas, armaduras e personagens com atributos de gameplay separados dos arquivos 3D.</p></div>
+          <div><div class="eyebrow">DADOS DO JOGO</div><h1>Game Content Studio</h1><p>Cadastre armas, armaduras, personagens, missões, lore e diálogos com dados estruturados separados dos arquivos 3D.</p></div>
           <button class="button button-primary" id="game-content-new">＋ Novo item</button>
         </div>
 
@@ -136,7 +136,7 @@
         <div class="toolbar content-toolbar">
           <label class="search-box"><span>⌕</span><input type="search" id="game-content-search" placeholder="Buscar por nome, descrição ou tipo..." /></label>
           <select id="game-content-project-filter" aria-label="Filtrar conteúdo por projeto"><option value="">Todos os projetos</option></select>
-          <select id="game-content-type-filter" aria-label="Filtrar por tipo de conteúdo"><option value="">Todos os tipos de conteúdo</option><option value="weapon">Armas</option><option value="armor">Armaduras</option><option value="character">Personagens</option><option value="enemy">Inimigos</option><option value="skill">Habilidades / efeitos</option><option value="quest">Missões</option><option value="lore">Lore / História</option></select>
+          <select id="game-content-type-filter" aria-label="Filtrar por tipo de conteúdo"><option value="">Todos os tipos de conteúdo</option><option value="weapon">Armas</option><option value="armor">Armaduras</option><option value="character">Personagens</option><option value="enemy">Inimigos</option><option value="skill">Habilidades / efeitos</option><option value="quest">Missões</option><option value="lore">Lore / História</option><option value="dialogue">Diálogos</option></select>
           <select id="game-content-folder-filter" aria-label="Filtrar por pasta"><option value="">Todas as pastas</option></select>
         </div>
         <p class="asset-results-count" id="game-content-count" aria-live="polite">0 itens</p>
@@ -238,7 +238,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.5.64</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.5.65</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -303,7 +303,7 @@
       </div>
       <label class="field-label">Projeto<select id="game-content-project" required></select></label>
       <div class="content-form-row">
-        <label class="field-label">Tipo<select id="game-content-type"><option value="weapon">Arma</option><option value="armor">Armadura</option><option value="character">Personagem</option><option value="enemy">Inimigo</option><option value="skill">Habilidade / efeito</option><option value="quest">Missão</option><option value="lore">Lore / História</option></select></label>
+        <label class="field-label">Tipo<select id="game-content-type"><option value="weapon">Arma</option><option value="armor">Armadura</option><option value="character">Personagem</option><option value="enemy">Inimigo</option><option value="skill">Habilidade / efeito</option><option value="quest">Missão</option><option value="lore">Lore / História</option><option value="dialogue">Diálogo</option></select></label>
         <label class="field-label">Categoria<select id="game-content-subtype"></select></label>
       </div>
       <div class="content-form-row">
@@ -430,6 +430,14 @@
           <label class="field-label content-field-full">Etiquetas <span class="optional">(uma por linha, até 20)</span><textarea id="content-lore-tags" rows="2" maxlength="1000" placeholder="origem&#10;mitologia&#10;segunda era"></textarea></label>
         </div>
       </section>
+      <section id="dialogue-data-fields" class="content-stat-fields hidden">
+        <div class="detail-section-heading"><strong>Fluxo de diálogo</strong><span>Conversas, escolhas e ramificações</span></div>
+        <p class="content-model-help">Cada nó representa uma fala. As escolhas apontam para o ID do próximo nó; use null para encerrar a conversa. O nó inicial precisa existir.</p>
+        <label class="field-label content-field-full">Estrutura do diálogo (JSON) <span class="optional">até 40 nós · até 8 escolhas por nó</span>
+          <textarea id="content-dialogue-json" rows="16" maxlength="48000" spellcheck="false" placeholder='{"startNodeId":"inicio","participants":["Jogador","Guarda"],"nodes":[{"id":"inicio","speaker":"Guarda","text":"O que deseja?","choices":[{"text":"Passar","nextNodeId":"fim"},{"text":"Sair","nextNodeId":null}]},{"id":"fim","speaker":"Guarda","text":"Pode passar.","choices":[]}]}'></textarea>
+        </label>
+        <small class="content-model-help">O DevForge valida IDs repetidos, personagens, nó inicial e todos os destinos antes de salvar.</small>
+      </section>
       <p class="content-form-note">O modelo 3D é uma referência ao arquivo do Asset Manager. A exportação estruturada para Unreal Engine e Unity será adicionada em uma etapa futura.</p>
       <div class="modal-actions"><button class="button button-secondary" type="button" data-close-dialog>Cancelar</button><button class="button button-primary" id="game-content-save" type="submit">Salvar item</button></div>
     </form>
@@ -513,6 +521,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.64-ui" defer></script>
+  <script src="/app.js?v=0.5.65-ui" defer></script>
 </body>
 </html>
