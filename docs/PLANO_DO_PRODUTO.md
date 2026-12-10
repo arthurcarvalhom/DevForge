@@ -46,7 +46,7 @@ Empresas maiores entram como público futuro, depois que projetos, permissões, 
 - Personagens, atributos e classes.
 - Habilidades e efeitos (fichas estruturadas adicionadas na versão 0.5.62).
 - Inimigos e criaturas.
-- Missões, diálogos e lore (missões adicionadas na 0.5.63; fichas estruturadas de diálogos e lore adicionadas na 0.5.73).
+- Missões, diálogos e lore (missões adicionadas na 0.5.63; fichas estruturadas de diálogos e lore na 0.5.73; itens de recompensa vinculados ao inventário na 0.5.74).
 - Raridades, itens/materiais, tabelas de loot, receitas e execução de fabricação com inventário persistente por projeto (0.5.64–0.5.67). Interface visual do inventário e integração com personagem/progressão continuam planejadas.
 - Referências cruzadas com assets do Asset Manager.
 - Exportação de dados em JSON/CSV e formatos planejados para Unreal Engine e Unity.
