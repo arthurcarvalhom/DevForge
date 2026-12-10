@@ -28,7 +28,7 @@ const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
 const MAX_PROJECT_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_BACKUP_ARCHIVE_BYTES = MAX_PROJECT_EXPORT_BYTES + 32 * 1024 * 1024;
-const APP_VERSION = '0.5.72';
+const APP_VERSION = '0.5.73';
 let activeApiRequests = 0;
 let backupRestoreLock = false;
 let backupRestoreDrain = null;
@@ -188,7 +188,7 @@ function safeFolderSegment(value) {
   return safe.slice(0, 80) || 'Sem nome';
 }
 
-const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos', skill: 'Habilidades e Efeitos', quest: 'Missões', item: 'Itens', recipe: 'Receitas' };
+const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos', skill: 'Habilidades e Efeitos', quest: 'Missões', item: 'Itens', recipe: 'Receitas', dialogue: 'Diálogos', lore: 'Lore' };
 const GAME_CONTENT_FOLDER_SUBTYPES = {
   sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados',
   spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais',
@@ -200,7 +200,9 @@ const GAME_CONTENT_FOLDER_SUBTYPES = {
   ore: 'Minérios', wood: 'Madeiras', stone: 'Pedras', leather: 'Couros', herb: 'Ervas', gem: 'Gemas', essence: 'Essências', crafted_material: 'Materiais Processados',
   potion: 'Poções', food: 'Alimentos', scroll: 'Pergaminhos', quest_item: 'Itens de Missão', currency: 'Moedas', misc: 'Diversos',
   other: 'Outros',
-  smithing: 'Ferraria', alchemy: 'Alquimia', cooking: 'Culinária', refining: 'Refinamento', enchanting: 'Encantamento'
+  smithing: 'Ferraria', alchemy: 'Alquimia', cooking: 'Culinária', refining: 'Refinamento', enchanting: 'Encantamento',
+  greeting: 'Saudações', dialogue_quest: 'Missões', shop: 'Comércio', combat: 'Combate', farewell: 'Despedidas', ambient: 'Ambientais', choice: 'Escolhas',
+  world: 'Mundo', history: 'História', location: 'Locais', faction: 'Facções', culture: 'Culturas', artifact: 'Artefatos', legend: 'Lendas', document: 'Documentos'
 };
 
 
@@ -305,7 +307,9 @@ const GAME_CONTENT_SUBTYPES = {
   skill: ['active', 'passive', 'ultimate', 'buff', 'debuff', 'heal', 'damage_over_time', 'crowd_control', 'shield', 'mobility', 'other'],
   quest: ['main', 'side', 'daily', 'weekly', 'bounty', 'event', 'tutorial', 'other'],
   item: ['ore', 'wood', 'stone', 'leather', 'herb', 'gem', 'essence', 'crafted_material', 'potion', 'food', 'scroll', 'quest_item', 'currency', 'misc'],
-  recipe: ['smithing', 'alchemy', 'cooking', 'refining', 'enchanting', 'other']
+  recipe: ['smithing', 'alchemy', 'cooking', 'refining', 'enchanting', 'other'],
+  dialogue: ['greeting', 'dialogue_quest', 'shop', 'combat', 'farewell', 'ambient', 'choice', 'other'],
+  lore: ['world', 'history', 'location', 'faction', 'culture', 'artifact', 'legend', 'document', 'other']
 };
 const GAME_CONTENT_STAT_LIMITS = {
   weapon: { damage: 100000, attackSpeed: 100, range: 100000, weight: 100000, criticalChance: 100 },
@@ -315,7 +319,7 @@ const GAME_CONTENT_STAT_LIMITS = {
   skill: { power: 100000, resourceCost: 100000, cooldown: 86400, duration: 86400, range: 100000, areaRadius: 100000, castTime: 3600, tickInterval: 3600, maxStacks: 1000 },
   quest: {},
   item: {},
-  recipe: {}
+  recipe: {}, dialogue: {}, lore: {}
 };
 const GAME_CONTENT_RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
 const GAME_CONTENT_MODEL_EXTENSIONS = new Set(['glb', 'gltf', 'fbx', 'obj', 'stl', 'dae', 'blend', 'usd', 'usdz']);
@@ -327,7 +331,7 @@ function buildGameContentRecord(body, store, existing = null) {
   }
   const type = cleanText(body.type ?? existing?.type, 20);
   if (!Object.hasOwn(GAME_CONTENT_SUBTYPES, type)) {
-    throw Object.assign(new Error('Escolha um tipo válido: arma, armadura, personagem, inimigo, habilidade/efeito, missão, item ou receita.'), { statusCode: 400 });
+    throw Object.assign(new Error('Escolha um tipo válido: arma, armadura, personagem, inimigo, habilidade/efeito, missão, item, receita, diálogo ou lore.'), { statusCode: 400 });
   }
 
   const projectId = cleanText(body.projectId ?? existing?.projectId, 64);
@@ -349,7 +353,7 @@ function buildGameContentRecord(body, store, existing = null) {
   }
 
   const rawLinkedAssetId = Object.hasOwn(body, 'linkedAssetId') ? body.linkedAssetId : existing?.linkedAssetId;
-  const linkedAssetId = ['skill', 'quest', 'recipe'].includes(type) ? null : (cleanText(rawLinkedAssetId, 64) || null);
+  const linkedAssetId = ['skill', 'quest', 'recipe', 'dialogue', 'lore'].includes(type) ? null : (cleanText(rawLinkedAssetId, 64) || null);
   if (linkedAssetId) {
     const linkedAsset = store.assets.find(asset => asset.id === linkedAssetId);
     const latestVersionName = linkedAsset ? (getAssetVersions(linkedAsset).at(-1)?.name || linkedAsset.name || '') : '';
@@ -373,7 +377,7 @@ function buildGameContentRecord(body, store, existing = null) {
   const rawGenerationBaseImageAssetId = Object.hasOwn(body, 'generationBaseImageAssetId')
     ? body.generationBaseImageAssetId
     : existing?.generationBaseImageAssetId;
-  const generationBaseImageAssetId = ['skill', 'quest', 'recipe'].includes(type) ? null : (cleanText(rawGenerationBaseImageAssetId, 64) || null);
+  const generationBaseImageAssetId = ['skill', 'quest', 'recipe', 'dialogue', 'lore'].includes(type) ? null : (cleanText(rawGenerationBaseImageAssetId, 64) || null);
   if (generationBaseImageAssetId) {
     const baseImageAsset = store.assets.find(asset => asset.id === generationBaseImageAssetId);
     const baseVersion = baseImageAsset
@@ -579,6 +583,42 @@ function buildGameContentRecord(body, store, existing = null) {
     recipeData = { ingredients, outputs, station, requiredSkillId: skill?.id || null, requiredSkillName: skill?.name || '', minLevel, craftingTimeSeconds };
   }
 
+  const incomingDialogueData = body.dialogueData && typeof body.dialogueData === 'object' && !Array.isArray(body.dialogueData) ? body.dialogueData : null;
+  const existingDialogueData = existing?.dialogueData || {};
+  const dialogueField = key => incomingDialogueData && Object.hasOwn(incomingDialogueData, key) ? incomingDialogueData[key] : existingDialogueData[key];
+  const incomingLoreData = body.loreData && typeof body.loreData === 'object' && !Array.isArray(body.loreData) ? body.loreData : null;
+  const existingLoreData = existing?.loreData || {};
+  const loreField = key => incomingLoreData && Object.hasOwn(incomingLoreData, key) ? incomingLoreData[key] : existingLoreData[key];
+  const parseNarrativeLines = (value, field, maxLength = 180) => {
+    if (value === undefined || value === null || value === '') return [];
+    const entries = Array.isArray(value) ? value : (typeof value === 'string' ? value.split(/\r?\n/) : null);
+    if (!entries || entries.some(entry => typeof entry !== 'string')) {
+      throw Object.assign(new Error(`O campo "${field}" precisa ser uma lista de textos.`), { statusCode: 400 });
+    }
+    if (entries.length > 20) throw Object.assign(new Error(`O campo "${field}" aceita no máximo 20 linhas.`), { statusCode: 400 });
+    return entries.map(entry => cleanText(entry, maxLength)).filter(Boolean);
+  };
+  const parseNarrativeText = (value, field, maxLength) => {
+    if (value === undefined || value === null) return '';
+    if (typeof value !== 'string') throw Object.assign(new Error(`O campo "${field}" precisa ser um texto.`), { statusCode: 400 });
+    return cleanText(value, maxLength);
+  };
+  const dialogueData = type === 'dialogue' ? {
+    speaker: parseNarrativeText(dialogueField('speaker'), 'speaker', 120),
+    text: parseNarrativeText(dialogueField('text'), 'text', 6000),
+    tone: parseNarrativeText(dialogueField('tone'), 'tone', 120),
+    trigger: parseNarrativeText(dialogueField('trigger'), 'trigger', 180),
+    conditions: parseNarrativeLines(dialogueField('conditions'), 'conditions'),
+    choices: parseNarrativeLines(dialogueField('choices'), 'choices', 220)
+  } : null;
+  const loreData = type === 'lore' ? {
+    author: parseNarrativeText(loreField('author'), 'author', 120),
+    era: parseNarrativeText(loreField('era'), 'era', 120),
+    location: parseNarrativeText(loreField('location'), 'location', 120),
+    content: parseNarrativeText(loreField('content'), 'content', 12000),
+    relatedTerms: parseNarrativeLines(loreField('relatedTerms'), 'relatedTerms', 120)
+  } : null;
+
   const now = new Date().toISOString();
   return {
     id: existing?.id || randomUUID(),
@@ -595,6 +635,8 @@ function buildGameContentRecord(body, store, existing = null) {
     enemyData,
     itemData,
     recipeData,
+    dialogueData,
+    loreData,
     linkedAssetId,
     linkedImageAssetId,
     generationBaseImageAssetId,
@@ -679,6 +721,8 @@ function buildGameContentExportCsv(items) {
     'receita_ingredientes', 'receita_resultados', 'receita_estacao', 'receita_habilidade_id', 'receita_nivel_minimo', 'receita_tempo_segundos',
     'potencia_habilidade', 'custo_recurso', 'recarga_segundos', 'duracao_segundos', 'alcance_habilidade', 'raio_area', 'conjuracao_segundos', 'intervalo_pulsos', 'maximo_acumulos',
     'objetivos_missao', 'pre_requisitos_missao', 'recompensas_missao', 'nivel_recomendado', 'recompensa_xp_missao', 'recompensa_moeda_missao', 'missao_repetivel',
+    'falante_dialogo', 'texto_dialogo', 'tom_dialogo', 'gatilho_dialogo', 'condicoes_dialogo', 'escolhas_dialogo',
+    'autor_lore', 'era_lore', 'local_lore', 'conteudo_lore', 'termos_relacionados_lore',
     'nivel_requerido', 'forca_requerida', 'destreza_requerida', 'inteligencia_requerida',
     'materiais', 'cores', 'detalhes_visuais',
     'asset_modelo_id', 'asset_imagem_id', 'imagem_base_id',
@@ -700,6 +744,10 @@ function buildGameContentExportCsv(items) {
       stats.power, stats.resourceCost, stats.cooldown, stats.duration, stats.range, stats.areaRadius, stats.castTime, stats.tickInterval, stats.maxStacks,
       (item.questData?.objectives || []).join(' | '), (item.questData?.prerequisites || []).join(' | '), (item.questData?.rewards || []).join(' | '),
       item.questData?.recommendedLevel, item.questData?.experienceReward, item.questData?.currencyReward, item.questData?.repeatable,
+      item.dialogueData?.speaker, item.dialogueData?.text, item.dialogueData?.tone, item.dialogueData?.trigger,
+      (item.dialogueData?.conditions || []).join(' | '), (item.dialogueData?.choices || []).join(' | '),
+      item.loreData?.author, item.loreData?.era, item.loreData?.location, item.loreData?.content,
+      (item.loreData?.relatedTerms || []).join(' | '),
       requirements.level, requirements.strength, requirements.dexterity, requirements.intelligence,
       visual.materials, visual.colors, visual.details,
       item.linkedAssetId, item.linkedImageAssetId, item.generationBaseImageAssetId,
@@ -2678,7 +2726,7 @@ async function handleApi(req, res, url) {
 
   if (pathname === '/api/game-content' && req.method === 'POST') {
     let body;
-    try { body = await readJson(req, 24 * 1024); }
+    try { body = await readJson(req, 64 * 1024); }
     catch (error) { return sendError(res, error.statusCode || 400, error.message); }
     const store = await readStore();
     let item;
@@ -2736,18 +2784,20 @@ async function handleApi(req, res, url) {
     try { body = await readJson(req, 12 * 1024); }
     catch (error) { return sendError(res, error.statusCode || 400, error.message); }
 
-    const localStatus = await getComfyUIStatus();
-    if (!localStatus.connected) return sendError(res, 503, 'ComfyUI local está fechado ou indisponível. Abra o servidor local na porta 8188.');
-    if (localStatus.checkpointAvailable === false) {
-      return sendError(res, 409, 'O ComfyUI está aberto, mas não encontrou nenhum checkpoint utilizável em models/checkpoints.');
-    }
-
     activeImageGenerations.add(itemId);
     let createdStorageName = null;
     try {
       const store = await readStore();
       const item = store.gameContent.find(entry => entry.id === itemId);
       if (!item) return sendError(res, 404, 'Item de jogo não encontrado.');
+      if (['dialogue', 'lore'].includes(item.type)) {
+        return sendError(res, 400, 'Diálogos e lore são conteúdo narrativo e não aceitam geração automática de imagem de referência.');
+      }
+      const localStatus = await getComfyUIStatus();
+      if (!localStatus.connected) return sendError(res, 503, 'ComfyUI local está fechado ou indisponível. Abra o servidor local na porta 8188.');
+      if (localStatus.checkpointAvailable === false) {
+        return sendError(res, 409, 'O ComfyUI está aberto, mas não encontrou nenhum checkpoint utilizável em models/checkpoints.');
+      }
 
       const project = store.projects.find(entry => entry.id === item.projectId);
       let imageToImageSource = null;
@@ -3335,7 +3385,7 @@ async function handleApi(req, res, url) {
   const gameContentMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)$/i);
   if (gameContentMatch && req.method === 'PATCH') {
     let body;
-    try { body = await readJson(req, 24 * 1024); }
+    try { body = await readJson(req, 64 * 1024); }
     catch (error) { return sendError(res, error.statusCode || 400, error.message); }
     const store = await readStore();
     const index = store.gameContent.findIndex(item => item.id === gameContentMatch[1]);
