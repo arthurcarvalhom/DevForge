@@ -238,12 +238,13 @@ function setAssetLayout(layout) {
   renderAssets();
 }
 
-const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos' };
-const GAME_CONTENT_FOLDER_SUBTYPES = { sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados', spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais', gloves: 'Luvas', legs: 'Calças', boots: 'Botas', shield: 'Escudos', playable: 'Jogáveis', npc: 'NPCs', companion: 'Companheiros', merchant: 'Comerciantes', villager: 'Habitantes', beast: 'Feras', undead: 'Mortos-vivos', humanoid: 'Humanoides', demon: 'Demônios', boss: 'Chefes', construct: 'Construtos', other: 'Outros' };
+const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos', skill: 'Habilidades e Efeitos' };
+const GAME_CONTENT_FOLDER_SUBTYPES = { sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados', spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais', gloves: 'Luvas', legs: 'Calças', boots: 'Botas', shield: 'Escudos', playable: 'Jogáveis', npc: 'NPCs', companion: 'Companheiros', merchant: 'Comerciantes', villager: 'Habitantes', beast: 'Feras', undead: 'Mortos-vivos', humanoid: 'Humanoides', demon: 'Demônios', boss: 'Chefes', construct: 'Construtos', active: 'Ativas', passive: 'Passivas', ultimate: 'Definitivas', buff: 'Bônus', debuff: 'Penalidades', heal: 'Cura', damage_over_time: 'Dano Contínuo', crowd_control: 'Controle', shield: 'Escudos', mobility: 'Mobilidade', other: 'Outros' };
 
 const CONTENT_LABELS = {
   weapon: 'Arma', armor: 'Armadura', character: 'Personagem', enemy: 'Inimigo',
   beast: 'Fera', undead: 'Morto-vivo', humanoid: 'Humanoide', demon: 'Demônio', boss: 'Chefe', construct: 'Construto',
+  active: 'Ativa', passive: 'Passiva', ultimate: 'Definitiva', buff: 'Bônus', debuff: 'Penalidade', heal: 'Cura', damage_over_time: 'Dano contínuo', crowd_control: 'Controle', shield: 'Escudo', mobility: 'Mobilidade', skill: 'Habilidade / efeito',
   playable: 'Personagem jogável', npc: 'NPC', companion: 'Companheiro', merchant: 'Comerciante', villager: 'Habitante',
   sword: 'Espada', greatsword: 'Espadão', daggers: 'Adagas', bow: 'Arco', staff: 'Cajado',
   spear: 'Lança', axe: 'Machado', mace: 'Maça',
@@ -817,7 +818,9 @@ function openGameContentDetails(itemId) {
       ? [['Vida máxima', stats.health], ['Stamina máxima', stats.stamina], ['Força', stats.strength], ['Destreza', stats.dexterity], ['Inteligência', stats.intelligence], ['Defesa', stats.defense], ['Velocidade de movimento', stats.movementSpeed]]
       : item.type === 'enemy'
         ? [['Vida', stats.enemyHealth], ['Dano', stats.enemyDamage], ['Velocidade de ataque', stats.enemyAttackSpeed], ['Defesa', stats.enemyDefense], ['Velocidade de movimento', stats.enemyMovementSpeed], ['Alcance de detecção', stats.detectionRange], ['Alcance de ataque', stats.attackRange], ['Recompensa de XP', stats.xpReward]]
-        : [['Defesa', stats.defense], ['Peso', stats.weight], ['Resistência física', stats.physicalResistance], ['Resistência mágica', stats.magicResistance]];
+        : item.type === 'skill'
+          ? [['Potência', stats.power], ['Custo de recurso', stats.resourceCost], ['Recarga (s)', stats.cooldown], ['Duração (s)', stats.duration], ['Alcance', stats.range], ['Raio da área', stats.areaRadius], ['Conjuração (s)', stats.castTime], ['Intervalo de pulsos (s)', stats.tickInterval], ['Acúmulos máximos', stats.maxStacks]]
+          : [['Defesa', stats.defense], ['Peso', stats.weight], ['Resistência física', stats.physicalResistance], ['Resistência mágica', stats.magicResistance]];
   const requirementRows = [['Nível', requirements.level], ['Força', requirements.strength], ['Destreza', requirements.dexterity], ['Inteligência', requirements.intelligence]]
     .filter(([, value]) => value !== null && value !== undefined && Number(value) > 0);
   const visualRows = [['Materiais', visual.materials], ['Cores', visual.colors], ['Aparência', visual.details]]
@@ -845,6 +848,12 @@ function openGameContentDetails(itemId) {
   $('#game-content-generation-base-controls').classList.toggle('hidden', item.subtype !== 'sword');
   if (item.subtype === 'sword') populateGenerationBaseImageSelect(item);
   $('#game-content-detail-title').textContent = item.name;
+  $('#game-content-detail-model').closest('.content-detail-preview-panel')?.classList.toggle('hidden', item.type === 'skill');
+  $('#game-content-model-generator').classList.toggle('hidden', item.type === 'skill');
+  $('#game-content-reference-heading').textContent = item.type === 'skill' ? 'Criar ícone visual da habilidade' : 'Criar imagem de referência isolada';
+  $('#game-content-reference-help').textContent = item.type === 'skill'
+    ? 'Gera um ícone de habilidade ou efeito, remove o fundo e salva a imagem PNG no Asset Manager.'
+    : 'Gera uma referência visual do conteúdo, remove automaticamente o fundo e salva PNG transparente para a reconstrução 3D.';
   $('#game-content-detail-subtitle').textContent = (CONTENT_LABELS[item.subtype] || item.subtype) + ' · ' + (CONTENT_LABELS[item.type] || item.type) + ' · ' + (CONTENT_LABELS[item.rarity] || item.rarity);
   $('#game-content-detail-reference').innerHTML = referencePreview;
   $('#game-content-detail-model').innerHTML = modelPreview;
@@ -906,7 +915,7 @@ function renderGameContent() {
     const imageVersion = linkedImage ? (linkedImage.currentVersion || linkedImage.versions?.at(-1)?.version || 1) : 0;
     const thumbnail = linkedImage
       ? '<img src="' + assetFileUrl(linkedImage.id, imageVersion) + '" alt="" loading="lazy" />'
-      : '<span>' + (item.type === 'weapon' ? '⚔' : (item.type === 'character' ? '♙' : (item.type === 'enemy' ? '☠' : '◇'))) + '</span>';
+      : '<span>' + (item.type === 'weapon' ? '⚔' : (item.type === 'character' ? '♙' : (item.type === 'enemy' ? '☠' : (item.type === 'skill' ? '✦' : '◇')))) + '</span>';
     return '<article class="content-card content-card-compact">' +
       '<button type="button" class="content-card-open" data-content-details="' + escapeHtml(item.id) + '" aria-label="Abrir detalhes de ' + escapeHtml(item.name) + '">' +
         '<div class="content-card-top">' +
@@ -924,7 +933,7 @@ function renderGameContent() {
   $('#game-content-empty-title').textContent = state.gameContent.length ? 'Nenhum item encontrado' : 'Seu catálogo ainda está vazio';
   $('#game-content-empty-text').textContent = state.gameContent.length
     ? 'Tente ajustar a busca ou os filtros.'
-    : 'Cadastre sua primeira arma, armadura, personagem ou inimigo para começar a estruturar o conteúdo do jogo.';
+    : 'Cadastre armas, armaduras, personagens, inimigos ou habilidades para começar a estruturar o conteúdo do jogo.';
 }
 
 function populateContentSubtypes(type, selected = '') {
@@ -932,7 +941,8 @@ function populateContentSubtypes(type, selected = '') {
     weapon: [['sword','Espada'],['greatsword','Espadão'],['daggers','Adagas'],['bow','Arco'],['staff','Cajado'],['spear','Lança'],['axe','Machado'],['mace','Maça'],['other','Outro']],
     armor: [['helmet','Capacete'],['chest','Peitoral'],['gloves','Luvas'],['legs','Calças'],['boots','Botas'],['shield','Escudo'],['other','Outro']],
     character: [['playable','Personagem jogável'],['npc','NPC'],['companion','Companheiro'],['merchant','Comerciante'],['villager','Habitante'],['other','Outro']],
-    enemy: [['beast','Fera'],['undead','Morto-vivo'],['humanoid','Humanoide'],['demon','Demônio'],['boss','Chefe'],['construct','Construto'],['other','Outro']]
+    enemy: [['beast','Fera'],['undead','Morto-vivo'],['humanoid','Humanoide'],['demon','Demônio'],['boss','Chefe'],['construct','Construto'],['other','Outro']],
+    skill: [['active','Ativa'],['passive','Passiva'],['ultimate','Definitiva'],['buff','Bônus'],['debuff','Penalidade'],['heal','Cura'],['damage_over_time','Dano contínuo'],['crowd_control','Controle'],['shield','Escudo'],['mobility','Mobilidade'],['other','Outro']]
   };
   const subtypes = subtypesByType[type] || subtypesByType.weapon;
   $('#game-content-subtype').innerHTML = subtypes.map(([value,label]) => `<option value="${value}">${label}</option>`).join('');
@@ -945,6 +955,10 @@ function updateContentTypeFields() {
   $('#armor-stat-fields').classList.toggle('hidden', type !== 'armor');
   $('#character-stat-fields').classList.toggle('hidden', type !== 'character');
   $('#enemy-stat-fields').classList.toggle('hidden', type !== 'enemy');
+  $('#skill-stat-fields').classList.toggle('hidden', type !== 'skill');
+  $('#game-content-model-link-field').classList.toggle('hidden', type === 'skill');
+  if (type === 'skill') $('#game-content-model').value = '';
+  $('#game-content-visual-heading').textContent = type === 'skill' ? 'Visual e identidade do efeito' : 'Detalhes visuais';
   populateContentSubtypes(type);
 }
 
@@ -1044,6 +1058,15 @@ function openGameContentModal(itemId = null) {
   $('#content-enemy-detection-range').value = stats.detectionRange ?? 1000;
   $('#content-enemy-attack-range').value = stats.attackRange ?? 150;
   $('#content-enemy-xp').value = stats.xpReward ?? 0;
+  $('#content-skill-power').value = stats.power ?? 0;
+  $('#content-skill-resource-cost').value = stats.resourceCost ?? 0;
+  $('#content-skill-cooldown').value = stats.cooldown ?? 0;
+  $('#content-skill-duration').value = stats.duration ?? 0;
+  $('#content-skill-range').value = stats.range ?? 0;
+  $('#content-skill-area-radius').value = stats.areaRadius ?? 0;
+  $('#content-skill-cast-time').value = stats.castTime ?? 0;
+  $('#content-skill-tick-interval').value = stats.tickInterval ?? 0;
+  $('#content-skill-max-stacks').value = stats.maxStacks ?? 1;
   updateContentTypeFields();
   populateContentSubtypes(item?.type || 'weapon', item?.subtype || '');
   $('#game-content-modal').showModal();
@@ -1113,6 +1136,8 @@ function normalizeContentSuggestion(raw, type, subtype) {
       ? { damage: num(stats.damage, 0, 100000), attackSpeed: num(stats.attackSpeed, 1, 100), range: num(stats.range, 1, 100000), weight: num(stats.weight, 0, 100000), criticalChance: num(stats.criticalChance, 0, 100) }
       : type === 'character'
         ? { health: num(stats.health, 100, 100000), stamina: num(stats.stamina, 100, 100000), strength: num(stats.strength, 10, 9999), dexterity: num(stats.dexterity, 0, 9999), intelligence: num(stats.intelligence, 10, 9999), defense: num(stats.defense, 0, 100000), movementSpeed: num(stats.movementSpeed, 1, 100) }
+        : type === 'skill'
+          ? { power: num(stats.power, 0, 100000), resourceCost: num(stats.resourceCost, 0, 100000), cooldown: num(stats.cooldown, 0, 86400), duration: num(stats.duration, 0, 86400), range: num(stats.range, 0, 100000), areaRadius: num(stats.areaRadius, 0, 100000), castTime: num(stats.castTime, 0, 3600), tickInterval: num(stats.tickInterval, 0, 3600), maxStacks: num(stats.maxStacks, 1, 1000) }
         : type === 'enemy'
           ? { enemyHealth: num(stats.enemyHealth, 100, 100000), enemyDamage: num(stats.enemyDamage, 10, 100000), enemyAttackSpeed: num(stats.enemyAttackSpeed, 1, 100), enemyDefense: num(stats.enemyDefense, 0, 100000), enemyMovementSpeed: num(stats.enemyMovementSpeed, 1, 100), detectionRange: num(stats.detectionRange, 1000, 100000), attackRange: num(stats.attackRange, 150, 100000), xpReward: num(stats.xpReward, 0, 10000000) }
           : { defense: num(stats.defense, 0, 100000), weight: num(stats.weight, 0, 100000), physicalResistance: num(stats.physicalResistance, 0, 100), magicResistance: num(stats.magicResistance, 0, 100) }
@@ -1127,7 +1152,9 @@ function renderContentSuggestion(item) {
       ? [['Vida máxima', item.stats.health], ['Stamina máxima', item.stats.stamina], ['Força', item.stats.strength], ['Destreza', item.stats.dexterity], ['Inteligência', item.stats.intelligence], ['Defesa', item.stats.defense], ['Velocidade', item.stats.movementSpeed]]
       : item.type === 'enemy'
         ? [['Vida', item.stats.enemyHealth], ['Dano', item.stats.enemyDamage], ['Velocidade de ataque', item.stats.enemyAttackSpeed], ['Defesa', item.stats.enemyDefense], ['Velocidade', item.stats.enemyMovementSpeed], ['Detecção', item.stats.detectionRange], ['Alcance de ataque', item.stats.attackRange], ['XP', item.stats.xpReward]]
-        : [['Defesa', item.stats.defense], ['Peso', item.stats.weight], ['Resist. física', item.stats.physicalResistance + '%'], ['Resist. mágica', item.stats.magicResistance + '%']];
+        : item.type === 'skill'
+          ? [['Potência', item.stats.power], ['Custo', item.stats.resourceCost], ['Recarga (s)', item.stats.cooldown], ['Duração (s)', item.stats.duration], ['Alcance', item.stats.range], ['Raio da área', item.stats.areaRadius], ['Conjuração (s)', item.stats.castTime], ['Intervalo (s)', item.stats.tickInterval], ['Acúmulos', item.stats.maxStacks]]
+          : [['Defesa', item.stats.defense], ['Peso', item.stats.weight], ['Resist. física', item.stats.physicalResistance + '%'], ['Resist. mágica', item.stats.magicResistance + '%']];
   const visual = [['Materiais', item.visual.materials], ['Cores', item.visual.colors], ['Aparência', item.visual.details]].filter(row => row[1]);
   const reqs = [['Nível', item.requirements.level], ['Força', item.requirements.strength], ['Destreza', item.requirements.dexterity], ['Inteligência', item.requirements.intelligence]].filter(row => row[1] !== null);
   const esc = value => escapeHtml(value || '—');
@@ -1173,6 +1200,8 @@ async function generateGameContentSuggestion(mode = 'description') {
     ? '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","visual":{"materials":"...","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{"damage":0,"attackSpeed":1,"range":1,"weight":0,"criticalChance":0}}'
     : type === 'enemy'
        ? '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","visual":{"materials":"...","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{"enemyHealth":100,"enemyDamage":10,"enemyAttackSpeed":1,"enemyDefense":0,"enemyMovementSpeed":1,"detectionRange":1000,"attackRange":150,"xpReward":0}}'
+     : type === 'skill'
+       ? '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","visual":{"materials":"...","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{"power":0,"resourceCost":0,"cooldown":0,"duration":0,"range":0,"areaRadius":0,"castTime":0,"tickInterval":0,"maxStacks":1}}'
      : type === 'character'
       ? '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","visual":{"materials":"...","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{"health":100,"stamina":100,"strength":10,"dexterity":10,"intelligence":10,"defense":0,"movementSpeed":1}}'
       : '{"name":"...","rarity":"common|uncommon|rare|epic|legendary","description":"...","visual":{"materials":"...","colors":"...","details":"..."},"requirements":{"level":null,"strength":null,"dexterity":null,"intelligence":null},"stats":{"defense":0,"weight":0,"physicalResistance":0,"magicResistance":0}}';
@@ -1253,6 +1282,16 @@ function applyContentSuggestion() {
     $('#content-range').value = item.stats.range;
     $('#content-weapon-weight').value = item.stats.weight;
     $('#content-critical').value = item.stats.criticalChance;
+  } else if (item.type === 'skill') {
+    $('#content-skill-power').value = item.stats.power;
+    $('#content-skill-resource-cost').value = item.stats.resourceCost;
+    $('#content-skill-cooldown').value = item.stats.cooldown;
+    $('#content-skill-duration').value = item.stats.duration;
+    $('#content-skill-range').value = item.stats.range;
+    $('#content-skill-area-radius').value = item.stats.areaRadius;
+    $('#content-skill-cast-time').value = item.stats.castTime;
+    $('#content-skill-tick-interval').value = item.stats.tickInterval;
+    $('#content-skill-max-stacks').value = item.stats.maxStacks;
   } else if (item.type === 'enemy') {
     $('#content-enemy-health').value = item.stats.enemyHealth;
     $('#content-enemy-damage').value = item.stats.enemyDamage;
@@ -1294,7 +1333,19 @@ async function saveGameContent(event) {
         weight: $('#content-weapon-weight').value,
         criticalChance: $('#content-critical').value
       }
-    : type === 'enemy'
+    : type === 'skill'
+      ? {
+          power: $('#content-skill-power').value,
+          resourceCost: $('#content-skill-resource-cost').value,
+          cooldown: $('#content-skill-cooldown').value,
+          duration: $('#content-skill-duration').value,
+          range: $('#content-skill-range').value,
+          areaRadius: $('#content-skill-area-radius').value,
+          castTime: $('#content-skill-cast-time').value,
+          tickInterval: $('#content-skill-tick-interval').value,
+          maxStacks: $('#content-skill-max-stacks').value
+        }
+      : type === 'enemy'
       ? {
           enemyHealth: $('#content-enemy-health').value,
           enemyDamage: $('#content-enemy-damage').value,
@@ -2036,7 +2087,7 @@ function buildAssistantProjectContext(projectId) {
   const items = state.gameContent.filter(item => item.projectId === projectId);
   const projectAssets = state.assets.filter(asset => asset.projectId === projectId);
   const subtypeLabels = GAME_CONTENT_FOLDER_SUBTYPES;
-  const typeLabels = { weapon: 'Arma', armor: 'Armadura', character: 'Personagem', enemy: 'Inimigo' };
+  const typeLabels = { weapon: 'Arma', armor: 'Armadura', character: 'Personagem', enemy: 'Inimigo', skill: 'Habilidade / efeito' };
   const rarityLabels = { common: 'Comum', uncommon: 'Incomum', rare: 'Raro', epic: 'Épico', legendary: 'Lendário' };
 
   const lines = [

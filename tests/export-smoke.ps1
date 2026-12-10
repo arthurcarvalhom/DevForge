@@ -70,7 +70,7 @@ try {
     }
   }
   Assert-True $ready 'O servidor de teste não ficou pronto.'
-  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.61') 'A API não informou a versão 0.5.61.'
+  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.62') 'A API não informou a versão 0.5.62.'
 
   $projectJson = @{ name = 'Export Smoke'; description = 'Projeto temporário para validar o ZIP.' } | ConvertTo-Json -Compress
   $projectResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/projects') -ContentType 'application/json' -Body $projectJson
@@ -519,7 +519,96 @@ try {
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $enemyDuplicate.item.id) | Out-Null
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $enemyResult.item.id) | Out-Null
 
-  Write-Host 'PASS: personagens e inimigos, atributos, limites, CSV, duplicação independente, preset Unreal, backups, metadados, integridade e histórico validados.'
+
+  $skillObject = @{
+    projectId = $projectId
+    type = 'skill'
+    subtype = 'buff'
+    name = 'Marca do Vento'
+    description = 'Aumenta temporariamente a velocidade de movimento do alvo.'
+    rarity = 'rare'
+    stats = @{ power = 25; resourceCost = 35; cooldown = 18; duration = 8; range = 1200; areaRadius = 450; castTime = 0.5; tickInterval = 1; maxStacks = 3 }
+    visual = @{ materials = 'Energia translúcida'; colors = 'Ciano e prata'; details = 'Runas de vento em espiral ao redor de um selo luminoso.' }
+    requirements = @{ level = 12; strength = $null; dexterity = 8; intelligence = 14 }
+    linkedAssetId = $modelAsset.id
+  }
+  $skillJson = $skillObject | ConvertTo-Json -Depth 8 -Compress
+  $skillResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $skillJson
+  Assert-True ($skillResult.item.type -eq 'skill') 'A API não aceitou o tipo Habilidade / efeito.'
+  Assert-True ($skillResult.item.subtype -eq 'buff') 'A API não preservou a categoria Bônus.'
+  Assert-True ($skillResult.item.folderPath -like 'Itens do Jogo/Habilidades e Efeitos/Bônus/*') 'A habilidade não recebeu uma pasta própria.'
+  Assert-True ([double]$skillResult.item.stats.power -eq 25) 'A potência da habilidade não foi salva.'
+  Assert-True ([double]$skillResult.item.stats.resourceCost -eq 35) 'O custo de recurso não foi salvo.'
+  Assert-True ([double]$skillResult.item.stats.cooldown -eq 18) 'A recarga não foi salva.'
+  Assert-True ([double]$skillResult.item.stats.duration -eq 8) 'A duração não foi salva.'
+  Assert-True ([double]$skillResult.item.stats.range -eq 1200) 'O alcance da habilidade não foi salvo.'
+  Assert-True ([double]$skillResult.item.stats.areaRadius -eq 450) 'O raio da área não foi salvo.'
+  Assert-True ([double]$skillResult.item.stats.castTime -eq 0.5) 'O tempo de conjuração não foi salvo.'
+  Assert-True ([double]$skillResult.item.stats.tickInterval -eq 1) 'O intervalo entre pulsos não foi salvo.'
+  Assert-True ([int]$skillResult.item.stats.maxStacks -eq 3) 'O limite de acúmulos não foi salvo.'
+  Assert-True ($null -eq $skillResult.item.linkedAssetId) 'Uma habilidade não deveria manter vínculo com modelo 3D.'
+
+  $invalidSkill = $skillObject.Clone()
+  $invalidSkill.name = 'Habilidade com recarga inválida'
+  $invalidSkill.stats = @{ cooldown = 86401 }
+  $invalidSkillJson = $invalidSkill | ConvertTo-Json -Depth 8 -Compress
+  $invalidSkillRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $invalidSkillJson -ErrorAction Stop | Out-Null
+  } catch {
+    $invalidSkillRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'Recarga acima do limite deveria retornar HTTP 400.'
+  }
+  Assert-True $invalidSkillRejected 'A API aceitou uma recarga acima do limite.'
+  $invalidSkillStacks = $skillObject.Clone()
+  $invalidSkillStacks.name = 'Habilidade com acúmulos fracionários'
+  $invalidSkillStacks.stats = @{ maxStacks = 2.5 }
+  $invalidSkillStacksJson = $invalidSkillStacks | ConvertTo-Json -Depth 8 -Compress
+  $invalidSkillStacksRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $invalidSkillStacksJson -ErrorAction Stop | Out-Null
+  } catch {
+    $invalidSkillStacksRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'Acúmulos fracionários deveriam retornar HTTP 400.'
+  }
+  Assert-True $invalidSkillStacksRejected 'A API aceitou acúmulos fracionários.'
+
+  $skillExportZip = Join-Path $testRoot 'skill-export.zip'
+  Invoke-WebRequest -UseBasicParsing -Uri ($baseUrl + '/api/projects/' + $projectId + '/export') -OutFile $skillExportZip | Out-Null
+  $skillExportFolder = Join-Path $testRoot 'skill-export'
+  [System.IO.Compression.ZipFile]::ExtractToDirectory($skillExportZip, $skillExportFolder)
+  $skillCsvRows = @(Import-Csv -Path (Join-Path $skillExportFolder 'game-content.csv') -Delimiter ';' -Encoding utf8)
+  $skillCsvRow = @($skillCsvRows | Where-Object { $_.id -eq $skillResult.item.id })[0]
+  Assert-True ([bool]$skillCsvRow) 'A exportação CSV não incluiu a habilidade.'
+  Assert-True ($skillCsvRow.tipo -eq 'skill') 'O CSV não identificou o tipo como skill.'
+  Assert-True ($skillCsvRow.categoria -eq 'buff') 'O CSV não exportou a categoria da habilidade.'
+  Assert-True ([double]$skillCsvRow.potencia_habilidade -eq 25) 'O CSV não exportou a potência.'
+  Assert-True ([double]$skillCsvRow.custo_recurso -eq 35) 'O CSV não exportou o custo de recurso.'
+  Assert-True ([double]$skillCsvRow.recarga_segundos -eq 18) 'O CSV não exportou a recarga.'
+  Assert-True ([double]$skillCsvRow.duracao_segundos -eq 8) 'O CSV não exportou a duração.'
+  Assert-True ([double]$skillCsvRow.alcance_habilidade -eq 1200) 'O CSV não exportou o alcance.'
+  Assert-True ([double]$skillCsvRow.raio_area -eq 450) 'O CSV não exportou o raio.'
+  Assert-True ([double]$skillCsvRow.conjuracao_segundos -eq 0.5) 'O CSV não exportou a conjuração.'
+  Assert-True ([double]$skillCsvRow.intervalo_pulsos -eq 1) 'O CSV não exportou o intervalo de pulsos.'
+  Assert-True ([int]$skillCsvRow.maximo_acumulos -eq 3) 'O CSV não exportou os acúmulos máximos.'
+  $skillUnrealRows = @(Import-Csv -Path (Join-Path $skillExportFolder 'unreal\GameContent.csv') -Delimiter ',' -Encoding utf8)
+  Assert-True ($skillUnrealRows.Count -eq 1) 'O preset Unreal recebeu uma habilidade antes da fase final.'
+  Assert-True ($skillUnrealRows[0].DevForgeId -eq $itemResult.item.id) 'O preset Unreal deixou de exportar a arma suportada.'
+
+  $skillDuplicate = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content/' + $skillResult.item.id + '/duplicate')
+  Assert-True ($skillDuplicate.item.type -eq 'skill') 'A duplicação não preservou o tipo Habilidade.'
+  Assert-True ([double]$skillDuplicate.item.stats.cooldown -eq 18) 'A duplicação não preservou a recarga.'
+  $skillCloneUpdate = @{ stats = @{ cooldown = 5 } } | ConvertTo-Json -Depth 5 -Compress
+  Invoke-RestMethod -Method Patch -Uri ($baseUrl + '/api/game-content/' + $skillDuplicate.item.id) -ContentType 'application/json' -Body $skillCloneUpdate | Out-Null
+  $skillItemsAfterEdit = Invoke-RestMethod -Uri ($baseUrl + '/api/game-content')
+  $originalSkillAfterEdit = @($skillItemsAfterEdit.items | Where-Object { $_.id -eq $skillResult.item.id })[0]
+  $skillCloneAfterEdit = @($skillItemsAfterEdit.items | Where-Object { $_.id -eq $skillDuplicate.item.id })[0]
+  Assert-True ([double]$originalSkillAfterEdit.stats.cooldown -eq 18) 'Editar a cópia alterou a recarga original.'
+  Assert-True ([double]$skillCloneAfterEdit.stats.cooldown -eq 5) 'A recarga da cópia não foi atualizada.'
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $skillDuplicate.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $skillResult.item.id) | Out-Null
+
+  Write-Host 'PASS: personagens, inimigos e habilidades/efeitos; atributos, limites, CSV, duplicação independente, preset Unreal, backups, metadados, integridade e histórico validados.'
 } finally {
   if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
   $env:HOST = $oldHost

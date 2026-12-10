@@ -28,7 +28,7 @@ const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
 const MAX_PROJECT_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_BACKUP_ARCHIVE_BYTES = MAX_PROJECT_EXPORT_BYTES + 32 * 1024 * 1024;
-const APP_VERSION = '0.5.61';
+const APP_VERSION = '0.5.62';
 let activeApiRequests = 0;
 let backupRestoreLock = false;
 let backupRestoreDrain = null;
@@ -185,13 +185,14 @@ function safeFolderSegment(value) {
   return safe.slice(0, 80) || 'Sem nome';
 }
 
-const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos' };
+const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos', skill: 'Habilidades e Efeitos' };
 const GAME_CONTENT_FOLDER_SUBTYPES = {
   sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados',
   spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais',
   gloves: 'Luvas', legs: 'Calças', boots: 'Botas', shield: 'Escudos',
   playable: 'Jogáveis', npc: 'NPCs', companion: 'Companheiros', merchant: 'Comerciantes', villager: 'Habitantes',
   beast: 'Feras', undead: 'Mortos-vivos', humanoid: 'Humanoides', demon: 'Demônios', boss: 'Chefes', construct: 'Construtos',
+  active: 'Ativas', passive: 'Passivas', ultimate: 'Definitivas', buff: 'Bônus', debuff: 'Penalidades', heal: 'Cura', damage_over_time: 'Dano Contínuo', crowd_control: 'Controle', shield: 'Escudos', mobility: 'Mobilidade',
   other: 'Outros'
 };
 
@@ -293,13 +294,15 @@ const GAME_CONTENT_SUBTYPES = {
   weapon: ['sword', 'greatsword', 'daggers', 'bow', 'staff', 'spear', 'axe', 'mace', 'other'],
   armor: ['helmet', 'chest', 'gloves', 'legs', 'boots', 'shield', 'other'],
   character: ['playable', 'npc', 'companion', 'merchant', 'villager', 'other'],
-  enemy: ['beast', 'undead', 'humanoid', 'demon', 'boss', 'construct', 'other']
+  enemy: ['beast', 'undead', 'humanoid', 'demon', 'boss', 'construct', 'other'],
+  skill: ['active', 'passive', 'ultimate', 'buff', 'debuff', 'heal', 'damage_over_time', 'crowd_control', 'shield', 'mobility', 'other']
 };
 const GAME_CONTENT_STAT_LIMITS = {
   weapon: { damage: 100000, attackSpeed: 100, range: 100000, weight: 100000, criticalChance: 100 },
   armor: { defense: 100000, weight: 100000, physicalResistance: 100, magicResistance: 100 },
   character: { health: 100000, stamina: 100000, strength: 9999, dexterity: 9999, intelligence: 9999, defense: 100000, movementSpeed: 100 },
-  enemy: { enemyHealth: 100000, enemyDamage: 100000, enemyAttackSpeed: 100, enemyDefense: 100000, enemyMovementSpeed: 100, detectionRange: 100000, attackRange: 100000, xpReward: 10000000 }
+  enemy: { enemyHealth: 100000, enemyDamage: 100000, enemyAttackSpeed: 100, enemyDefense: 100000, enemyMovementSpeed: 100, detectionRange: 100000, attackRange: 100000, xpReward: 10000000 },
+  skill: { power: 100000, resourceCost: 100000, cooldown: 86400, duration: 86400, range: 100000, areaRadius: 100000, castTime: 3600, tickInterval: 3600, maxStacks: 1000 }
 };
 const GAME_CONTENT_RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
 const GAME_CONTENT_MODEL_EXTENSIONS = new Set(['glb', 'gltf', 'fbx', 'obj', 'stl', 'dae', 'blend', 'usd', 'usdz']);
@@ -311,7 +314,7 @@ function buildGameContentRecord(body, store, existing = null) {
   }
   const type = cleanText(body.type ?? existing?.type, 20);
   if (!Object.hasOwn(GAME_CONTENT_SUBTYPES, type)) {
-    throw Object.assign(new Error('Escolha se o conteúdo é uma arma, armadura, personagem ou inimigo.'), { statusCode: 400 });
+    throw Object.assign(new Error('Escolha se o conteúdo é uma arma, armadura, personagem, inimigo ou habilidade/efeito.'), { statusCode: 400 });
   }
 
   const projectId = cleanText(body.projectId ?? existing?.projectId, 64);
@@ -333,7 +336,7 @@ function buildGameContentRecord(body, store, existing = null) {
   }
 
   const rawLinkedAssetId = Object.hasOwn(body, 'linkedAssetId') ? body.linkedAssetId : existing?.linkedAssetId;
-  const linkedAssetId = cleanText(rawLinkedAssetId, 64) || null;
+  const linkedAssetId = type === 'skill' ? null : (cleanText(rawLinkedAssetId, 64) || null);
   if (linkedAssetId) {
     const linkedAsset = store.assets.find(asset => asset.id === linkedAssetId);
     const latestVersionName = linkedAsset ? (getAssetVersions(linkedAsset).at(-1)?.name || linkedAsset.name || '') : '';
@@ -357,7 +360,7 @@ function buildGameContentRecord(body, store, existing = null) {
   const rawGenerationBaseImageAssetId = Object.hasOwn(body, 'generationBaseImageAssetId')
     ? body.generationBaseImageAssetId
     : existing?.generationBaseImageAssetId;
-  const generationBaseImageAssetId = cleanText(rawGenerationBaseImageAssetId, 64) || null;
+  const generationBaseImageAssetId = type === 'skill' ? null : (cleanText(rawGenerationBaseImageAssetId, 64) || null);
   if (generationBaseImageAssetId) {
     const baseImageAsset = store.assets.find(asset => asset.id === generationBaseImageAssetId);
     const baseVersion = baseImageAsset
@@ -374,12 +377,15 @@ function buildGameContentRecord(body, store, existing = null) {
   const sourceStats = body.stats && typeof body.stats === 'object' && !Array.isArray(body.stats) ? body.stats : {};
   const stats = {};
   for (const [key, max] of Object.entries(statLimits)) {
-    const raw = sourceStats[key] ?? existing?.stats?.[key] ?? 0;
+    const raw = sourceStats[key] ?? existing?.stats?.[key] ?? (type === 'skill' && key === 'maxStacks' ? 1 : 0);
     const value = raw === '' || raw === null ? 0 : Number(raw);
     if (!Number.isFinite(value) || value < 0 || value > max) {
       throw Object.assign(new Error(`O atributo "${key}" precisa estar entre 0 e ${max}.`), { statusCode: 400 });
     }
     stats[key] = value;
+  }
+  if (type === 'skill' && !Number.isInteger(stats.maxStacks)) {
+    throw Object.assign(new Error('O atributo "maxStacks" precisa ser um número inteiro.'), { statusCode: 400 });
   }
 
   const sourceVisual = body.visual && typeof body.visual === 'object' && !Array.isArray(body.visual) ? body.visual : {};
@@ -495,6 +501,7 @@ function buildGameContentExportCsv(items) {
     'resistencia_fisica', 'resistencia_magica', 'chance_critica',
     'vida_maxima', 'stamina_maxima', 'forca', 'destreza', 'inteligencia', 'velocidade_movimento',
     'vida_inimigo', 'dano_inimigo', 'velocidade_ataque_inimigo', 'defesa_inimigo', 'velocidade_movimento_inimigo', 'alcance_deteccao', 'alcance_ataque', 'recompensa_xp',
+    'potencia_habilidade', 'custo_recurso', 'recarga_segundos', 'duracao_segundos', 'alcance_habilidade', 'raio_area', 'conjuracao_segundos', 'intervalo_pulsos', 'maximo_acumulos',
     'nivel_requerido', 'forca_requerida', 'destreza_requerida', 'inteligencia_requerida',
     'materiais', 'cores', 'detalhes_visuais',
     'asset_modelo_id', 'asset_imagem_id', 'imagem_base_id',
@@ -510,6 +517,7 @@ function buildGameContentExportCsv(items) {
       stats.physicalResistance, stats.magicResistance, stats.criticalChance,
       stats.health, stats.stamina, stats.strength, stats.dexterity, stats.intelligence, stats.movementSpeed,
       stats.enemyHealth, stats.enemyDamage, stats.enemyAttackSpeed, stats.enemyDefense, stats.enemyMovementSpeed, stats.detectionRange, stats.attackRange, stats.xpReward,
+      stats.power, stats.resourceCost, stats.cooldown, stats.duration, stats.range, stats.areaRadius, stats.castTime, stats.tickInterval, stats.maxStacks,
       requirements.level, requirements.strength, requirements.dexterity, requirements.intelligence,
       visual.materials, visual.colors, visual.details,
       item.linkedAssetId, item.linkedImageAssetId, item.generationBaseImageAssetId,
@@ -2258,7 +2266,8 @@ async function handleApi(req, res, url) {
       const visual = item.visual || {};
       const isCharacter = item.type === 'character';
       const isEnemy = item.type === 'enemy';
-      const typeLabel = item.type === 'weapon' ? 'weapon' : (isCharacter ? 'character' : (isEnemy ? 'enemy' : 'armor piece'));
+      const isSkill = item.type === 'skill';
+      const typeLabel = item.type === 'weapon' ? 'weapon' : (isCharacter ? 'character' : (isEnemy ? 'enemy' : (isSkill ? 'skill or status effect' : 'armor piece')));
       const subtypeLabel = GAME_CONTENT_FOLDER_SUBTYPES[item.subtype] || item.subtype;
       const shape = GAME_CONTENT_REFERENCE_SHAPES[item.subtype] || GAME_CONTENT_REFERENCE_SHAPES.other;
       const referenceView = GAME_CONTENT_REFERENCE_VIEWS[item.subtype] || GAME_CONTENT_REFERENCE_VIEWS.other;
@@ -2349,6 +2358,23 @@ async function handleApi(req, res, url) {
           'Isolated single enemy reference, centered, full body with generous margins, plain uniform neutral-gray studio background, no scene, no props, no text and no presentation board.'
         ].filter(Boolean).join(' ');
         negativePrompt = 'multiple enemies, crowd, group, duplicate creature, extra heads, extra faces, extra arms, extra legs, extra hands, missing limbs, fused limbs, detached body parts, malformed anatomy, floating limbs, cropped head, cropped hands, cropped feet, cut off body, close-up portrait, extreme perspective, dutch angle, dynamic attack scene, battle scene, player character, friendly civilian, mannequin, weapon-only object, armor-only object, paper, parchment, blueprint, poster, frame, border, text, logo, watermark, scenery, landscape, room, furniture, pedestal, table, floor texture, strong cast shadow, cartoon, anime, chibi, toy, plastic, low detail, blurry';
+      }
+
+      if (isSkill) {
+        const skillDesignNotes = [
+          cleanText(visual.materials, 90), cleanText(visual.colors, 90),
+          cleanText(visual.details, 180), cleanText(item.description, 200), cleanText(extraPrompt, 150)
+        ].filter(Boolean).join('; ');
+        localPrompt = [
+          'Create ONE original fantasy video game SKILL OR STATUS EFFECT ICON as a clean isolated visual reference.',
+          'Represent one single readable magical symbol, energy formation or ability emblem. Do not depict a physical item, a full character, a scene or a user-interface screenshot.',
+          'Ability name: ' + cleanText(item.name, 90) + '. Ability category: ' + subtypeLabel + '.',
+          'The central icon should communicate the category at a glance: active attack, passive ability, ultimate, buff, debuff, healing, damage over time, crowd control, shield or mobility.',
+          skillDesignNotes,
+          'Use a strong readable silhouette, coherent magical energy shapes, controlled glow and refined AAA fantasy game art direction. Keep details crisp and avoid plastic, toy-like or glossy 3D product rendering.',
+          'One icon only, centered, occupying about 70 percent of the frame, isolated against a perfectly flat solid chroma green background (#00FF00) for clean background removal. No gradients, no cast shadow, no frame or border.'
+        ].filter(Boolean).join(' ');
+        negativePrompt = 'physical weapon, sword, armor, shield as a physical object, full character, human, creature, hands, multiple icons, icon sheet, sprite sheet, collage, grid, panel, UI screenshot, menu, button, card frame, border, letters, words, numbers, text, logo, watermark, scenery, landscape, room, battlefield, floor, table, pedestal, paper, parchment, blueprint, sketch, blurry, low detail, plastic, toy, cluttered background, gradients, shadows on background';
       }
 
       if (item.subtype === 'sword') {
@@ -2492,6 +2518,7 @@ async function handleApi(req, res, url) {
       const store = await readStore();
       const item = store.gameContent.find(entry => entry.id === itemId);
       if (!item) return sendError(res, 404, 'Item de jogo não encontrado.');
+      if (item.type === 'skill') return sendError(res, 409, 'Habilidades e efeitos usam ícones visuais; a reconstrução de modelo 3D não se aplica a esse tipo.');
       if (!item.linkedImageAssetId) {
         return sendError(res, 409, 'Associe primeiro uma imagem de referência. Ela será a única imagem de entrada do gerador 3D.');
       }

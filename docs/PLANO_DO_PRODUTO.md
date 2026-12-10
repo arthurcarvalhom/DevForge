@@ -44,7 +44,7 @@ Empresas maiores entram como público futuro, depois que projetos, permissões, 
 
 - Itens, armas, armaduras e equipamentos.
 - Personagens, atributos e classes.
-- Habilidades e efeitos.
+- Habilidades e efeitos (fichas estruturadas adicionadas na versão 0.5.62).
 - Inimigos e criaturas.
 - Missões, diálogos e lore.
 - Raridades, tabelas de loot e receitas.

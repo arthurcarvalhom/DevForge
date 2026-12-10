@@ -1,3 +1,11 @@
+# 0.5.62 — 10/12/2026
+
+- O Game Content Studio agora cadastra habilidades e efeitos, com categorias de ativas, passivas, definitivas, bônus, penalidades, cura, dano contínuo, controle, escudos e mobilidade.
+- Habilidades têm atributos específicos: potência, custo de recurso, recarga, duração, alcance, raio de área, tempo de conjuração, intervalo entre pulsos e acúmulos máximos, todos validados pela API.
+- Sugestões do ATLAS, ícones visuais, fichas, filtros, pastas e CSV geral reconhecem Habilidades / efeitos.
+- Habilidades não usam associação/reconstrução de modelo 3D. O preset Unreal permanece limitado a armas e armaduras até a fase final.
+- O teste Windows verifica cadastro, limites, exportação CSV, duplicação independente e preservação do preset Unreal.
+
 # 0.5.61 — 10/12/2026
 
 - O Game Content Studio agora cadastra inimigos e criaturas, com categorias de feras, mortos-vivos, humanoides, demônios, chefes e construtos.
