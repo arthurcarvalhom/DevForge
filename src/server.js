@@ -2361,8 +2361,8 @@ async function handleApi(req, res, url) {
       return sendError(res, 409, 'Já existe uma geração de imagem ou modelo 3D em andamento. Aguarde terminar antes de iniciar outra para poupar memória.');
     }
     activeImageGenerations.add(itemId);
-  try {
-    let body;
+    try {
+      let body;
     try { body = await readJson(req, 12 * 1024); }
     catch (error) { return sendError(res, error.statusCode || 400, error.message, error.code); }
 
@@ -2675,8 +2675,8 @@ async function handleApi(req, res, url) {
     }
   }
 
-    const modelGenerationMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)\/generate-model$/i);
-    if (modelGenerationMatch && req.method === 'POST') {
+  const modelGenerationMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)\/generate-model$/i);
+  if (modelGenerationMatch && req.method === 'POST') {
     const itemId = modelGenerationMatch[1];
     if (activeImageGenerations.size > 0 || activeModelGenerations.size > 0 || !generationGate.tryAcquire()) {
       return sendError(res, 409, 'Já existe uma geração de imagem ou modelo 3D em andamento. Aguarde terminar antes de iniciar outra para poupar memória.');
