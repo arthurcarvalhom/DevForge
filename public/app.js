@@ -1501,9 +1501,10 @@ function renderGameContent() {
     const project = state.projects.find(entry => entry.id === item.projectId);
     const linkedImage = state.assets.find(asset => asset.id === item.linkedImageAssetId);
     const imageVersion = linkedImage ? (linkedImage.currentVersion || linkedImage.versions?.at(-1)?.version || 1) : 0;
+    const contentTypeIcon = { weapon: '⚔', character: '♙', enemy: '☠', skill: '✦', quest: '⚑', recipe: '⚒', dialogue: '◉', lore: '▤' }[item.type] || '◇';
     const thumbnail = linkedImage
       ? '<img src="' + assetFileUrl(linkedImage.id, imageVersion) + '" alt="" loading="lazy" />'
-      : '<span>' + (item.type === 'weapon' ? '⚔' : (item.type === 'character' ? '♙' : (item.type === 'enemy' ? '☠' : (item.type === 'skill' ? '✦' : (item.type === 'quest' ? '⚑' : (item.type === 'recipe' ? '⚒' : (item.type === 'dialogue' ? '◉' : (item.type === 'lore' ? '▤' : '◇'))))))) + '</span>';
+      : '<span>' + contentTypeIcon + '</span>';
     return '<article class="content-card content-card-compact">' +
       '<button type="button" class="content-card-open" data-content-details="' + escapeHtml(item.id) + '" aria-label="Abrir detalhes de ' + escapeHtml(item.name) + '">' +
         '<div class="content-card-top">' +
