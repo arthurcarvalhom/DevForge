@@ -442,6 +442,27 @@ function buildGameContentRecord(body, store, existing = null) {
     if (!Number.isInteger(value) || value < 0 || value > max) throw Object.assign(new Error(`O campo "${key}" precisa ser um número inteiro entre 0 e ${max}.`), { statusCode: 400 });
     return value;
   };
+  const parseQuestRewardItems = () => {
+    const rawRewards = questField('rewardItems');
+    if (rawRewards === undefined || rawRewards === null) return [];
+    if (!Array.isArray(rawRewards)) throw Object.assign(new Error('Os itens de recompensa da missão precisam ser uma lista.'), { statusCode: 400 });
+    if (rawRewards.length > 20) throw Object.assign(new Error('Uma missão aceita no máximo 20 itens de recompensa.'), { statusCode: 400 });
+    return rawRewards.map((entry, index) => {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+        throw Object.assign(new Error('Cada recompensa de item precisa ser um registro válido.'), { statusCode: 400 });
+      }
+      const itemId = cleanText(entry.itemId, 64);
+      const linkedItem = itemId ? store.gameContent.find(candidate =>
+        candidate.id === itemId && candidate.projectId === projectId && candidate.type === 'item'
+      ) : null;
+      if (!linkedItem) throw Object.assign(new Error(`A recompensa ${index + 1} precisa referenciar um Item do mesmo projeto.`), { statusCode: 400 });
+      const quantity = entry.quantity === undefined || entry.quantity === null || entry.quantity === '' ? 1 : Number(entry.quantity);
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 9999) {
+        throw Object.assign(new Error(`A quantidade da recompensa ${index + 1} precisa ser um inteiro entre 1 e 9.999.`), { statusCode: 400 });
+      }
+      return { itemId: linkedItem.id, name: linkedItem.name, quantity };
+    });
+  };
   let questData = null;
   if (type === 'quest') {
     const repeatableRaw = questField('repeatable');
@@ -455,6 +476,7 @@ function buildGameContentRecord(body, store, existing = null) {
       recommendedLevel: parseQuestNumber('recommendedLevel', 9999),
       experienceReward: parseQuestNumber('experienceReward', 10000000),
       currencyReward: parseQuestNumber('currencyReward', 10000000),
+      rewardItems: parseQuestRewardItems(),
       repeatable: repeatableRaw === true || repeatableRaw === 'true'
     };
   }
@@ -720,7 +742,7 @@ function buildGameContentExportCsv(items) {
     'item_empilhavel', 'item_limite_pilha', 'item_peso', 'item_valor_compra', 'item_valor_venda',
     'receita_ingredientes', 'receita_resultados', 'receita_estacao', 'receita_habilidade_id', 'receita_nivel_minimo', 'receita_tempo_segundos',
     'potencia_habilidade', 'custo_recurso', 'recarga_segundos', 'duracao_segundos', 'alcance_habilidade', 'raio_area', 'conjuracao_segundos', 'intervalo_pulsos', 'maximo_acumulos',
-    'objetivos_missao', 'pre_requisitos_missao', 'recompensas_missao', 'nivel_recomendado', 'recompensa_xp_missao', 'recompensa_moeda_missao', 'missao_repetivel',
+    'objetivos_missao', 'pre_requisitos_missao', 'recompensas_missao', 'itens_recompensa_missao', 'nivel_recomendado', 'recompensa_xp_missao', 'recompensa_moeda_missao', 'missao_repetivel',
     'falante_dialogo', 'texto_dialogo', 'tom_dialogo', 'gatilho_dialogo', 'condicoes_dialogo', 'escolhas_dialogo',
     'autor_lore', 'era_lore', 'local_lore', 'conteudo_lore', 'termos_relacionados_lore',
     'nivel_requerido', 'forca_requerida', 'destreza_requerida', 'inteligencia_requerida',
@@ -743,7 +765,7 @@ function buildGameContentExportCsv(items) {
       item.recipeData?.requiredSkillId, item.recipeData?.minLevel, item.recipeData?.craftingTimeSeconds,
       stats.power, stats.resourceCost, stats.cooldown, stats.duration, stats.range, stats.areaRadius, stats.castTime, stats.tickInterval, stats.maxStacks,
       (item.questData?.objectives || []).join(' | '), (item.questData?.prerequisites || []).join(' | '), (item.questData?.rewards || []).join(' | '),
-      item.questData?.recommendedLevel, item.questData?.experienceReward, item.questData?.currencyReward, item.questData?.repeatable,
+      JSON.stringify(item.questData?.rewardItems || []), item.questData?.recommendedLevel, item.questData?.experienceReward, item.questData?.currencyReward, item.questData?.repeatable,
       item.dialogueData?.speaker, item.dialogueData?.text, item.dialogueData?.tone, item.dialogueData?.trigger,
       (item.dialogueData?.conditions || []).join(' | '), (item.dialogueData?.choices || []).join(' | '),
       item.loreData?.author, item.loreData?.era, item.loreData?.location, item.loreData?.content,
@@ -2166,6 +2188,30 @@ async function handleApi(req, res, url) {
     if (sourceType === 'quest' && !repeatableQuest && completedQuestIds.includes(sourceId)) {
       return sendError(res, 409, 'A recompensa desta missão não repetível já foi recebida neste projeto.');
     }
+    const requestedRewards = new Map();
+    const questRewardItems = sourceType === 'quest' && Array.isArray(source.questData?.rewardItems) ? source.questData.rewardItems : [];
+    for (const reward of questRewardItems) {
+      const rewardItem = store.gameContent.find(entry => entry.id === reward.itemId && entry.projectId === projectId && entry.type === 'item');
+      const quantity = Number(reward.quantity);
+      if (!rewardItem || !Number.isInteger(quantity) || quantity < 1 || quantity > 9999) {
+        return sendError(res, 409, 'Uma recompensa desta missão não aponta mais para um Item válido do projeto. Corrija a ficha antes de concluir a missão.');
+      }
+      const previous = requestedRewards.get(rewardItem.id);
+      requestedRewards.set(rewardItem.id, {
+        itemId: rewardItem.id,
+        name: rewardItem.name,
+        quantity: (previous?.quantity || 0) + quantity
+      });
+    }
+    const currentInventory = store.projectInventories[projectId] && typeof store.projectInventories[projectId] === 'object'
+      ? store.projectInventories[projectId] : {};
+    const inventoryRewards = [...requestedRewards.values()].map(reward => ({
+      ...reward,
+      nextQuantity: (Number(currentInventory[reward.itemId]) || 0) + reward.quantity
+    }));
+    if (inventoryRewards.some(reward => !Number.isSafeInteger(reward.nextQuantity) || reward.nextQuantity > 999999999)) {
+      return sendError(res, 409, 'O estoque máximo seria ultrapassado pela recompensa desta missão.');
+    }
     const totalExperience = Math.max(0, Math.floor(Number(profile.totalExperience) || 0));
     if (totalExperience + amount > 999999999) return sendError(res, 409, 'O limite total de experiência deste perfil foi alcançado.');
     const levelBefore = Math.max(1, Math.min(9999, Math.floor(Number(profile.level) || 1)));
@@ -2179,7 +2225,7 @@ async function handleApi(req, res, url) {
     }
     if (level >= 9999) experience = 0;
     const now = new Date().toISOString();
-    const record = { id: randomUUID(), sourceType, sourceId, sourceName: source.name, amount, levelBefore, levelAfter: level, levelsGained, createdAt: now };
+    const record = { id: randomUUID(), sourceType, sourceId, sourceName: source.name, amount, levelBefore, levelAfter: level, levelsGained, rewardItems: inventoryRewards.map(({ itemId, name, quantity }) => ({ itemId, name, quantity })), createdAt: now };
     profile.level = level;
     profile.experience = experience;
     profile.totalExperience = totalExperience + amount;
@@ -2190,9 +2236,13 @@ async function handleApi(req, res, url) {
     profile.experienceHistory = [...(Array.isArray(profile.experienceHistory) ? profile.experienceHistory : []), record].slice(-30);
     profile.completedQuestIds = sourceType === 'quest' && !repeatableQuest ? [...new Set([...completedQuestIds, sourceId])] : completedQuestIds;
     profile.updatedAt = now;
+    if (inventoryRewards.length) {
+      const inventory = store.projectInventories[projectId] ||= {};
+      for (const reward of inventoryRewards) inventory[reward.itemId] = reward.nextQuantity;
+    }
     await writeStore(store);
     return sendJson(res, 200, {
-      ok: true, projectId, award: record, profile,
+      ok: true, projectId, award: record, inventoryRewards: record.rewardItems, profile,
       character: { id: character.id, name: character.name, stats: character.stats || {} },
       nextLevelExperience: level >= 9999 ? 0 : level * 100,
       derivedStats: buildProfileDerivedStats(character, profile)
@@ -3396,10 +3446,11 @@ async function handleApi(req, res, url) {
     catch (error) { return sendError(res, error.statusCode || 400, error.message); }
     const referencedItem = previousItem.type === 'item' && store.gameContent.some(entry =>
       (entry.type === 'enemy' && (entry.enemyData?.lootDrops || []).some(drop => drop.itemId === previousItem.id)) ||
-      (entry.type === 'recipe' && [...(entry.recipeData?.ingredients || []), ...(entry.recipeData?.outputs || [])].some(line => line.itemId === previousItem.id))
+      (entry.type === 'recipe' && [...(entry.recipeData?.ingredients || []), ...(entry.recipeData?.outputs || [])].some(line => line.itemId === previousItem.id)) ||
+      (entry.type === 'quest' && (entry.questData?.rewardItems || []).some(reward => reward.itemId === previousItem.id))
     );
     if (referencedItem && (updated.type !== 'item' || updated.projectId !== previousItem.projectId)) {
-      return sendError(res, 409, 'Este item está sendo usado em loot ou receita. Remova os vínculos antes de mudar seu tipo ou projeto.');
+      return sendError(res, 409, 'Este item está sendo usado em loot, receita ou recompensa de missão. Remova os vínculos antes de mudar seu tipo ou projeto.');
     }
     const referencedSkill = previousItem.type === 'skill' && (
       store.gameContent.some(entry => entry.type === 'recipe' && entry.recipeData?.requiredSkillId === previousItem.id) ||
@@ -3444,6 +3495,11 @@ async function handleApi(req, res, url) {
         for (const line of [...(recipe.recipeData?.ingredients || []), ...(recipe.recipeData?.outputs || [])]) if (line.itemId === updated.id) line.name = updated.name;
       }
     }
+    if (previousItem.type === 'item' && updated.type === 'item' && updated.name !== previousItem.name) {
+      for (const quest of store.gameContent.filter(entry => entry.type === 'quest')) {
+        for (const reward of quest.questData?.rewardItems || []) if (reward.itemId === updated.id) reward.name = updated.name;
+      }
+    }
     if (previousItem.type === 'skill' && updated.type === 'skill' && updated.name !== previousItem.name) {
       for (const recipe of store.gameContent.filter(entry => entry.type === 'recipe')) {
         if (recipe.recipeData?.requiredSkillId === updated.id) recipe.recipeData.requiredSkillName = updated.name;
@@ -3465,8 +3521,9 @@ async function handleApi(req, res, url) {
     const item = store.gameContent[index];
     if (item.type === 'item' && store.gameContent.some(entry =>
       (entry.type === 'enemy' && (entry.enemyData?.lootDrops || []).some(drop => drop.itemId === item.id)) ||
-      (entry.type === 'recipe' && [...(entry.recipeData?.ingredients || []), ...(entry.recipeData?.outputs || [])].some(line => line.itemId === item.id))
-    )) return sendError(res, 409, 'Este item está vinculado ao loot ou a uma receita. Edite os vínculos antes de excluí-lo.');
+      (entry.type === 'recipe' && [...(entry.recipeData?.ingredients || []), ...(entry.recipeData?.outputs || [])].some(line => line.itemId === item.id)) ||
+      (entry.type === 'quest' && (entry.questData?.rewardItems || []).some(reward => reward.itemId === item.id))
+    )) return sendError(res, 409, 'Este item está vinculado ao loot, a uma receita ou à recompensa de uma missão. Edite os vínculos antes de excluí-lo.');
     if (item.type === 'skill' && (store.gameContent.some(entry => entry.type === 'recipe' && entry.recipeData?.requiredSkillId === item.id) || (store.projectProfiles[item.projectId]?.skillIds || []).includes(item.id))) {
       return sendError(res, 409, 'Esta habilidade é exigida por receita ou está aprendida em um perfil. Remova os vínculos antes de excluí-la.');
     }
