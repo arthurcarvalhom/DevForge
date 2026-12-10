@@ -78,7 +78,6 @@ try {
   Assert-True ($dialogueScript.Contains('function renderDialogueEditor')) 'A interface não possui o renderizador visual de diálogos.'
   Assert-True ($dialogueScript.Contains('function handleDialogueEditorAction')) 'A interface não possui ações para adicionar/remover nós e escolhas.'
   Assert-True ($dialogueScript.Contains('function readDialogueEditorData')) 'A interface não coleta dados dos cartões visuais.'
-  Assert-True ($dialogueScript.Contains('function readDialogueEditorData')) 'A interface não coleta os dados do editor visual.'
 
 
   $projectJson = @{ name = 'Export Smoke'; description = 'Projeto temporário para validar o ZIP.' } | ConvertTo-Json -Compress
