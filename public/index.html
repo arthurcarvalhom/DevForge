@@ -8,7 +8,7 @@
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
   <link rel="icon" href="/favicon.svg?v=0.5.72" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.72-ui" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.75-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -508,6 +508,18 @@
         </div>
       </div>
       <p class="inventory-status" id="inventory-status" aria-live="polite">Selecione um projeto.</p>
+      <section class="inventory-currency-panel">
+        <div class="inventory-currency-heading">
+          <div><strong>Carteira do projeto</strong><small>Saldo compartilhado e persistente de moedas.</small></div>
+          <strong id="inventory-currency-balance">0 moedas</strong>
+        </div>
+        <form class="inventory-currency-form" id="inventory-currency-form">
+          <label class="field-label">Alteração de moedas<input id="inventory-currency-delta" type="number" min="-999999" max="999999" step="1" value="1" required /></label>
+          <label class="field-label">Motivo (opcional)<input id="inventory-currency-note" type="text" maxlength="120" placeholder="Ex.: ajuste de teste" /></label>
+          <button class="button button-secondary" id="inventory-currency-submit" type="submit">Ajustar moedas</button>
+        </form>
+        <div class="inventory-currency-history" id="inventory-currency-history"><div class="inventory-empty">As movimentações de moedas aparecerão aqui.</div></div>
+      </section>
       <section class="inventory-profile-panel">
         <div class="inventory-panel-heading"><div><h3>Perfil do personagem</h3><p>O personagem ativo define os atributos usados para liberar habilidades e receitas.</p></div><span class="inventory-panel-symbol">♙</span></div>
         <form id="inventory-profile-form">
@@ -651,6 +663,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.74-ui" defer></script>
+  <script src="/app.js?v=0.5.75-ui" defer></script>
 </body>
 </html>
