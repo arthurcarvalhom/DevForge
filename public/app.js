@@ -817,7 +817,7 @@ function openGameContentDetails(itemId) {
   const requirements = item.requirements || {};
   const questData = item.questData || {};
   const loreData = item.loreData || {};
-  const statRows = ['quest', 'lore'].includes(item.type) ? [] : item.type === 'weapon'
+  const statRows = ['quest', 'lore', 'dialogue'].includes(item.type) ? [] : item.type === 'weapon'
     ? [['Dano', stats.damage], ['Velocidade de ataque', stats.attackSpeed], ['Alcance', stats.range], ['Peso', stats.weight], ['Chance crítica', stats.criticalChance]]
     : item.type === 'character'
       ? [['Vida máxima', stats.health], ['Stamina máxima', stats.stamina], ['Força', stats.strength], ['Destreza', stats.dexterity], ['Inteligência', stats.intelligence], ['Defesa', stats.defense], ['Velocidade de movimento', stats.movementSpeed]]
@@ -853,7 +853,7 @@ function openGameContentDetails(itemId) {
   $('#game-content-generation-base-controls').classList.toggle('hidden', item.subtype !== 'sword');
   if (item.subtype === 'sword') populateGenerationBaseImageSelect(item);
   $('#game-content-detail-title').textContent = item.name;
-  const isVisualOnlyContent = ['skill', 'quest', 'lore'].includes(item.type);
+  const isVisualOnlyContent = ['skill', 'quest', 'lore', 'dialogue'].includes(item.type);
   $('#game-content-detail-model').closest('.content-detail-preview-panel')?.classList.toggle('hidden', isVisualOnlyContent);
   $('#game-content-model-generator').classList.toggle('hidden', isVisualOnlyContent);
   $('#game-content-reference-heading').textContent = item.type === 'skill' ? 'Criar ícone visual da habilidade' : (item.type === 'quest' ? 'Criar ícone visual da missão' : (item.type === 'lore' ? 'Criar símbolo visual da história' : 'Criar imagem de referência isolada'));
@@ -1213,7 +1213,7 @@ function normalizeContentSuggestion(raw, type, subtype) {
 
 function renderContentSuggestion(item) {
   const rarities = { common: 'Comum', uncommon: 'Incomum', rare: 'Raro', epic: 'Épico', legendary: 'Lendário' };
-  const stats = ['quest', 'lore'].includes(item.type) ? [] : item.type === 'weapon'
+  const stats = ['quest', 'lore', 'dialogue'].includes(item.type) ? [] : item.type === 'weapon'
     ? [['Dano', item.stats.damage], ['Velocidade', item.stats.attackSpeed], ['Alcance', item.stats.range], ['Peso', item.stats.weight], ['Chance crítica', item.stats.criticalChance + '%']]
     : item.type === 'character'
       ? [['Vida máxima', item.stats.health], ['Stamina máxima', item.stats.stamina], ['Força', item.stats.strength], ['Destreza', item.stats.dexterity], ['Inteligência', item.stats.intelligence], ['Defesa', item.stats.defense], ['Velocidade', item.stats.movementSpeed]]
@@ -1444,7 +1444,7 @@ async function saveGameContent(event) {
           tickInterval: $('#content-skill-tick-interval').value,
           maxStacks: $('#content-skill-max-stacks').value
         }
-      : ['quest', 'lore'].includes(type)
+      : ['quest', 'lore', 'dialogue'].includes(type)
         ? {}
       : type === 'enemy'
       ? {
