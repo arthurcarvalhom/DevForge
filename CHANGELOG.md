@@ -1,3 +1,13 @@
+# 0.5.65 — 10/12/2026
+
+- Adicionado o tipo Diálogo ao Game Content Studio, com conversas, cenas/cinemáticas, diálogos de missão, conversas ambientais, comerciantes e tutoriais.
+- Cada diálogo possui participantes, um nó inicial e até 40 nós de fala; cada nó aceita até 8 escolhas com destinos validados.
+- A API rejeita IDs duplicados, nós iniciais inexistentes, participantes inconsistentes e escolhas que apontam para destinos ausentes.
+- O editor permite revisar a estrutura em JSON; a ficha detalhada apresenta falas e ramificações, e a busca encontra participantes, falas e escolhas.
+- O ATLAS pode sugerir estruturas de diálogo em prévia revisável; a sugestão não é salva automaticamente.
+- A exportação CSV inclui o JSON integral do fluxo; diálogos permanecem fora do preset Unreal até a fase final de integração.
+- O teste Windows cobre cadastro, validação de destinos, exportação e exclusão do preset Unreal.
+
 # 0.5.64 — 10/12/2026
 
 - O Game Content Studio agora possui registros de Lore / História para mundos, locais, facções, personagens, eventos históricos, artefatos, criaturas e lendas.
