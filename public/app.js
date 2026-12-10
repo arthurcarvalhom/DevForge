@@ -1040,7 +1040,7 @@ function readDialogueEditorData() {
     .split(/\r?\n/)
     .map(value => value.trim())
     .filter(Boolean);
-  const nodes = $('#content-dialogue-nodes .dialogue-node-card').map(card => ({
+  const nodes = $$('#content-dialogue-nodes .dialogue-node-card').map(card => ({
     id: card.dataset.nodeId,
     speaker: card.querySelector('[data-dialogue-field="speaker"]').value.trim(),
     text: card.querySelector('[data-dialogue-field="text"]').value,
