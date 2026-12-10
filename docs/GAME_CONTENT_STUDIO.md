@@ -1,3 +1,12 @@
+## Inventário e fabricação (0.5.67)
+
+- Cada projeto possui um inventário persistente separado, indexado pelo ID dos itens do catálogo.
+- `GET /api/projects/:projectId/inventory` consulta as quantidades atuais, detalhes básicos dos itens e histórico recente de fabricação.
+- `POST /api/projects/:projectId/inventory/adjust` recebe `itemId` e `delta` inteiro positivo ou negativo para adicionar/retirar estoque. Não permite quantidade negativa nem itens de outro projeto.
+- `POST /api/projects/:projectId/craft` recebe `recipeId` e `quantity` (1 a 999). A API confere os ingredientes, consome as quantidades necessárias e entrega os resultados da receita; a operação só é persistida se todas as validações passarem.
+- O histórico mantém até 500 operações, incluindo receita, lote, materiais consumidos, resultados e data. O inventário agrega unidades por item; o limite de pilha é metadado para a futura interface de inventário.
+- Nesta etapa não há personagem ativo: nível mínimo, habilidade exigida, estação e duração ainda não bloqueiam a chamada de fabricação. Esses requisitos serão conectados quando existir perfil/progressão de personagem e execução de crafting no jogo.
+
 ## Receitas de fabricação (0.5.66)
 
 - `recipe` é um tipo próprio do Game Content Studio, com categorias de ferraria, alquimia, culinária, refinamento e encantamento.

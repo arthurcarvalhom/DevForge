@@ -1,3 +1,11 @@
+# 0.5.67 — 10/12/2026
+
+- Adicionado inventário persistente por projeto, com consulta e ajuste de quantidades de itens do catálogo.
+- Adicionada execução de receitas por API, com fabricação em lote, validação de estoque, consumo de ingredientes e entrega de resultados.
+- Cada fabricação registra materiais consumidos, resultados produzidos, receita, quantidade e data; histórico limitado às últimas 500 operações.
+- Estoque insuficiente e limites excedidos são rejeitados sem gravar uma fabricação parcial. Bancos existentes recebem os novos campos automaticamente.
+- A execução considera materiais e quantidades; requisitos de nível/habilidade e tempo ainda dependem de um futuro perfil de personagem e sistema de fabricação em runtime.
+
 # 0.5.66 — 10/12/2026
 
 - Adicionado o tipo Receita ao Game Content Studio, com categorias de ferraria, alquimia, culinária, refinamento e encantamento.

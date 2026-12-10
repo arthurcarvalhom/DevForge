@@ -1981,7 +1981,7 @@ async function handleApi(req, res, url) {
       available: Number(inventory[line.itemId]) || 0
     }));
     const missing = required.filter(line => line.available < line.quantity);
-    if (missing.length) return sendError(res, 409, 'Materiais insuficientes: ' + missing.map(line => line.name + ' (precisa ' + line.quantity + ', possui ' + line.available + ')').join('; '), { missing });
+    if (missing.length) return sendError(res, 409, 'Materiais insuficientes: ' + missing.map(line => line.name + ' (precisa ' + line.quantity + ', possui ' + line.available + ')').join('; '));
     const produced = recipe.recipeData.outputs.map(line => ({
       itemId: line.itemId, name: line.name, quantity: line.quantity * craftCount,
       available: Number(inventory[line.itemId]) || 0
