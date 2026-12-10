@@ -1254,7 +1254,8 @@ function startDialoguePreview() {
     }
   }
   panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  panel.querySelector('.dialogue-preview-choice')?.focus();
+  if (dialoguePreviewState?.ended) panel.querySelector('[data-dialogue-preview-action="restart"]')?.focus();
+  else panel.querySelector('.dialogue-preview-choice')?.focus();
 }
 
 function handleDialoguePreviewAction(event) {
