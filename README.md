@@ -5,7 +5,7 @@ Protótipo local de um workspace para desenvolvedores de jogos. A página inicia
 ## Novidades 0.5.74
 - Missões aceitam itens de recompensa vinculados ao catálogo por ID e quantidade.
 - Ao receber XP por concluir uma missão, os itens são adicionados ao inventário do projeto na mesma operação.
-- A API valida referências, preserva vínculos em edições parciais, atualiza nomes após renomeação e impede exclusão ou mudança de projeto de itens em uso.
+- A API valida referências, preserva vínculos em edições parciais, atualiza nomes após renomeação e impede exclusão ou mudança de projeto de itens vinculados ou ainda presentes no inventário.
 - CSV geral inclui os itens de recompensa; o preset Unreal continua sem receber missões antes da etapa final.
 
 ## Novidades 0.5.73
