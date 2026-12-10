@@ -4,7 +4,7 @@
 - Ao receber a recompensa de XP da missão no Inventário, os itens vinculados são adicionados ao estoque automaticamente. A entrega e a conclusão da missão são persistidas junto com o XP.
 - Missões não repetíveis entregam os itens uma única vez; missões repetíveis entregam os itens a cada conclusão registrada.
 - A API agrega linhas repetidas do mesmo item, valida o limite de estoque e impede a conclusão parcial quando a recompensa não é válida.
-- Renomear um item atualiza as fichas de missão; itens usados em recompensas não podem ser removidos, convertidos ou transferidos para outro projeto.
+- Renomear um item atualiza as fichas de missão; itens vinculados ou ainda presentes no inventário não podem ser removidos, convertidos ou transferidos para outro projeto. Zere o estoque e remova vínculos antes de excluir ou transferir.
 - Os vínculos estruturados são exportados em `itens_recompensa_missao` no CSV geral e continuam fora do preset Unreal até a etapa final.
 
 ## Diálogos e lore (0.5.73)
