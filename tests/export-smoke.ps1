@@ -689,6 +689,7 @@ try {
   Assert-True ($stockIron.quantity -eq 10 -and $stockCoal.quantity -eq 5) 'O ajuste de estoque não atualizou as quantidades.'
   $inventoryBeforeCraft = Invoke-RestMethod -Uri $inventoryUrl
   Assert-True ($inventoryBeforeCraft.items.Count -eq 2) 'A consulta de inventário não listou os itens adicionados.'
+  Invoke-RestMethod -Method Put -Uri $profileUrl -ContentType 'application/json' -Body (@{ characterId = $profileCharacter.item.id; level = 5; skillIds = @($recipeSkill.item.id) } | ConvertTo-Json -Depth 8 -Compress) | Out-Null
   $insufficientCraftRejected = $false
   try {
     Invoke-RestMethod -Method Post -Uri $craftUrl -ContentType 'application/json' -Body (@{ recipeId = $recipeResult.item.id; quantity = 4 } | ConvertTo-Json -Compress) -ErrorAction Stop | Out-Null

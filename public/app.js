@@ -3039,7 +3039,7 @@ function bindEvents() {
   });
   $('#inventory-profile-form').addEventListener('submit', saveInventoryProfile);
   $('#inventory-profile-character').addEventListener('change', () => { state.inventoryProfileEditorDirty = true; renderInventoryProfileEditor(); });
-  $('#inventory-profile-level').addEventListener('input', () => { state.inventoryProfileEditorDirty = true; renderInventoryProfileEditor(); });
+  $('#inventory-profile-level').addEventListener('change', () => { state.inventoryProfileEditorDirty = true; renderInventoryProfileEditor(); });
   $('#inventory-profile-skills').addEventListener('change', () => { state.inventoryProfileEditorDirty = true; renderInventoryProfileEditor(); });
   $('#inventory-adjust-form').addEventListener('submit', submitInventoryAdjustment);
   $('#inventory-craft-form').addEventListener('submit', submitInventoryCraft);
