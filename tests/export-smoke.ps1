@@ -70,7 +70,7 @@ try {
     }
   }
   Assert-True $ready 'O servidor de teste não ficou pronto.'
-  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.72') 'A API não informou a versão 0.5.72.'
+  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.73') 'A API não informou a versão 0.5.73.'
   $workspaceHtml = Get-Content (Join-Path $repoRoot 'public\index.html') -Raw
   $workspaceJs = Get-Content (Join-Path $repoRoot 'public\app.js') -Raw
   Assert-True ($workspaceHtml.Contains('id="game-content-inventory-open"') -and $workspaceHtml.Contains('id="game-content-inventory-modal"')) 'A janela de inventário não está disponível no Game Content Studio.'
@@ -1035,6 +1035,109 @@ try {
   Assert-True ($questCloneAfterEdit.questData.rewards[0] -eq 'Recompensa exclusiva da cópia') 'As recompensas da cópia não foram atualizadas.'
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questDuplicate.item.id) | Out-Null
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questResult.item.id) | Out-Null
+
+
+  # Conteúdo narrativo: diálogos e lore
+  $dialogueObject = @{
+    projectId = $projectId
+    type = 'dialogue'
+    subtype = 'greeting'
+    name = 'Primeiro encontro com Elara'
+    description = 'Fala inicial da capitã no portão da cidade.'
+    rarity = 'common'
+    linkedAssetId = 'asset-link-should-be-ignored'
+    dialogueData = @{
+      speaker = 'Capitã Elara'
+      text = "Alto!`nNinguém atravessa os portões depois do anoitecer."
+      tone = 'Desconfiado e protetor'
+      trigger = 'Primeiro encontro no portão'
+      conditions = @('O jogador ainda não falou com Elara')
+      choices = @('Quem é você?', 'O que aconteceu aqui?')
+    }
+  }
+  $dialogueJson = $dialogueObject | ConvertTo-Json -Depth 8 -Compress
+  $dialogueResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $dialogueJson
+  Assert-True ($dialogueResult.item.type -eq 'dialogue') 'A API não aceitou Diálogo.'
+  Assert-True ($dialogueResult.item.folderPath -like 'Itens do Jogo/Diálogos/Saudações/*') 'A pasta do diálogo está incorreta.'
+  Assert-True ($dialogueResult.item.dialogueData.speaker -eq 'Capitã Elara') 'O falante do diálogo não foi salvo.'
+  Assert-True ($dialogueResult.item.dialogueData.choices.Count -eq 2) 'As escolhas do diálogo não foram salvas.'
+  Assert-True ($null -eq $dialogueResult.item.linkedAssetId) 'Diálogo recebeu vínculo de modelo 3D.'
+  Assert-True ($null -eq $dialogueResult.item.generationBaseImageAssetId) 'Diálogo recebeu imagem-base 3D.'
+
+  $invalidDialogue = $dialogueObject.Clone()
+  $invalidDialogue.name = 'Diálogo inválido'
+  $invalidDialogue.dialogueData = @{ speaker = 'Teste'; text = 'Teste'; conditions = @(); choices = @(1..21 | ForEach-Object { "Escolha $_" }) }
+  $invalidDialogueRejected = $false
+  try {
+    $badJson = $invalidDialogue | ConvertTo-Json -Depth 8 -Compress
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $badJson -ErrorAction Stop | Out-Null
+  } catch {
+    $invalidDialogueRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'Mais de 20 escolhas deveria retornar HTTP 400.'
+  }
+  Assert-True $invalidDialogueRejected 'A API aceitou mais de 20 escolhas.'
+
+  $loreObject = @{
+    projectId = $projectId
+    type = 'lore'
+    subtype = 'history'
+    name = 'A queda de Aster'
+    description = 'Registro histórico sobre a antiga capital.'
+    rarity = 'common'
+    loreData = @{
+      author = 'Cronistas do Norte'
+      era = 'Era das Cinzas'
+      location = 'Aster'
+      content = "A cidade resistiu por cem dias.`nQuando as muralhas caíram, os arquivos foram escondidos sob a biblioteca."
+      relatedTerms = @('Aster', 'Guerra dos Três Reinos')
+    }
+  }
+  $loreJson = $loreObject | ConvertTo-Json -Depth 8 -Compress
+  $loreResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $loreJson
+  Assert-True ($loreResult.item.type -eq 'lore') 'A API não aceitou Lore.'
+  Assert-True ($loreResult.item.folderPath -like 'Itens do Jogo/Lore/História/*') 'A pasta da lore está incorreta.'
+  Assert-True ($loreResult.item.loreData.author -eq 'Cronistas do Norte') 'O autor da lore não foi salvo.'
+  Assert-True ($loreResult.item.loreData.relatedTerms.Count -eq 2) 'Os termos relacionados não foram salvos.'
+
+  $narrativeExportZip = Join-Path $testRoot 'narrative-export.zip'
+  Invoke-WebRequest -UseBasicParsing -Uri ($baseUrl + '/api/projects/' + $projectId + '/export') -OutFile $narrativeExportZip | Out-Null
+  $narrativeExportFolder = Join-Path $testRoot 'narrative-export'
+  [System.IO.Compression.ZipFile]::ExtractToDirectory($narrativeExportZip, $narrativeExportFolder)
+  $narrativeCsv = @(Import-Csv -Path (Join-Path $narrativeExportFolder 'game-content.csv') -Delimiter ';' -Encoding utf8)
+  $dialogueCsvRow = @($narrativeCsv | Where-Object { $_.id -eq $dialogueResult.item.id })[0]
+  $loreCsvRow = @($narrativeCsv | Where-Object { $_.id -eq $loreResult.item.id })[0]
+  Assert-True ([bool]$dialogueCsvRow) 'O CSV não incluiu o diálogo.'
+  Assert-True ($dialogueCsvRow.falante_dialogo -eq 'Capitã Elara') 'O CSV não exportou o falante.'
+  Assert-True ($dialogueCsvRow.escolhas_dialogo -like '*Quem é você?*') 'O CSV não exportou as escolhas.'
+  Assert-True ([bool]$loreCsvRow) 'O CSV não incluiu a lore.'
+  Assert-True ($loreCsvRow.autor_lore -eq 'Cronistas do Norte') 'O CSV não exportou o autor da lore.'
+  Assert-True ($loreCsvRow.conteudo_lore -like '*muralhas caíram*') 'O CSV não exportou o conteúdo da lore.'
+  $unrealRows = @(Import-Csv -Path (Join-Path $narrativeExportFolder 'unreal\GameContent.csv') -Delimiter ',' -Encoding utf8)
+  Assert-True (-not (@($unrealRows | Where-Object { $_.DevForgeId -eq $dialogueResult.item.id }).Count)) 'O preset Unreal incluiu o diálogo.'
+  Assert-True (-not (@($unrealRows | Where-Object { $_.DevForgeId -eq $loreResult.item.id }).Count)) 'O preset Unreal incluiu a lore.'
+
+  $dialogueDuplicate = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content/' + $dialogueResult.item.id + '/duplicate')
+  $dialoguePatch = @{ dialogueData = @{ text = 'Fala revisada apenas na cópia.' } } | ConvertTo-Json -Depth 5 -Compress
+  Invoke-RestMethod -Method Patch -Uri ($baseUrl + '/api/game-content/' + $dialogueDuplicate.item.id) -ContentType 'application/json' -Body $dialoguePatch | Out-Null
+  $loreDuplicate = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content/' + $loreResult.item.id + '/duplicate')
+  $lorePatch = @{ loreData = @{ content = 'Texto revisado apenas na cópia.' } } | ConvertTo-Json -Depth 5 -Compress
+  Invoke-RestMethod -Method Patch -Uri ($baseUrl + '/api/game-content/' + $loreDuplicate.item.id) -ContentType 'application/json' -Body $lorePatch | Out-Null
+  $savedNarratives = Invoke-RestMethod -Uri ($baseUrl + '/api/game-content')
+  $dialogueOriginal = @($savedNarratives.items | Where-Object { $_.id -eq $dialogueResult.item.id })[0]
+  $dialogueClone = @($savedNarratives.items | Where-Object { $_.id -eq $dialogueDuplicate.item.id })[0]
+  $loreOriginal = @($savedNarratives.items | Where-Object { $_.id -eq $loreResult.item.id })[0]
+  $loreClone = @($savedNarratives.items | Where-Object { $_.id -eq $loreDuplicate.item.id })[0]
+  Assert-True ($dialogueOriginal.dialogueData.text -like '*Ninguém atravessa*') 'Editar a cópia alterou o diálogo original.'
+  Assert-True ($dialogueClone.dialogueData.text -eq 'Fala revisada apenas na cópia.') 'O PATCH parcial de diálogo falhou.'
+  Assert-True ($dialogueClone.dialogueData.speaker -eq 'Capitã Elara') 'O PATCH parcial apagou o falante.'
+  Assert-True ($loreOriginal.loreData.content -like '*muralhas caíram*') 'Editar a cópia alterou a lore original.'
+  Assert-True ($loreClone.loreData.content -eq 'Texto revisado apenas na cópia.') 'O PATCH parcial de lore falhou.'
+  Assert-True ($loreClone.loreData.author -eq 'Cronistas do Norte') 'O PATCH parcial apagou o autor.'
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $dialogueDuplicate.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $loreDuplicate.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $dialogueResult.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $loreResult.item.id) | Out-Null
+
 
   Write-Host 'PASS: personagens, inimigos, habilidades/efeitos, missões, itens, receitas e inventário; fabricação consome e produz materiais, bloqueia estoque insuficiente, mantém histórico, CSV, duplicação, preset Unreal, backups e integridade validados.'
 } finally {
