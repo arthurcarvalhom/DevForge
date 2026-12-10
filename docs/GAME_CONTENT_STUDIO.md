@@ -231,8 +231,10 @@ O módulo cadastra dados de gameplay sem misturá-los aos arquivos do Asset Mana
 
 - Armas: espada, espadão, adagas, arco, cajado, lança, machado, maça e outro.
 - Armaduras: capacete, peitoral, luvas, calças, botas, escudo e outro.
+- Diálogos: saudações, falas de missão, comércio, combate, despedidas, falas ambientais e escolhas, com falante, texto, tom, gatilho e condições.
+- Lore: mundo, história, locais, facções, culturas, artefatos, lendas e documentos, com autor, época, local, conteúdo e termos relacionados.
 - Raridades: comum, incomum, raro, épico e lendário.
-- Edição e exclusão dos registros.
+- Edição, duplicação e exclusão dos registros.
 - Busca e filtros por projeto e tipo.
 
 ## Atributos
@@ -320,7 +322,7 @@ O instalador guarda os pesos em `ComfyUI/models/checkpoints/TripoSR/model.ckpt`.
 ## Próximas etapas planejadas
 
 1. Vincular um registro de conteúdo a um asset 3D.
-2. Adicionar personagens, habilidades, inimigos, itens e missões.
+2. Adicionar tabelas de loot, receitas e relações estruturadas entre diálogos, missões, personagens e entradas de lore.
 3. Definir um esquema de exportação estável em JSON.
 4. Criar adaptadores para Unreal Engine e Unity.
 
