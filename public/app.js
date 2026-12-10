@@ -1,4 +1,5 @@
 import { analyzeDialogueFlow } from './dialogue-analysis.js';
+import { createDialoguePreview, chooseDialoguePreview, stepBackDialoguePreview } from './dialogue-preview.js';
 const state = {
   projects: [],
   assets: [],
@@ -38,6 +39,7 @@ const uploadModal = $('#upload-modal');
 const assetDetailModal = $('#asset-detail-modal');
 let validatedBackupFile = null;
 let validatedBackupReport = null;
+let dialoguePreviewState = null;
 
 try {
   state.assetLayout = localStorage.getItem('devforge-asset-layout') === 'list' ? 'list' : 'grid';
@@ -987,6 +989,7 @@ function populateContentSubtypes(type, selected = '') {
 
 function updateContentTypeFields() {
   const type = $('#game-content-type').value;
+  if (type !== 'dialogue') resetDialoguePreview();
   $('#weapon-stat-fields').classList.toggle('hidden', type !== 'weapon');
   $('#armor-stat-fields').classList.toggle('hidden', type !== 'armor');
   $('#character-stat-fields').classList.toggle('hidden', type !== 'character');
@@ -1068,6 +1071,26 @@ function readDialogueEditorData() {
     participants,
     nodes
   });
+}
+
+
+function readDialoguePreviewData() {
+  return {
+    startNodeId: $('#content-dialogue-start').value,
+    participants: $('#content-dialogue-participants').value
+      .split(/\r?\n/)
+      .map(value => value.trim())
+      .filter(Boolean),
+    nodes: $$('#content-dialogue-nodes .dialogue-node-card').map(card => ({
+      id: card.dataset.nodeId,
+      speaker: card.querySelector('[data-dialogue-field="speaker"]').value.trim(),
+      text: card.querySelector('[data-dialogue-field="text"]').value,
+      choices: [...card.querySelectorAll('.dialogue-choice-row')].map(row => ({
+        text: row.querySelector('[data-dialogue-choice-field="text"]').value.trim(),
+        nextNodeId: row.querySelector('[data-dialogue-choice-field="target"]').value || null
+      }))
+    }))
+  };
 }
 
 function renderDialogueEditor(raw = null) {
@@ -1173,6 +1196,107 @@ function handleDialogueAnalysisNavigation(event) {
   if (target) target.focus({ preventScroll: true });
   card.classList.add('dialogue-node-card-highlight');
   window.setTimeout(() => card.classList.remove('dialogue-node-card-highlight'), 1500);
+}
+
+
+function resetDialoguePreview() {
+  dialoguePreviewState = null;
+  const panel = $('#content-dialogue-preview');
+  if (panel) {
+    panel.classList.add('hidden');
+    panel.innerHTML = '';
+  }
+}
+
+function renderDialoguePreview() {
+  const panel = $('#content-dialogue-preview');
+  if (!panel || !dialoguePreviewState) return;
+  const preview = dialoguePreviewState;
+  const nodes = preview.dialogue.nodes || [];
+  const node = nodes.find(item => item.id === preview.currentNodeId);
+  if (!node) {
+    panel.innerHTML = '<div class="dialogue-preview-error">A fala atual não existe mais. Reinicie a prévia para carregar o fluxo atual.</div>';
+    return;
+  }
+  const nodeIndex = nodes.findIndex(item => item.id === node.id);
+  const routeLabel = preview.route.slice(-6).map(id => escapeHtml(id)).join(' → ');
+  const choices = Array.isArray(node.choices) ? node.choices : [];
+  const choicesMarkup = !preview.ended
+    ? '<div class="dialogue-preview-choices"><strong>Escolha uma resposta</strong>' +
+      choices.map((choice, index) =>
+        '<button type="button" class="dialogue-preview-choice" data-dialogue-preview-choice="' + index + '">' +
+        '<span>' + String(index + 1).padStart(2, '0') + '</span><strong>' + escapeHtml(choice.text) + '</strong><span class="dialogue-preview-choice-arrow">→</span></button>'
+      ).join('') + '</div>'
+    : '<div class="dialogue-preview-ending"><strong>Fim da conversa</strong><p>' + escapeHtml(preview.endReason || 'Esta conversa chegou ao fim.') + '</p></div>';
+
+  panel.innerHTML =
+    '<header class="dialogue-preview-header"><div><span class="dialogue-preview-eyebrow">SIMULAÇÃO LOCAL · NÃO SALVA</span><strong>Prévia da conversa</strong></div>' +
+    '<button type="button" class="button button-quiet" data-dialogue-preview-action="close">Fechar teste</button></header>' +
+    '<div class="dialogue-preview-progress"><span>Passo ' + preview.steps + '</span><span>Fala ' + (nodeIndex + 1) + ' de ' + nodes.length + '</span></div>' +
+    '<div class="dialogue-preview-scene" aria-live="polite"><div class="dialogue-preview-avatar" aria-hidden="true">' + escapeHtml((node.speaker || '?').slice(0, 1).toLocaleUpperCase('pt-BR')) + '</div>' +
+    '<div class="dialogue-preview-line"><strong>' + escapeHtml(node.speaker) + '</strong><p>' + escapeHtml(node.text) + '</p></div></div>' +
+    choicesMarkup +
+    '<footer class="dialogue-preview-footer"><div><button type="button" class="button button-secondary" data-dialogue-preview-action="back"' +
+    (preview.history.length ? '' : ' disabled') + '>← Voltar</button><button type="button" class="button button-secondary" data-dialogue-preview-action="restart">↻ Reiniciar</button></div>' +
+    '<span>O teste usa uma cópia dos dados atuais. Reinicie para carregar edições recentes.</span></footer>' +
+    '<div class="dialogue-preview-route"><span>CAMINHO PERCORRIDO</span><code>' + routeLabel + '</code></div>';
+}
+
+function startDialoguePreview() {
+  const data = readDialoguePreviewData();
+  const analysis = analyzeDialogueFlow(data);
+  const panel = $('#content-dialogue-preview');
+  dialoguePreviewState = null;
+  panel.classList.remove('hidden');
+
+  if (!analysis.ok) {
+    const errors = analysis.issues.filter(issue => issue.severity === 'error');
+    panel.innerHTML =
+      '<div class="dialogue-preview-error"><strong>Não foi possível iniciar a prévia.</strong>' +
+      '<p>Corrija os ' + errors.length + ' erro(s) indicados pela análise do fluxo e tente novamente.</p>' +
+      '<ul>' + errors.slice(0, 8).map(issue => '<li>' + escapeHtml(issue.message) + '</li>').join('') + '</ul></div>';
+  } else {
+    dialoguePreviewState = createDialoguePreview(data);
+    if (!dialoguePreviewState) {
+      panel.innerHTML = '<div class="dialogue-preview-error">Não encontrei uma fala inicial válida para começar a conversa.</div>';
+    } else {
+      renderDialoguePreview();
+    }
+  }
+  panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  if (dialoguePreviewState?.ended) panel.querySelector('[data-dialogue-preview-action="restart"]')?.focus();
+  else panel.querySelector('.dialogue-preview-choice')?.focus();
+}
+
+function handleDialoguePreviewAction(event) {
+  const choiceButton = event.target.closest('[data-dialogue-preview-choice]');
+  if (choiceButton) {
+    if (!dialoguePreviewState) return;
+    const choiceIndex = Number(choiceButton.dataset.dialoguePreviewChoice);
+    dialoguePreviewState = chooseDialoguePreview(dialoguePreviewState, choiceIndex);
+    renderDialoguePreview();
+    $('#content-dialogue-preview .dialogue-preview-choice')?.focus();
+    if (dialoguePreviewState?.ended) $('#content-dialogue-preview [data-dialogue-preview-action="back"]')?.focus();
+    return;
+  }
+
+  const button = event.target.closest('[data-dialogue-preview-action]');
+  if (!button) return;
+  const action = button.dataset.dialoguePreviewAction;
+  if (action === 'close') {
+    resetDialoguePreview();
+    $('#content-dialogue-preview-start').focus();
+    return;
+  }
+  if (action === 'restart') {
+    startDialoguePreview();
+    return;
+  }
+  if (action === 'back' && dialoguePreviewState) {
+    dialoguePreviewState = stepBackDialoguePreview(dialoguePreviewState);
+    renderDialoguePreview();
+    $('#content-dialogue-preview .dialogue-preview-choice')?.focus();
+  }
 }
 
 function truncateDialogueFlowText(value, limit = 48) {
@@ -1377,6 +1501,7 @@ function openGameContentModal(itemId = null) {
   }
   populateProjectSelects();
   const item = state.gameContent.find(entry => entry.id === itemId);
+  resetDialoguePreview();
   state.editingContentId = item?.id || null;
   $('#game-content-modal-title').textContent = item ? 'Editar item' : 'Novo item';
   startContentAiSession();
@@ -2885,12 +3010,15 @@ function bindEvents() {
   $('#game-content-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-empty-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-form').addEventListener('submit', saveGameContent);
+  $('#game-content-modal').addEventListener('close', resetDialoguePreview);
   $('#dialogue-data-fields').addEventListener('click', handleDialogueEditorAction);
   $('#dialogue-data-fields').addEventListener('input', updateDialogueFlowFromEditor);
   $('#dialogue-data-fields').addEventListener('change', updateDialogueFlowFromEditor);
   $('#dialogue-data-fields').addEventListener('click', handleDialogueFlowNavigation);
   $('#dialogue-data-fields').addEventListener('keydown', handleDialogueFlowNavigation);
   $('#dialogue-data-fields').addEventListener('click', handleDialogueAnalysisNavigation);
+  $('#dialogue-data-fields').addEventListener('click', handleDialoguePreviewAction);
+  $('#content-dialogue-preview-start').addEventListener('click', startDialoguePreview);
   $('#game-content-detail-edit').addEventListener('click', () => {
     const itemId = $('#game-content-detail-edit').dataset.contentEdit;
     $('#game-content-detail-modal').close();
