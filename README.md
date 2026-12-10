@@ -1,6 +1,12 @@
-# DevForge — Preview 0.5.67
+# DevForge — Preview 0.5.68
 
 Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio**, o **Export Center** e a integração local com o ATLAS. O Game Content Studio cadastra armas, armaduras, personagens, inimigos, habilidades/efeitos, missões, itens/materiais e receitas de fabricação. Itens possuem dados de empilhamento e economia; loot e receitas podem apontar para registros reais do catálogo por ID. As sugestões são revisadas antes de salvar. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração das imagens de referência usa o ComfyUI local. A reconstrução 3D oferece dois motores locais: Modelado (ONNX/DirectML) e o TripoSR integrado ao ComfyUI. O Modelado usa a mesma família TripoSR com um runtime separado e não chama serviços em nuvem pelo DevForge.
+
+## Novidades 0.5.68
+- Nova janela de Inventário e Fabricação dentro do Game Content Studio.
+- Estoque por projeto com ajustes de quantidade, visão dos itens armazenados e acesso rápido para adicionar/remover unidades.
+- Fabricação em lotes de 1 a 999, prévia de materiais disponíveis e necessários, resultados esperados e histórico recente.
+- A janela usa as APIs de inventário e fabricação já existentes; requisitos de habilidade, nível, estação e tempo seguem informativos nesta versão.
 
 ## Novidades 0.5.67
 - Inventário persistente por projeto: consulta e ajuste manual de quantidades por item.

@@ -480,3 +480,70 @@
 .content-detail-recipe-group li{display:flex;justify-content:space-between;gap:12px;padding:6px 8px;border:1px solid #303748;border-radius:7px;background:#202633;color:#c4cada;font-size:10px}
 .content-detail-recipe-group li span{color:#a99cf0;font-weight:700;white-space:nowrap}
 @media(max-width:720px){.recipe-item-row{grid-template-columns:repeat(2,minmax(0,1fr))}.recipe-item-row .field-label:first-child{grid-column:1/-1}.recipe-item-row button{grid-column:1/-1}}
+
+
+/* Game Content Studio 0.5.68 — inventário e fabricação */
+.content-heading-actions{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap}
+.inventory-modal{width:min(1120px,calc(100% - 28px));max-height:calc(100vh - 28px);overflow:auto}
+.inventory-shell{padding:25px 27px}
+.inventory-shell .modal-heading{align-items:flex-start;margin-bottom:14px}
+.inventory-shell .modal-heading h2{font:600 25px var(--display);margin:5px 0 3px}
+.inventory-intro{margin:0;color:#8f98ac;font-size:11px}
+.inventory-toolbar{display:grid;grid-template-columns:minmax(180px,.7fr) minmax(0,1.5fr);gap:15px;align-items:end;padding:12px 14px;border:1px solid #303748;border-radius:12px;background:#171b25}
+.inventory-toolbar .field-label{margin:0}
+.inventory-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.inventory-summary>div{padding:8px 10px;border:1px solid #303748;border-radius:8px;background:#202532;min-width:0}
+.inventory-summary span,.inventory-summary strong{display:block}
+.inventory-summary span{font-size:8px;letter-spacing:.8px;color:#8490a7}
+.inventory-summary strong{font:600 20px var(--display);margin-top:3px;color:#e3defd}
+.inventory-status{margin:10px 2px 13px;color:#8e98ab;font-size:10px}
+.inventory-columns{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:13px;align-items:start}
+.inventory-panel,.inventory-history-panel{padding:15px;border:1px solid #303748;border-radius:12px;background:#191e28;min-width:0}
+.inventory-panel-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.inventory-panel-heading h3{margin:0;font:600 15px var(--display)}
+.inventory-panel-heading p{margin:3px 0 0;color:#8993a8;font-size:9px;line-height:1.5}
+.inventory-panel-symbol{width:32px;height:32px;flex:0 0 32px;border-radius:9px;display:grid;place-items:center;background:#302b48;color:#c1b4ff;font-size:16px}
+.inventory-list,.inventory-history{display:grid;gap:7px}
+.inventory-item-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:9px 10px;border:1px solid #303748;border-radius:8px;background:#202532}
+.inventory-item-main{min-width:0}
+.inventory-item-main strong,.inventory-item-main small{display:block;overflow-wrap:anywhere}
+.inventory-item-main strong{font-size:10px;color:#e0e4ef}
+.inventory-item-main small{margin-top:2px;color:#8993a8;font-size:8px}
+.inventory-item-quantity{font:600 13px var(--display);color:#d9d0ff;white-space:nowrap}
+.inventory-item-quantity small{font:400 8px var(--font);color:#8993a8}
+.inventory-item-actions{display:flex;gap:5px}
+.inventory-quantity-button{width:27px;height:27px;border:1px solid #44415f;border-radius:7px;background:#2b2940;color:#d8d0ff;font-weight:700}
+.inventory-quantity-button:disabled{opacity:.35;cursor:not-allowed}
+.inventory-adjust-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,.55fr);gap:0 9px;margin-top:12px;padding-top:10px;border-top:1px solid #303748}
+.inventory-adjust-form .field-label{min-width:0;margin:5px 0 10px}
+.inventory-adjust-form button{grid-column:1/-1}
+.inventory-footnote{display:block;margin-top:9px;color:#788398;font-size:8px;line-height:1.55}
+.inventory-craft-count{max-width:180px}
+.inventory-recipe-preview{min-height:130px;margin:10px 0;padding:10px;border:1px solid #303748;border-radius:9px;background:#171b25}
+.inventory-recipe-groups{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.inventory-recipe-heading{display:block;margin-bottom:7px;color:#aeb6c8;font-size:9px}
+.inventory-recipe-line{display:flex;justify-content:space-between;gap:8px;padding:6px 7px;margin-top:5px;border-radius:6px;background:#252b38;font-size:9px}
+.inventory-recipe-line span{min-width:0;overflow-wrap:anywhere;color:#c3cada}
+.inventory-recipe-line strong{white-space:nowrap;color:#d8ddeb}
+.inventory-recipe-line.is-missing strong{color:#ff9b9f}
+.inventory-recipe-line.is-ready strong{color:#82dfb7}
+.inventory-recipe-line.is-output strong{color:#c2b3ff}
+.inventory-recipe-meta{display:block;margin-top:8px;color:#858fa4;font-size:8px;line-height:1.5}
+.inventory-craft-readiness{margin:9px 0 0;font-size:9px;font-weight:700}
+.inventory-craft-readiness.is-ready{color:#82dfb7}
+.inventory-craft-readiness.is-missing{color:#ff9b9f}
+.inventory-empty{padding:14px 10px;text-align:center;color:#858fa4;font-size:9px;line-height:1.6}
+.inventory-empty strong,.inventory-empty span{display:block}
+.inventory-empty strong{color:#cbd1df;font-size:10px}
+.inventory-history-panel{margin-top:13px}
+.inventory-history-row{display:grid;grid-template-columns:minmax(150px,.7fr) minmax(0,1.3fr);gap:12px;padding:9px 10px;border:1px solid #303748;border-radius:8px;background:#202532}
+.inventory-history-row>div:first-child strong,.inventory-history-row>div:first-child small{display:block}
+.inventory-history-row>div:first-child strong{font-size:10px}
+.inventory-history-row>div:first-child small{margin-top:3px;color:#8993a8;font-size:8px}
+.inventory-history-flow{display:grid;gap:4px;min-width:0}
+.inventory-history-flow span{font-size:8px;line-height:1.5;overflow-wrap:anywhere;color:#abb4c5}
+.inventory-history-flow span:first-child b{color:#ff9b9f}
+.inventory-history-flow span:last-child b{color:#82dfb7}
+.inventory-dialog-footer{display:flex;justify-content:flex-end;margin-top:14px}
+@media(max-width:820px){.inventory-toolbar{grid-template-columns:1fr}.inventory-columns{grid-template-columns:1fr}.inventory-history-row{grid-template-columns:1fr}.content-heading-actions{width:100%;justify-content:flex-start}}
+@media(max-width:560px){.inventory-shell{padding:17px 14px}.inventory-summary{grid-template-columns:1fr}.inventory-summary>div{display:flex;align-items:center;justify-content:space-between}.inventory-summary strong{font-size:16px;margin:0}.inventory-adjust-form{grid-template-columns:1fr}.inventory-recipe-groups{grid-template-columns:1fr}.inventory-item-row{grid-template-columns:minmax(0,1fr) auto}.inventory-item-actions{grid-column:1/-1;justify-content:flex-end}.content-heading-actions .button{flex:1}}

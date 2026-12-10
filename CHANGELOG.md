@@ -1,3 +1,11 @@
+# 0.5.68 — 10/12/2026
+
+- Adicionada janela de Inventário e Fabricação ao Game Content Studio, com seleção de projeto, estoque atual, ajuste manual de quantidades e atalhos de entrada/saída de uma unidade.
+- A tela de fabricação permite selecionar receita, definir lote de 1 a 999, conferir ingredientes disponíveis/necessários e visualizar os resultados antes de fabricar.
+- O histórico recente de fabricação agora fica visível na interface. O estoque e as operações continuam salvos por projeto.
+- Requisitos de estação, habilidade, nível e tempo aparecem como informação; não são aplicados como bloqueio até existir um perfil de personagem integrado.
+- O preset Unreal permanece inalterado e reservado para a etapa final.
+
 # 0.5.67 — 10/12/2026
 
 - Adicionado inventário persistente por projeto, com consulta e ajuste de quantidades de itens do catálogo.

@@ -2,6 +2,10 @@ const state = {
   projects: [],
   assets: [],
   gameContent: [],
+  inventory: null,
+  inventoryProjectId: '',
+  inventoryBusy: false,
+  inventoryLoading: false,
   editingContentId: null,
   contentSuggestion: null,
   contentGenerationBusy: false,
@@ -803,6 +807,230 @@ async function generateGameContentModel(itemId) {
     state.modelGenerationBusy = false;
     syncReferenceImageProviderControls();
     button.textContent = 'Gerar modelo 3D a partir da referência';
+  }
+}
+
+function inventoryItemsForProject(projectId) {
+  return state.gameContent.filter(item => item.projectId === projectId && item.type === 'item')
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+function inventoryRecipesForProject(projectId) {
+  return state.gameContent.filter(item => item.projectId === projectId && item.type === 'recipe')
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+function openInventoryModal() {
+  const select = $('#inventory-project');
+  const previous = $('#game-content-project-filter').value;
+  select.innerHTML = state.projects.map(project =>
+    '<option value="' + escapeHtml(project.id) + '">' + escapeHtml(project.name) + '</option>'
+  ).join('');
+  const projectId = state.projects.some(project => project.id === previous)
+    ? previous
+    : (state.projects[0]?.id || '');
+  select.value = projectId;
+  state.inventoryProjectId = projectId;
+  state.inventory = null;
+  $('#game-content-inventory-modal').showModal();
+  renderInventoryPanel();
+  if (projectId) loadProjectInventory(projectId);
+}
+
+async function loadProjectInventory(projectId) {
+  if (!projectId) {
+    state.inventoryProjectId = '';
+    state.inventory = null;
+    renderInventoryPanel();
+    return;
+  }
+  state.inventoryProjectId = projectId;
+  state.inventoryLoading = true;
+  renderInventoryPanel();
+  try {
+    const result = await api('/api/projects/' + encodeURIComponent(projectId) + '/inventory');
+    if ($('#inventory-project').value !== projectId) return;
+    state.inventory = result;
+  } catch (error) {
+    if ($('#inventory-project').value === projectId) {
+      state.inventory = null;
+      $('#inventory-status').textContent = 'Não foi possível carregar o inventário: ' + error.message;
+      toast('Falha ao carregar inventário: ' + error.message, 'error');
+    }
+  } finally {
+    state.inventoryLoading = false;
+    renderInventoryPanel();
+  }
+}
+
+function renderInventoryPanel() {
+  const projectId = $('#inventory-project').value;
+  const project = state.projects.find(entry => entry.id === projectId);
+  const items = inventoryItemsForProject(projectId);
+  const recipes = inventoryRecipesForProject(projectId);
+  const inventory = state.inventory?.projectId === projectId ? state.inventory : null;
+  const stock = inventory?.items || [];
+  const totalUnits = stock.reduce((sum, entry) => sum + entry.quantity, 0);
+  const recipeSelect = $('#inventory-recipe-select');
+  const selectedRecipe = recipeSelect.value;
+  const itemSelect = $('#inventory-adjust-item');
+  const selectedItem = itemSelect.value;
+
+  $('#inventory-project-name').textContent = project?.name || 'Nenhum projeto selecionado';
+  $('#inventory-stat-types').textContent = String(stock.length);
+  $('#inventory-stat-units').textContent = totalUnits.toLocaleString('pt-BR');
+  $('#inventory-stat-crafts').textContent = String(inventory?.history?.length || 0);
+  $('#inventory-status').textContent = state.inventoryLoading
+    ? 'Atualizando o estoque do projeto...'
+    : (project ? 'Estoque salvo localmente neste projeto.' : 'Crie um projeto antes de usar o inventário.');
+
+  itemSelect.innerHTML = items.length
+    ? items.map(item => '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.name) + ' · ' + escapeHtml(CONTENT_LABELS[item.subtype] || item.subtype) + '</option>').join('')
+    : '<option value="">Cadastre um Item no Game Content Studio primeiro</option>';
+  if (items.some(item => item.id === selectedItem)) itemSelect.value = selectedItem;
+
+  recipeSelect.innerHTML = recipes.length
+    ? recipes.map(recipe => '<option value="' + escapeHtml(recipe.id) + '">' + escapeHtml(recipe.name) + '</option>').join('')
+    : '<option value="">Cadastre uma Receita no Game Content Studio primeiro</option>';
+  if (recipes.some(recipe => recipe.id === selectedRecipe)) recipeSelect.value = selectedRecipe;
+
+  $('#inventory-adjust-submit').disabled = state.inventoryBusy || !projectId || !items.length;
+  $('#inventory-craft-submit').disabled = state.inventoryBusy || !projectId || !recipes.length || !inventory;
+  $('#inventory-list').innerHTML = state.inventoryLoading && !inventory
+    ? '<div class="inventory-empty">Carregando estoque...</div>'
+    : (stock.length
+      ? stock.map(entry => {
+          const weight = Number(entry.weight) || 0;
+          return '<article class="inventory-item-row">' +
+            '<div class="inventory-item-main"><strong>' + escapeHtml(entry.name) + '</strong><small>' +
+              escapeHtml(CONTENT_LABELS[entry.subtype] || entry.subtype) +
+              (weight > 0 ? ' · peso unitário ' + escapeHtml(formatGameNumber(weight)) : '') +
+            '</small></div>' +
+            '<strong class="inventory-item-quantity">' + Number(entry.quantity).toLocaleString('pt-BR') + ' <small>un.</small></strong>' +
+            '<div class="inventory-item-actions">' +
+              '<button class="inventory-quantity-button" type="button" data-inventory-adjust="' + escapeHtml(entry.itemId) + '" data-delta="-1" aria-label="Retirar uma unidade de ' + escapeHtml(entry.name) + '" ' + (entry.quantity <= 1 || state.inventoryBusy ? 'disabled' : '') + '>−</button>' +
+              '<button class="inventory-quantity-button" type="button" data-inventory-adjust="' + escapeHtml(entry.itemId) + '" data-delta="1" aria-label="Adicionar uma unidade de ' + escapeHtml(entry.name) + '" ' + (state.inventoryBusy ? 'disabled' : '') + '>＋</button>' +
+            '</div></article>';
+        }).join('')
+      : '<div class="inventory-empty"><strong>Estoque vazio</strong><span>Adicione itens do catálogo usando o formulário abaixo.</span></div>');
+
+  const history = inventory?.history || [];
+  $('#inventory-history').innerHTML = history.length
+    ? history.map(entry => {
+        const date = new Date(entry.createdAt);
+        const dateLabel = Number.isNaN(date.getTime()) ? 'Data não disponível' :
+          new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(date);
+        const consumed = (entry.consumed || []).map(line => escapeHtml(line.name) + ' × ' + Number(line.quantity).toLocaleString('pt-BR')).join(' · ');
+        const produced = (entry.produced || []).map(line => escapeHtml(line.name) + ' × ' + Number(line.quantity).toLocaleString('pt-BR')).join(' · ');
+        return '<article class="inventory-history-row">' +
+          '<div><strong>' + escapeHtml(entry.recipeName || 'Fabricação') + '</strong><small>' + dateLabel + ' · lote de ' + Number(entry.quantity || 1).toLocaleString('pt-BR') + '</small></div>' +
+          '<div class="inventory-history-flow"><span><b>−</b> ' + (consumed || 'Sem ingredientes') + '</span><span><b>+</b> ' + (produced || 'Sem resultados') + '</span></div>' +
+        '</article>';
+      }).join('')
+    : '<div class="inventory-empty">As fabricações deste projeto aparecerão aqui.</div>';
+
+  renderInventoryRecipePreview();
+}
+
+function renderInventoryRecipePreview() {
+  const projectId = $('#inventory-project').value;
+  const recipe = inventoryRecipesForProject(projectId).find(item => item.id === $('#inventory-recipe-select').value);
+  const inventory = state.inventory?.projectId === projectId ? state.inventory : null;
+  const stock = new Map((inventory?.items || []).map(entry => [entry.itemId, Number(entry.quantity) || 0]));
+  const count = Math.max(1, Math.min(999, Number($('#inventory-craft-quantity').value) || 1));
+  const items = inventoryItemsForProject(projectId);
+  if (!recipe) {
+    $('#inventory-recipe-preview').innerHTML = '<div class="inventory-empty">Selecione uma receita cadastrada para conferir materiais e resultados.</div>';
+    $('#inventory-craft-submit').disabled = true;
+    return;
+  }
+  const ingredients = recipe.recipeData?.ingredients || [];
+  const outputs = recipe.recipeData?.outputs || [];
+  const missing = ingredients.filter(line => (stock.get(line.itemId) || 0) < line.quantity * count);
+  const ingredientMarkup = ingredients.map(line => {
+    const available = stock.get(line.itemId) || 0;
+    const required = line.quantity * count;
+    const itemName = items.find(item => item.id === line.itemId)?.name || line.name;
+    const enough = available >= required;
+    return '<div class="inventory-recipe-line ' + (enough ? 'is-ready' : 'is-missing') + '"><span>' + escapeHtml(itemName) + '</span><strong>' + available.toLocaleString('pt-BR') + ' / ' + required.toLocaleString('pt-BR') + '</strong></div>';
+  }).join('');
+  const outputMarkup = outputs.map(line => {
+    const itemName = items.find(item => item.id === line.itemId)?.name || line.name;
+    return '<div class="inventory-recipe-line is-output"><span>' + escapeHtml(itemName) + '</span><strong>+' + (line.quantity * count).toLocaleString('pt-BR') + '</strong></div>';
+  }).join('');
+  const data = recipe.recipeData || {};
+  const info = [
+    data.station ? 'Estação: ' + escapeHtml(data.station) : '',
+    data.requiredSkillName ? 'Habilidade: ' + escapeHtml(data.requiredSkillName) : '',
+    Number(data.minLevel) > 0 ? 'Nível mínimo: ' + Number(data.minLevel) : '',
+    Number(data.craftingTimeSeconds) > 0 ? 'Tempo cadastrado: ' + escapeHtml(formatGameNumber(data.craftingTimeSeconds)) + ' s' : ''
+  ].filter(Boolean).join(' · ');
+  $('#inventory-recipe-preview').innerHTML =
+    '<div class="inventory-recipe-groups">' +
+      '<div><strong class="inventory-recipe-heading">Materiais necessários</strong>' + (ingredientMarkup || '<p class="inventory-empty">Nenhum ingrediente definido.</p>') + '</div>' +
+      '<div><strong class="inventory-recipe-heading">Você receberá</strong>' + (outputMarkup || '<p class="inventory-empty">Nenhum resultado definido.</p>') + '</div>' +
+    '</div>' +
+    (info ? '<small class="inventory-recipe-meta">' + info + '</small>' : '') +
+    (data.requiredSkillName || Number(data.minLevel) > 0 || Number(data.craftingTimeSeconds) > 0 ? '<small class="inventory-recipe-meta">Habilidade, nível e tempo são informativos nesta versão; a validação atual usa os materiais e o estoque.</small>' : '') +
+    '<p class="inventory-craft-readiness ' + (missing.length ? 'is-missing' : 'is-ready') + '">' + (missing.length ? 'Faltam materiais para este lote.' : 'Materiais suficientes para fabricar este lote.') + '</p>';
+  $('#inventory-craft-submit').disabled = state.inventoryBusy || !inventory || !ingredients.length || !outputs.length || missing.length > 0;
+}
+
+async function adjustProjectInventory(itemId, delta) {
+  const projectId = $('#inventory-project').value;
+  if (!projectId || !itemId || !Number.isInteger(delta) || delta === 0) return;
+  state.inventoryBusy = true;
+  renderInventoryPanel();
+  try {
+    await api('/api/projects/' + encodeURIComponent(projectId) + '/inventory/adjust', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ itemId, delta })
+    });
+    await loadProjectInventory(projectId);
+    toast('Estoque atualizado.');
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    state.inventoryBusy = false;
+    renderInventoryPanel();
+  }
+}
+
+async function submitInventoryAdjustment(event) {
+  event.preventDefault();
+  const itemId = $('#inventory-adjust-item').value;
+  const delta = Number($('#inventory-adjust-delta').value);
+  if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 999999) {
+    return toast('Informe uma quantidade inteira entre -999.999 e 999.999, diferente de zero.', 'error');
+  }
+  await adjustProjectInventory(itemId, delta);
+  $('#inventory-adjust-delta').value = '1';
+}
+
+async function submitInventoryCraft(event) {
+  event.preventDefault();
+  const projectId = $('#inventory-project').value;
+  const recipeId = $('#inventory-recipe-select').value;
+  const quantity = Number($('#inventory-craft-quantity').value);
+  if (!projectId || !recipeId || !Number.isInteger(quantity) || quantity < 1 || quantity > 999) {
+    return toast('Selecione uma receita e informe um lote inteiro de 1 a 999.', 'error');
+  }
+  state.inventoryBusy = true;
+  renderInventoryPanel();
+  try {
+    const result = await api('/api/projects/' + encodeURIComponent(projectId) + '/craft', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recipeId, quantity })
+    });
+    await loadProjectInventory(projectId);
+    toast('Fabricação concluída: ' + (result.transaction?.recipeName || 'receita') + ' × ' + quantity + '.');
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    state.inventoryBusy = false;
+    renderInventoryPanel();
   }
 }
 
@@ -2647,6 +2875,12 @@ function bindEvents() {
   $('#backup-validate-button').addEventListener('click', validateWorkspaceBackup);
   $('#backup-restore-button').addEventListener('click', restoreWorkspaceBackup);
   $('#game-content-new').addEventListener('click', () => openGameContentModal());
+  $('#game-content-inventory-open').addEventListener('click', openInventoryModal);
+  $('#inventory-project').addEventListener('change', () => loadProjectInventory($('#inventory-project').value));
+  $('#inventory-adjust-form').addEventListener('submit', submitInventoryAdjustment);
+  $('#inventory-craft-form').addEventListener('submit', submitInventoryCraft);
+  $('#inventory-recipe-select').addEventListener('change', renderInventoryRecipePreview);
+  $('#inventory-craft-quantity').addEventListener('input', renderInventoryRecipePreview);
   $('#game-content-empty-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-form').addEventListener('submit', saveGameContent);
   $('#content-enemy-loot-add').addEventListener('click', addEnemyLootRow);
@@ -2818,6 +3052,11 @@ function bindEvents() {
   });
   $('#mobile-menu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
   document.addEventListener('click', event => {
+    const inventoryAdjust = event.target.closest('[data-inventory-adjust]');
+    if (inventoryAdjust) {
+      adjustProjectInventory(inventoryAdjust.dataset.inventoryAdjust, Number(inventoryAdjust.dataset.delta));
+      return;
+    }
     const projectDelete = event.target.closest('[data-delete-project]');
     if (projectDelete) {
       event.preventDefault();

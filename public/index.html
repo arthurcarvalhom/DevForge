@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101218" />
-  <meta name="devforge-version" content="0.5.66" />
+  <meta name="devforge-version" content="0.5.68" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.66" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.66-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.68" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.68-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -32,7 +32,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.62</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.68</span></div>
       </div>
     </aside>
 
@@ -108,7 +108,7 @@
       <section class="view" id="view-content">
         <div class="page-heading compact-heading">
           <div><div class="eyebrow">DADOS DO JOGO</div><h1>Game Content Studio</h1><p>Cadastre equipamentos, personagens, inimigos, itens, missões, habilidades e receitas com dados estruturados separados dos arquivos 3D.</p></div>
-          <button class="button button-primary" id="game-content-new">＋ Novo item</button>
+          <div class="content-heading-actions"><button class="button button-secondary" id="game-content-inventory-open" type="button">▤ Inventário e fabricação</button><button class="button button-primary" id="game-content-new">＋ Novo item</button></div>
         </div>
 
         <section class="image-generation-workbench" aria-labelledby="game-content-image-title">
@@ -238,7 +238,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.5.62</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.5.68</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -463,6 +463,54 @@
   </dialog>
 
 
+
+  <dialog class="modal inventory-modal" id="game-content-inventory-modal">
+    <div class="inventory-shell">
+      <div class="modal-heading">
+        <div><div class="eyebrow">GAME CONTENT STUDIO · GAMEPLAY</div><h2>Inventário e fabricação</h2><p class="inventory-intro" id="inventory-project-name">Estoque persistente por projeto.</p></div>
+        <button class="icon-button" type="button" data-close-dialog aria-label="Fechar">×</button>
+      </div>
+      <div class="inventory-toolbar">
+        <label class="field-label">Projeto
+          <select id="inventory-project" aria-label="Projeto do inventário"></select>
+        </label>
+        <div class="inventory-summary">
+          <div><span>TIPOS EM ESTOQUE</span><strong id="inventory-stat-types">0</strong></div>
+          <div><span>UNIDADES</span><strong id="inventory-stat-units">0</strong></div>
+          <div><span>FABRICAÇÕES RECENTES</span><strong id="inventory-stat-crafts">0</strong></div>
+        </div>
+      </div>
+      <p class="inventory-status" id="inventory-status" aria-live="polite">Selecione um projeto.</p>
+      <div class="inventory-columns">
+        <section class="inventory-panel">
+          <div class="inventory-panel-heading"><div><h3>Estoque do projeto</h3><p>Itens cadastrados no catálogo e suas quantidades atuais.</p></div><span class="inventory-panel-symbol">▤</span></div>
+          <div class="inventory-list" id="inventory-list"><div class="inventory-empty">Carregando estoque...</div></div>
+          <form class="inventory-adjust-form" id="inventory-adjust-form">
+            <label class="field-label">Item do catálogo<select id="inventory-adjust-item" required><option value="">Cadastre um Item primeiro</option></select></label>
+            <label class="field-label">Alteração de quantidade<input id="inventory-adjust-delta" type="number" min="-999999" max="999999" step="1" value="1" required /></label>
+            <button class="button button-secondary" id="inventory-adjust-submit" type="submit">Atualizar estoque</button>
+          </form>
+          <small class="inventory-footnote">Use valores positivos para adicionar e negativos para retirar. O estoque é agregado por item nesta versão.</small>
+        </section>
+        <section class="inventory-panel">
+          <div class="inventory-panel-heading"><div><h3>Fabricação</h3><p>Escolha uma receita e confira o consumo antes de executar.</p></div><span class="inventory-panel-symbol">⚒</span></div>
+          <form id="inventory-craft-form">
+            <label class="field-label">Receita<select id="inventory-recipe-select" required><option value="">Cadastre uma Receita primeiro</option></select></label>
+            <label class="field-label inventory-craft-count">Quantidade de lotes<input id="inventory-craft-quantity" type="number" min="1" max="999" step="1" value="1" required /></label>
+            <div class="inventory-recipe-preview" id="inventory-recipe-preview"><div class="inventory-empty">Selecione uma receita cadastrada.</div></div>
+            <button class="button button-primary button-wide" id="inventory-craft-submit" type="submit" disabled>Fabricar</button>
+          </form>
+          <small class="inventory-footnote">A fabricação consome ingredientes e adiciona os resultados numa única operação. Estação, habilidade, nível e tempo ainda não bloqueiam a fabricação.</small>
+        </section>
+      </div>
+      <section class="inventory-history-panel">
+        <div class="inventory-panel-heading"><div><h3>Histórico de fabricação</h3><p>Últimas operações salvas deste projeto.</p></div></div>
+        <div class="inventory-history" id="inventory-history"><div class="inventory-empty">Nenhuma fabricação registrada.</div></div>
+      </section>
+      <div class="inventory-dialog-footer"><button class="button button-secondary" type="button" data-close-dialog>Fechar</button></div>
+    </div>
+  </dialog>
+
   <dialog class="modal content-detail-modal" id="game-content-detail-modal">
     <div class="content-detail-shell">
       <div class="modal-heading">
@@ -540,6 +588,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.63-ui" defer></script>
+  <script src="/app.js?v=0.5.68-ui" defer></script>
 </body>
 </html>
