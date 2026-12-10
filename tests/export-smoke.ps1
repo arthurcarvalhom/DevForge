@@ -70,7 +70,7 @@ try {
     }
   }
   Assert-True $ready 'O servidor de teste não ficou pronto.'
-  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.71') 'A API não informou a versão 0.5.71.'
+  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.72') 'A API não informou a versão 0.5.72.'
   $workspaceHtml = Get-Content (Join-Path $repoRoot 'public\index.html') -Raw
   $workspaceJs = Get-Content (Join-Path $repoRoot 'public\app.js') -Raw
   Assert-True ($workspaceHtml.Contains('id="game-content-inventory-open"') -and $workspaceHtml.Contains('id="game-content-inventory-modal"')) 'A janela de inventário não está disponível no Game Content Studio.'
