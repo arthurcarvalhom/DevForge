@@ -2363,620 +2363,620 @@ async function handleApi(req, res, url) {
     activeImageGenerations.add(itemId);
     try {
       let body;
-    try { body = await readJson(req, 12 * 1024); }
-    catch (error) { return sendError(res, error.statusCode || 400, error.message, error.code); }
+      try { body = await readJson(req, 12 * 1024); }
+      catch (error) { return sendError(res, error.statusCode || 400, error.message, error.code); }
 
-    const localStatus = await getComfyUIStatus();
-    if (!localStatus.connected) return sendError(res, 503, 'ComfyUI local está fechado ou indisponível. Abra o servidor local na porta 8188.');
-    if (localStatus.checkpointAvailable === false) {
-      return sendError(res, 409, 'O ComfyUI está aberto, mas não encontrou nenhum checkpoint utilizável em models/checkpoints.');
-    }
-
-      let createdStorageName = null;
-    try {
-      const store = await readStore();
-      const item = store.gameContent.find(entry => entry.id === itemId);
-      if (!item) return sendError(res, 404, 'Item de jogo não encontrado.');
-
-      const project = store.projects.find(entry => entry.id === item.projectId);
-      let imageToImageSource = null;
-      if (item.subtype === 'sword') {
-        const baseImageAsset = store.assets.find(asset =>
-          asset.id === item.generationBaseImageAssetId && asset.projectId === item.projectId
-        );
-        if (!baseImageAsset) {
-          return sendError(res, 400, 'Antes de gerar a espada, envie a imagem original em "Imagem-base da espada". O modo por texto foi desativado para evitar outra imagem sem formato correto.');
-        }
-
-        const baseVersions = getAssetVersions(baseImageAsset);
-        const baseVersion = baseVersions.find(version => Number(version.version) === Number(baseImageAsset.currentVersion)) || baseVersions.at(-1);
-        const baseFilename = baseVersion?.name || baseImageAsset.name || '';
-        const baseExtension = path.extname(baseFilename).slice(1).toLowerCase();
-        const baseStorageName = baseVersion?.storageName || baseImageAsset.storageName;
-        if (!baseVersion || !baseStorageName || !['png', 'jpg', 'jpeg', 'webp'].includes(baseExtension)) {
-          return sendError(res, 400, 'A imagem-base da espada precisa ser PNG, JPG ou WEBP. Selecione ou envie outra imagem.');
-        }
-
-        const baseBuffer = await fsp.readFile(path.join(STORAGE_DIR, path.basename(baseStorageName)));
-        if (!baseBuffer.length || baseBuffer.length > 10 * 1024 * 1024) {
-          return sendError(res, 400, 'A imagem-base precisa ter até 10 MB.');
-        }
-        imageToImageSource = await uploadImageToComfyUI(
-          baseBuffer,
-          'devforge-sword-base-' + randomUUID() + '.' + baseExtension,
-          baseVersion.mimeType || contentTypeFor(baseFilename)
-        );
-      }
-
-      const visual = item.visual || {};
-      const isCharacter = item.type === 'character';
-      const isEnemy = item.type === 'enemy';
-      const isSkill = item.type === 'skill';
-      const isQuest = item.type === 'quest';
-      const isLore = item.type === 'lore';
-      const typeLabel = item.type === 'weapon' ? 'weapon' : (isCharacter ? 'character' : (isEnemy ? 'enemy' : (isSkill ? 'skill or status effect' : (isQuest ? 'quest' : (isLore ? 'lore entry' : 'armor piece')))));
-      const subtypeLabel = GAME_CONTENT_FOLDER_SUBTYPES[item.subtype] || item.subtype;
-      const shape = GAME_CONTENT_REFERENCE_SHAPES[item.subtype] || GAME_CONTENT_REFERENCE_SHAPES.other;
-      const referenceView = GAME_CONTENT_REFERENCE_VIEWS[item.subtype] || GAME_CONTENT_REFERENCE_VIEWS.other;
-      const extraPrompt = cleanText(body.extraPrompt, 600);
-      const pairCountExclusions = {
-        sword: 'second sword, second blade, dual swords, paired swords, crossed swords, crossed blades, crisscrossed blades, X-shaped weapon arrangement, two swords forming an X',
-        daggers: 'third dagger, extra daggers beyond the required pair, additional pair, unrelated props',
-        gloves: 'third glove, extra gloves beyond the left and right pair, additional pairs of gloves, unrelated props',
-        legs: 'third leg guard, extra leg guards beyond the required pair, additional leg armor pieces, unrelated props',
-        boots: 'third boot, extra boots beyond the required pair, additional pairs of boots, unrelated props'
-      };
-      const countExclusions = pairCountExclusions[item.subtype] ||
-        'multiple objects, duplicate item, extra copies of the selected object, unrelated props';
-      const isSpikedGauntlet = item.subtype === 'gloves' &&
-        /espinh|spik|thorn/i.test([item.name, item.description, visual.details].filter(Boolean).join(' '));
-      const equipmentComposition = {
-        daggers: 'exactly two daggers displayed together as one matching pair',
-        gloves: 'exactly two complete armored gloves, left and right, displayed together as one matching pair and one equipment set',
-        legs: 'exactly two leg armor pieces displayed together as one matching pair',
-        boots: 'exactly two boots displayed together as one matching pair'
-      }[item.subtype] || 'one single complete equipment object';
-      const detailedNegativePrompt = [
-        'paper, sheet of paper, parchment, blueprint, sketch, drawing, illustration, poster, frame, border, card, packaging, product box, background scenery, environment, landscape, battlefield, desert, sand, dirt, grass, rocks, floor, ground plane, table, pedestal, horizon, sky, room, architecture, cast shadow, long shadow, reflection on background, textured backdrop, gradient background, cluttered background, cropped object, cut off, human, person, character holding weapon, mannequin, collage, grid, multiple panels, text, logo, watermark, blurry, low detail, plastic look, toy look, dynamic action pose, dutch angle, extreme perspective, foreshortening, diagonal tilt',
-        countExclusions,
-        item.subtype === 'sword' ? 'vertical sword, upright sword, sword scabbard, sword sheath, sword case, two blades, crossed blades, X-shaped swords' : '',
-        item.subtype === 'gloves' ? 'gold, golden, gold-colored metal, gilded metal, gold plating, brass, bronze, copper, yellow metal, all-black armor, black rubber, black plastic, matte black nonmetal material, neon, glowing wrist, LED, luminous strip, light-up bracelet, smartwatch, digital watch, watch face, screen, display, electronic device, circuit board, futuristic wrist gadget, bracelet, bare skin, exposed human skin, human arms, human forearms, extra hands, extra arms, floating hands, smooth plain gauntlets, missing spikes, spike-free gloves' : 'separate human hands, fingers, arms',
-        shape.exclusions
-      ].filter(Boolean).join(', ');
-
-      const detailedLocalPrompt = [
-        'Registered equipment type: ' + typeLabel + '. Registered subtype: ' + subtypeLabel + '.',
-        shape.identity,
-        referenceView,
-        item.subtype === 'gloves' ? 'PAIR SCALE LOCK: render both gloves at identical scale, equal detail and equal distance from the camera. Never make one glove a close-up and the other a miniature.' : '',
-        item.subtype === 'gloves' ? 'IRON MATERIAL LOCK: make both gloves from clearly readable forged IRON and STEEL in medium silver-gray, cool steel-gray and restrained gunmetal shadows. The main armor plates must catch visible neutral metallic highlights so the material reads as iron, not black rubber or black plastic. Use brushed and forged metal texture. Keep the majority of the visible armor medium silver-gray; use dark gunmetal only in seams and recesses. No pure black finish, no yellow metal, no gold, brass, bronze or copper.' : '',
-        item.subtype === 'gloves' ? 'HISTORICAL GAUNTLET CUFF: each glove ends in a plain, articulated medieval metal cuff made from overlapping iron plates. It is a protective armor cuff, not a bracelet or device. No ornament glowing at the wrist.' : '',
-        isSpikedGauntlet ? 'SPIKED IRON GAUNTLET DETAIL: BOTH gloves have clearly visible physical iron spikes, not just decoration. Put three to five short pointed conical steel spikes on the knuckle ridge and back-of-hand plate of EACH glove. The spikes project outward from solid metal bases riveted to the armor. Add only one or two small matching spikes near the outer cuff edge. Keep all five armored fingers visible and unobstructed. Make the spikes easy to recognize in the front catalog view.' : '',
-        item.subtype === 'sword' ? 'SWORD HILT VISIBILITY LOCK: show the separate leather-wrapped handle between crossguard and pommel. The handle is a visible cylindrical handgrip, not another blade; leave a clear visual boundary between blade, guard, grip and pommel.' : '',
-        item.subtype === 'sword' ? 'SWORD SILHOUETTE LOCK: one single horizontal sword on one straight axis, with one blade, one perpendicular crossguard, one aligned grip and one pommel. The overall sword must never form an X or cross another blade.' : '',
-        'Create a clean isolated game-asset reference, not an action scene or concept-art composition.',
-        cleanText(visual.materials, 160),
-        cleanText(visual.colors, 160),
-        cleanText(visual.details, 360),
-        cleanText(item.description, 220),
-        extraPrompt,
-        item.subtype === 'gloves' ? 'FINAL MATERIAL OVERRIDE: ignore any decorative wording that asks for gold, brass or bronze. Use iron and steel only, in neutral silver-gray and dark gunmetal tones.' : '',
-        isSpikedGauntlet ? 'FINAL SPIKE CHECK: both gloves must visibly have three to five attached iron spikes across each knuckle ridge and backhand plate. No smooth plain gauntlets, no missing spikes, and no electronic wrist accessory.' : '',
-        item.subtype === 'sword' ? 'FINAL GEOMETRY OVERRIDE: the long steel blade is the dominant visible part and must occupy at least 70 percent of the sword length. The complete short hilt must ALSO be present: crossguard, separate leather-wrapped handgrip and pommel. Never output only the handle or only the blade. One straight horizontal sword, one blade only; never cross blades or make an X.' : '',
-        'FINAL CHECK: keep the selected equipment category and its view. Show every required part fully visible and attached. Design notes may add surface decoration but must not remove the basic construction of the equipment.',
-        equipmentComposition + ', presented as a single clean catalog entry, every required piece fully visible, centered with wide clear margins, set occupies about 70 percent of the frame, no scene and no presentation board, isolated catalog cutout, uniform solid chroma green background (#00FF00), perfectly flat evenly colored background with no texture, gradient, paper, floor or horizon, no cast shadow or reflection outside the equipment, high-end AAA video game asset render, physically based realistic materials, fine surface microdetail, crisp crafted edges, clean readable silhouette, intricate but coherent design, sharp focus, balanced studio lighting on the equipment'
-      ].filter(Boolean).join(', ');
-
-      // These two equipment types use deliberately short prompts. The base diffusion
-      // checkpoint may truncate long CLIP text; category geometry and required parts
-      // must therefore appear first and fit inside a compact description.
-      let localPrompt = detailedLocalPrompt;
-      let negativePrompt = detailedNegativePrompt;
-
-      if (isCharacter) {
-        const characterDesignNotes = [
-          cleanText(visual.materials, 90), cleanText(visual.colors, 70),
-          cleanText(visual.details, 150), cleanText(item.description, 160), cleanText(extraPrompt, 120)
-        ].filter(Boolean).join('; ');
-        localPrompt = [
-          'Create ONE original high-quality fantasy video game character as a complete full-body 3D asset reference.',
-          'Show one single character standing upright in a neutral relaxed A-pose, facing the camera with only a slight three-quarter turn. Keep the head, torso, both arms, both hands, both legs and both feet fully visible; do not crop any body part.',
-          'Use believable human or fantasy-humanoid anatomy, natural body proportions, a clear readable silhouette, correctly connected limbs, hands with five fingers each, and feet planted on the same baseline.',
-          'Design clothing, armor, accessories and hairstyle to match the selected character category and written concept. Keep the character as the single main subject.',
-          'Character category: ' + subtypeLabel + '.', characterDesignNotes,
-          'Render as a realistic AAA game character with physically based materials, fine surface detail, restrained highlights, clear material separation and crafted details. Avoid a plastic or toy appearance.',
-          'Isolated single character, centered, full body with generous empty margins, plain uniform neutral-gray studio background, no scene, no props and no presentation board.'
-        ].filter(Boolean).join(' ');
-        negativePrompt = 'multiple characters, crowd, group, duplicate person, extra head, extra face, extra arms, extra legs, extra hands, missing limbs, fused limbs, disconnected body parts, malformed anatomy, missing fingers, more than five fingers, cropped head, cropped hands, cropped feet, cut off legs, floating body parts, action scene, dramatic pose, extreme perspective, dutch angle, close-up portrait, chibi, cartoon, anime, toy, plastic, low detail, blurry, paper, parchment, blueprint, poster, frame, border, text, logo, watermark, scenery, landscape, room, battlefield, furniture, pedestal, table, floor texture, strong cast shadow';
-      }
-
-      if (isEnemy) {
-        const enemyDesignNotes = [
-          cleanText(visual.materials, 90), cleanText(visual.colors, 70),
-          cleanText(visual.details, 180), cleanText(item.description, 180), cleanText(extraPrompt, 140)
-        ].filter(Boolean).join('; ');
-        localPrompt = [
-          'Create ONE original high-quality fantasy video game ENEMY CREATURE as a complete full-body 3D asset reference.',
-          'Show exactly one enemy in a neutral readable idle pose, facing the camera with a slight three-quarter turn. Keep its entire silhouette visible from head to feet, with every limb and major body part inside the frame.',
-          'Build a distinctive creature anatomy and silhouette that clearly matches the selected enemy category. It must read as a hostile game enemy, not a friendly civilian, player hero, animal photograph or equipment prop.',
-          'Enemy category: ' + subtypeLabel + '. Enemy concept: ' + cleanText(item.name, 100) + '.', enemyDesignNotes,
-          'Use believable anatomy for the creature type, connected limbs, coherent joints, grounded feet and game-ready proportions. For humanoid enemies, retain a readable humanoid body plan; for beasts and monsters, use anatomy appropriate to the creature.',
-          'Render as a realistic AAA fantasy game enemy with physically based materials, restrained highlights, detailed surface textures and carefully crafted forms. Avoid plastic, toy-like or overly glossy materials.',
-          'Isolated single enemy reference, centered, full body with generous margins, plain uniform neutral-gray studio background, no scene, no props, no text and no presentation board.'
-        ].filter(Boolean).join(' ');
-        negativePrompt = 'multiple enemies, crowd, group, duplicate creature, extra heads, extra faces, extra arms, extra legs, extra hands, missing limbs, fused limbs, detached body parts, malformed anatomy, floating limbs, cropped head, cropped hands, cropped feet, cut off body, close-up portrait, extreme perspective, dutch angle, dynamic attack scene, battle scene, player character, friendly civilian, mannequin, weapon-only object, armor-only object, paper, parchment, blueprint, poster, frame, border, text, logo, watermark, scenery, landscape, room, furniture, pedestal, table, floor texture, strong cast shadow, cartoon, anime, chibi, toy, plastic, low detail, blurry';
-      }
-
-      if (isSkill) {
-        const skillDesignNotes = [
-          cleanText(visual.materials, 90), cleanText(visual.colors, 90),
-          cleanText(visual.details, 180), cleanText(item.description, 200), cleanText(extraPrompt, 150)
-        ].filter(Boolean).join('; ');
-        localPrompt = [
-          'Create ONE original fantasy video game SKILL OR STATUS EFFECT ICON as a clean isolated visual reference.',
-          'Represent one single readable magical symbol, energy formation or ability emblem. Do not depict a physical item, a full character, a scene or a user-interface screenshot.',
-          'Ability name: ' + cleanText(item.name, 90) + '. Ability category: ' + subtypeLabel + '.',
-          'The central icon should communicate the category at a glance: active attack, passive ability, ultimate, buff, debuff, healing, damage over time, crowd control, shield or mobility.',
-          skillDesignNotes,
-          'Use a strong readable silhouette, coherent magical energy shapes, controlled glow and refined AAA fantasy game art direction. Keep details crisp and avoid plastic, toy-like or glossy 3D product rendering.',
-          'One icon only, centered, occupying about 70 percent of the frame, isolated against a perfectly flat solid chroma green background (#00FF00) for clean background removal. No gradients, no cast shadow, no frame or border.'
-        ].filter(Boolean).join(' ');
-        negativePrompt = 'physical weapon, sword, armor, shield as a physical object, full character, human, creature, hands, multiple icons, icon sheet, sprite sheet, collage, grid, panel, UI screenshot, menu, button, card frame, border, letters, words, numbers, text, logo, watermark, scenery, landscape, room, battlefield, floor, table, pedestal, paper, parchment, blueprint, sketch, blurry, low detail, plastic, toy, cluttered background, gradients, shadows on background';
-      }
-
-      if (isQuest) {
-        const questDesignNotes = [
-          cleanText(visual.colors, 90), cleanText(visual.details, 180),
-          cleanText(item.description, 220), cleanText(extraPrompt, 160)
-        ].filter(Boolean).join('; ');
-        localPrompt = [
-          'Create ONE original fantasy video game QUEST ICON as a clean isolated visual reference.',
-          'Represent the mission with one strong readable symbol: a map marker, compass, sealed scroll, heraldic emblem, trail sign or a visual motif clearly connected to the mission description. Choose one central symbol, not a collage.',
-          'Quest name: ' + cleanText(item.name, 90) + '. Quest category: ' + subtypeLabel + '.',
-          questDesignNotes,
-          'Use polished high-quality fantasy game icon art, a clear silhouette and restrained magical accents. It must read well at small inventory or journal-icon size; do not show a full environment or a user-interface screenshot.',
-          'One icon only, centered, occupying about 70 percent of the frame, isolated against a perfectly flat solid chroma green background (#00FF00) for clean background removal. No gradients, no cast shadow, no frame or border.'
-        ].filter(Boolean).join(' ');
-        negativePrompt = 'multiple icons, icon sheet, sprite sheet, collage, grid, UI screenshot, quest journal interface, menu, button, card frame, border, letters, words, numbers, text, logo, watermark, character portrait, full character, crowd, battlefield, landscape, room, scenery, physical weapon, armor set, paper sheet, parchment background, blueprint, table, pedestal, cast shadow on background, gradients, blurry, low detail, plastic toy appearance';
-      }
-
-      if (isLore) {
-        const loreData = item.loreData || {};
-        const loreDesignNotes = [
-          cleanText(visual.colors, 90), cleanText(visual.details, 180),
-          cleanText(loreData.summary, 240), cleanText(loreData.content, 300),
-          cleanText(item.description, 180), cleanText(extraPrompt, 140)
-        ].filter(Boolean).join('; ');
-        localPrompt = [
-          'Create ONE original fantasy video game LORE ICON as a clean isolated visual reference.',
-          'Represent a worldbuilding entry with one central emblem, ancient seal, heraldic mark, map symbol, relic motif or archival symbol that communicates its subject. Choose one clear symbol, never a collage.',
-          'Lore entry: ' + cleanText(item.name, 90) + '. Category: ' + subtypeLabel + '.',
-          loreDesignNotes,
-          'Use refined high-quality fantasy game icon art, an instantly readable silhouette, restrained ornament and controlled magical accents. It must work as a small encyclopedia or codex icon.',
-          'One icon only, centered, isolated against a perfectly flat solid chroma green background (#00FF00) for clean background removal. No gradients, no cast shadow, no frame or border.'
-        ].filter(Boolean).join(' ');
-        negativePrompt = 'multiple icons, icon sheet, sprite sheet, collage, grid, UI screenshot, codex interface, menu, button, card frame, border, letters, words, numbers, text, logo, watermark, full character, portrait, crowd, battlefield, landscape, room, scenery, physical weapon, armor set, paper sheet, parchment background, blueprint, table, pedestal, cast shadow on background, gradients, blurry, low detail, plastic toy appearance';
-      }
-
-      if (item.subtype === 'sword') {
-        const swordDesignNotes = [
-          cleanText(visual.materials, 90),
-          cleanText(visual.colors, 70),
-          cleanText(visual.details, 130),
-          cleanText(item.description, 140),
-          cleanText(extraPrompt, 120)
-        ].filter(Boolean).join('; ');
-
-        localPrompt = [
-          'Create a NEW, independent, realistic medieval longsword asset in a wide horizontal side view.',
-          'Use only the isolated sword from the input as a loose guide for its category, approximate overall proportions and design language. Reinterpret it; do not trace, copy or reproduce the source image.',
-          'Show one complete sword from end to end: a clearly sharp tapered point at far left, one long straight silver-steel blade occupying about 72 to 75 percent of the total length, one simple crossguard perpendicular to the blade, a short separate clearly visible cylindrical handgrip occupying about 12 to 15 percent of total length and wrapped in dark brown leather, and one small distinct pommel at far right.',
-          'The blade must be one continuous solid piece of steel from the point to the guard, with smooth unbroken cutting edges and no holes, missing chunks or gaps. The handle must be a real, continuous leather-wrapped cylinder between guard and pommel, visibly separate from the blade and not replaced by a bare metal rod.',
-          'Keep the original complete sword construction from the isolated reference while improving the rendering: the blade, crossguard, leather grip and pommel must stay connected, correctly ordered on one straight axis, and fully visible with margin around both ends.',
-          'Do not remove, shorten, split or obscure the grip. If any component is faint or incomplete, reconstruct it as a complete connected part. The hilt must remain clearly visible, not blend into the background.',
-          'Render only the sword on a perfectly uniform plain neutral-gray background. No other objects, no scene, no paper, no tabletop, no display stand, no border, no labels, no background texture or shadows from the source photo.',
-          'High-quality crafted game asset, realistic forged steel, restrained details, clear material separation between steel and leather.'
-        ].join(' ');
-        if (swordDesignNotes) localPrompt += ' Additional sword design details: ' + swordDesignNotes + '.';
-
-        negativePrompt = 'source photo, copied photo, original background, background objects, scenery, landscape, room, battlefield, paper, parchment, blueprint, sheet, frame, border, card, display stand, pedestal, table, tabletop, floor, ground, rocks, grass, fabric, clutter, background texture, gradient backdrop, strong cast shadow, reflection outside sword, text, label, logo, watermark, green background, green blade, green slab, missing tip, blunt tip, flat blade end, broken blade, fractured blade, blade holes, gaps in blade, fragmented metal, jagged missing chunks, missing blade, missing crossguard, missing grip, missing handgrip, absent handle, hilt without grip, grip fused with blade, metal-only handle, missing pommel, extra blade, second sword, crossed swords, X-shaped weapon, detached pieces, other weapons, scabbard, sheath, cropped tip, cropped pommel, close-up, diagonal perspective';
-      } else if (isSpikedGauntlet) {
-        localPrompt = 'Exactly two matching complete medieval SPIKED STEEL GAUNTLETS, left and right, side by side, same size. Preserve a practical armored glove silhouette. Each glove is visibly made from overlapping forged METAL PLATES, not leather: silver-gray steel finger segments, a solid steel thumb, broad steel backhand plate, raised metal knuckle plates and layered metal wrist cuff. Three short pointed iron spikes are fixed to the knuckle and backhand plates of EACH glove. Cold silver metallic reflections across the plates, visible forged steel texture, dark gray only in the joints and gaps. Full gloves from cuff to fingertips, isolated centered catalog reference.';
-        negativePrompt = 'leather glove, leather hand, leather armor, leather wrist wrap, fabric, cloth, textile, red cloth, orange cloth, brown leather, suede, stitched leather, soft padded glove, black rubber, black plastic, all-black nonmetal surface, smartwatch, wristwatch, watch face, screen, display, neon, LED, glowing strip, electronic device, gold, brass, bronze, copper, one glove, third glove, extra gloves, bare hands, human skin, human arms, detached pieces, floating parts, missing fingers, smooth gauntlets, missing spikes, cropped glove';
-      }
-      const generated = await generateImageWithComfyUI(localPrompt, negativePrompt, item.name, item.subtype, imageToImageSource);
-      const imageBuffer = generated.imageBuffer;
-      const contentType = generated.contentType;
-      const providerName = 'ComfyUI local — DirectML';
-
-      const extensionByMime = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp' };
-      const extension = extensionByMime[contentType];
-      if (!extension) return sendError(res, 502, 'O gerador respondeu, mas não devolveu um arquivo PNG, JPG ou WEBP válido.');
-      if (!imageBuffer.length || imageBuffer.length > Math.min(MAX_UPLOAD_BYTES, 25 * 1024 * 1024)) {
-        return sendError(res, 502, 'O arquivo gerado está vazio ou ultrapassa o limite de 25 MB.');
-      }
-
-      const now = new Date().toISOString();
-      const folderPath = gameContentFolderPath(item.type, item.subtype, item.name);
-      const referenceFolder = cleanFolderPath(folderPath + '/Referências', 300);
-      const fileBase = safeFileName(item.name).replace(/\.[^.]+$/, '').slice(0, 90) || 'item';
-      const versionNote = 'Imagem de referência gerada por IA · ' + providerName + ' · ' + now;
-      const currentReference = store.assets.find(asset =>
-        asset.id === item.linkedImageAssetId &&
-        asset.projectId === item.projectId &&
-        ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/svg+xml'].includes(asset.mimeType || contentTypeFor(asset.name))
-      );
-
-      let referenceAsset;
-      if (currentReference) {
-        const versions = getAssetVersions(currentReference);
-        const versionNumber = versions.reduce((max, version) => Math.max(max, Number(version.version) || 0), 0) + 1;
-        const originalName = fileBase + '-referencia' + extension;
-        const storageName = randomUUID() + extension;
-        createdStorageName = storageName;
-        await fsp.writeFile(path.join(STORAGE_DIR, storageName), imageBuffer, { flag: 'wx' });
-        const version = { version: versionNumber, name: originalName, originalName, storageName, mimeType: contentType, size: imageBuffer.length, uploadedAt: now, note: versionNote };
-        currentReference.versions = [...versions, version];
-        currentReference.currentVersion = versionNumber;
-        currentReference.name = originalName;
-        currentReference.originalName = originalName;
-        currentReference.storageName = storageName;
-        currentReference.mimeType = contentType;
-        currentReference.size = imageBuffer.length;
-        currentReference.category = 'Imagens';
-        currentReference.description = 'Imagem de referência de ' + item.name + ' gerada por ' + providerName + '.';
-        currentReference.creator = providerName;
-        currentReference.source = COMFYUI_BASE_URL;
-        currentReference.license = 'Verificar a licença do checkpoint local utilizado';
-        currentReference.folderPath = referenceFolder;
-        currentReference.tags = [...new Set([...(currentReference.tags || []), 'game-content', 'referencia-visual', 'gerada-por-ia'])].slice(0, 12);
-        currentReference.updatedAt = now;
-        referenceAsset = currentReference;
-      } else {
-        const id = randomUUID();
-        const originalName = fileBase + '-referencia' + extension;
-        const storageName = id + extension;
-        createdStorageName = storageName;
-        await fsp.writeFile(path.join(STORAGE_DIR, storageName), imageBuffer, { flag: 'wx' });
-        const version = { version: 1, name: originalName, originalName, storageName, mimeType: contentType, size: imageBuffer.length, uploadedAt: now, note: versionNote };
-        referenceAsset = {
-          id, projectId: item.projectId, name: originalName,
-          displayName: item.name + ' — Referência',
-          category: 'Imagens',
-          description: 'Imagem de referência de ' + item.name + ' gerada por ' + providerName + '.',
-          tags: ['game-content', 'referencia-visual', 'gerada-por-ia'],
-          creator: providerName,
-          source: COMFYUI_BASE_URL,
-          license: 'Verificar a licença do checkpoint local utilizado',
-          folderPath: referenceFolder, favorite: false,
-          originalName, storageName, mimeType: contentType, size: imageBuffer.length,
-          createdAt: now, updatedAt: now, currentVersion: 1, versions: [version]
-        };
-        store.assets.push(referenceAsset);
-      }
-
-      const previousItem = { ...item };
-      item.linkedImageAssetId = referenceAsset.id;
-      item.folderPath = folderPath;
-      item.updatedAt = now;
-      syncGameContentAssetFolders(store, item, previousItem);
-      if (project) project.updatedAt = now;
-      await writeStore(store);
-      createdStorageName = null;
-      return sendJson(res, 201, { item, asset: normalizeAssetRecord(referenceAsset), provider: providerName });
-    } catch (error) {
-      if (createdStorageName) await fsp.rm(path.join(STORAGE_DIR, path.basename(createdStorageName)), { force: true }).catch(() => {});
-      console.error('Erro ao gerar referência visual:', error.message);
-      return sendError(res, error.statusCode || 500, error.message || 'Não foi possível salvar a imagem gerada. Os dados do item foram preservados.', error.code);
-    }
-    } finally {
-      activeImageGenerations.delete(itemId);
-      generationGate.release();
-    }
-  }
-
-  const modelGenerationMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)\/generate-model$/i);
-  if (modelGenerationMatch && req.method === 'POST') {
-    const itemId = modelGenerationMatch[1];
-    if (activeImageGenerations.size > 0 || activeModelGenerations.size > 0 || !generationGate.tryAcquire()) {
-      return sendError(res, 409, 'Já existe uma geração de imagem ou modelo 3D em andamento. Aguarde terminar antes de iniciar outra para poupar memória.');
-    }
-    activeModelGenerations.add(itemId);
-    try {
-      const requestedProvider = new URL(req.url, 'http://127.0.0.1').searchParams.get('provider');
-    const modelProvider = requestedProvider === 'modelado' ? 'modelado' : 'comfyui';
-    let tripoStatus = null;
-    if (modelProvider === 'modelado') {
-      const modeladoStatus = await getModeladoStatus();
-      if (!modeladoStatus.available) return sendError(res, 409, modeladoStatus.message);
-    } else {
       const localStatus = await getComfyUIStatus();
-      if (!localStatus.connected) return sendError(res, 503, 'ComfyUI local está fechado. Abra o servidor na porta 8188.');
-      tripoStatus = await getTripoSRStatus();
-      if (!tripoStatus.available) return sendError(res, 409, tripoStatus.message);
-    }
+      if (!localStatus.connected) return sendError(res, 503, 'ComfyUI local está fechado ou indisponível. Abra o servidor local na porta 8188.');
+      if (localStatus.checkpointAvailable === false) {
+        return sendError(res, 409, 'O ComfyUI está aberto, mas não encontrou nenhum checkpoint utilizável em models/checkpoints.');
+      }
 
       let createdStorageName = null;
-    try {
-      const store = await readStore();
-      const item = store.gameContent.find(entry => entry.id === itemId);
-      if (!item) return sendError(res, 404, 'Item de jogo não encontrado.');
-      if (['skill', 'quest', 'lore'].includes(item.type)) return sendError(res, 409, 'Habilidades, efeitos, missões e lore usam referências visuais 2D; a reconstrução de modelo 3D não se aplica a esses tipos.');
-      if (!item.linkedImageAssetId) {
-        return sendError(res, 409, 'Associe primeiro uma imagem de referência. Ela será a única imagem de entrada do gerador 3D.');
-      }
-
-      const referenceAsset = store.assets.find(asset =>
-        asset.id === item.linkedImageAssetId && asset.projectId === item.projectId
-      );
-      if (!referenceAsset) return sendError(res, 404, 'A imagem de referência associada não foi encontrada no Asset Manager.');
-
-      const referenceVersions = getAssetVersions(referenceAsset);
-      const referenceVersion = referenceVersions.find(version =>
-        Number(version.version) === Number(referenceAsset.currentVersion)
-      ) || referenceVersions.at(-1);
-      const referenceStorageName = referenceVersion?.storageName || referenceAsset.storageName;
-      if (!referenceStorageName) return sendError(res, 404, 'O arquivo da imagem de referência não está disponível.');
-
-      let referenceBuffer;
-      try {
-        referenceBuffer = await fsp.readFile(path.join(STORAGE_DIR, path.basename(referenceStorageName)));
-      } catch {
-        return sendError(res, 404, 'O arquivo da imagem de referência não está disponível no armazenamento.');
-      }
-      if (!referenceBuffer.length || referenceBuffer.length > 25 * 1024 * 1024) {
-        return sendError(res, 413, 'A imagem de referência está vazia ou ultrapassa o limite de 25 MB.');
-      }
-
-      const referenceName = referenceVersion.name || referenceVersion.originalName || referenceAsset.name || 'referencia.png';
-      const referenceMime = (referenceVersion.mimeType || referenceAsset.mimeType || contentTypeFor(referenceName)).toLowerCase();
-      const extensionByMime = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp' };
-      const extension = extensionByMime[referenceMime];
-      if (!extension) return sendError(res, 415, 'A referência precisa estar em PNG, JPG ou WEBP para a reconstrução 3D.');
-
-      let modelBuffer;
-      let providerName;
-      let providerSource;
-      if (modelProvider === 'modelado') {
-        await releaseComfyUIResourcesForModelado();
-        const cliPath = getModeladoCliPath();
-        if (!cliPath) {
-          throw Object.assign(new Error('Modelado não está instalado. Execute INSTALAR_MODELADO_3D.bat e tente novamente.'), { statusCode: 409 });
-        }
-        const temporaryDirectory = await fsp.mkdtemp(path.join(os.tmpdir(), 'DevForge-Modelado-'));
         try {
-          const inputPath = path.join(temporaryDirectory, 'referencia' + extension);
-          const outputPath = path.join(temporaryDirectory, 'modelo.glb');
-          await fsp.writeFile(inputPath, referenceBuffer);
-          try {
-            await execFileAsync(cliPath, [
-              'object', inputPath, '-o', outputPath, '--provider', 'auto', '--json'
-            ], {
-              cwd: path.dirname(cliPath),
-              windowsHide: true,
-              timeout: MODELADO_GENERATION_TIMEOUT_MS,
-              maxBuffer: 16 * 1024 * 1024
-            });
-          } catch (error) {
-            const detail = String(error.stderr || error.message || 'Erro desconhecido').trim().slice(0, 650);
-            const timedOut = Boolean(error.killed || error.signal);
-            throw Object.assign(
-              new Error(timedOut
-                ? 'A geração 3D do Modelado ultrapassou o limite de tempo. Feche programas pesados e tente novamente.'
-                : 'O Modelado local não conseguiu reconstruir a imagem: ' + detail),
-              { statusCode: timedOut ? 504 : 502 }
+          const store = await readStore();
+          const item = store.gameContent.find(entry => entry.id === itemId);
+          if (!item) return sendError(res, 404, 'Item de jogo não encontrado.');
+
+          const project = store.projects.find(entry => entry.id === item.projectId);
+          let imageToImageSource = null;
+          if (item.subtype === 'sword') {
+            const baseImageAsset = store.assets.find(asset =>
+              asset.id === item.generationBaseImageAssetId && asset.projectId === item.projectId
+            );
+            if (!baseImageAsset) {
+              return sendError(res, 400, 'Antes de gerar a espada, envie a imagem original em "Imagem-base da espada". O modo por texto foi desativado para evitar outra imagem sem formato correto.');
+            }
+
+            const baseVersions = getAssetVersions(baseImageAsset);
+            const baseVersion = baseVersions.find(version => Number(version.version) === Number(baseImageAsset.currentVersion)) || baseVersions.at(-1);
+            const baseFilename = baseVersion?.name || baseImageAsset.name || '';
+            const baseExtension = path.extname(baseFilename).slice(1).toLowerCase();
+            const baseStorageName = baseVersion?.storageName || baseImageAsset.storageName;
+            if (!baseVersion || !baseStorageName || !['png', 'jpg', 'jpeg', 'webp'].includes(baseExtension)) {
+              return sendError(res, 400, 'A imagem-base da espada precisa ser PNG, JPG ou WEBP. Selecione ou envie outra imagem.');
+            }
+
+            const baseBuffer = await fsp.readFile(path.join(STORAGE_DIR, path.basename(baseStorageName)));
+            if (!baseBuffer.length || baseBuffer.length > 10 * 1024 * 1024) {
+              return sendError(res, 400, 'A imagem-base precisa ter até 10 MB.');
+            }
+            imageToImageSource = await uploadImageToComfyUI(
+              baseBuffer,
+              'devforge-sword-base-' + randomUUID() + '.' + baseExtension,
+              baseVersion.mimeType || contentTypeFor(baseFilename)
             );
           }
-          if (!fs.existsSync(outputPath)) {
-            throw Object.assign(new Error('O Modelado terminou sem criar o arquivo GLB esperado.'), { statusCode: 502 });
+
+          const visual = item.visual || {};
+          const isCharacter = item.type === 'character';
+          const isEnemy = item.type === 'enemy';
+          const isSkill = item.type === 'skill';
+          const isQuest = item.type === 'quest';
+          const isLore = item.type === 'lore';
+          const typeLabel = item.type === 'weapon' ? 'weapon' : (isCharacter ? 'character' : (isEnemy ? 'enemy' : (isSkill ? 'skill or status effect' : (isQuest ? 'quest' : (isLore ? 'lore entry' : 'armor piece')))));
+          const subtypeLabel = GAME_CONTENT_FOLDER_SUBTYPES[item.subtype] || item.subtype;
+          const shape = GAME_CONTENT_REFERENCE_SHAPES[item.subtype] || GAME_CONTENT_REFERENCE_SHAPES.other;
+          const referenceView = GAME_CONTENT_REFERENCE_VIEWS[item.subtype] || GAME_CONTENT_REFERENCE_VIEWS.other;
+          const extraPrompt = cleanText(body.extraPrompt, 600);
+          const pairCountExclusions = {
+            sword: 'second sword, second blade, dual swords, paired swords, crossed swords, crossed blades, crisscrossed blades, X-shaped weapon arrangement, two swords forming an X',
+            daggers: 'third dagger, extra daggers beyond the required pair, additional pair, unrelated props',
+            gloves: 'third glove, extra gloves beyond the left and right pair, additional pairs of gloves, unrelated props',
+            legs: 'third leg guard, extra leg guards beyond the required pair, additional leg armor pieces, unrelated props',
+            boots: 'third boot, extra boots beyond the required pair, additional pairs of boots, unrelated props'
+          };
+          const countExclusions = pairCountExclusions[item.subtype] ||
+            'multiple objects, duplicate item, extra copies of the selected object, unrelated props';
+          const isSpikedGauntlet = item.subtype === 'gloves' &&
+            /espinh|spik|thorn/i.test([item.name, item.description, visual.details].filter(Boolean).join(' '));
+          const equipmentComposition = {
+            daggers: 'exactly two daggers displayed together as one matching pair',
+            gloves: 'exactly two complete armored gloves, left and right, displayed together as one matching pair and one equipment set',
+            legs: 'exactly two leg armor pieces displayed together as one matching pair',
+            boots: 'exactly two boots displayed together as one matching pair'
+          }[item.subtype] || 'one single complete equipment object';
+          const detailedNegativePrompt = [
+            'paper, sheet of paper, parchment, blueprint, sketch, drawing, illustration, poster, frame, border, card, packaging, product box, background scenery, environment, landscape, battlefield, desert, sand, dirt, grass, rocks, floor, ground plane, table, pedestal, horizon, sky, room, architecture, cast shadow, long shadow, reflection on background, textured backdrop, gradient background, cluttered background, cropped object, cut off, human, person, character holding weapon, mannequin, collage, grid, multiple panels, text, logo, watermark, blurry, low detail, plastic look, toy look, dynamic action pose, dutch angle, extreme perspective, foreshortening, diagonal tilt',
+            countExclusions,
+            item.subtype === 'sword' ? 'vertical sword, upright sword, sword scabbard, sword sheath, sword case, two blades, crossed blades, X-shaped swords' : '',
+            item.subtype === 'gloves' ? 'gold, golden, gold-colored metal, gilded metal, gold plating, brass, bronze, copper, yellow metal, all-black armor, black rubber, black plastic, matte black nonmetal material, neon, glowing wrist, LED, luminous strip, light-up bracelet, smartwatch, digital watch, watch face, screen, display, electronic device, circuit board, futuristic wrist gadget, bracelet, bare skin, exposed human skin, human arms, human forearms, extra hands, extra arms, floating hands, smooth plain gauntlets, missing spikes, spike-free gloves' : 'separate human hands, fingers, arms',
+            shape.exclusions
+          ].filter(Boolean).join(', ');
+
+          const detailedLocalPrompt = [
+            'Registered equipment type: ' + typeLabel + '. Registered subtype: ' + subtypeLabel + '.',
+            shape.identity,
+            referenceView,
+            item.subtype === 'gloves' ? 'PAIR SCALE LOCK: render both gloves at identical scale, equal detail and equal distance from the camera. Never make one glove a close-up and the other a miniature.' : '',
+            item.subtype === 'gloves' ? 'IRON MATERIAL LOCK: make both gloves from clearly readable forged IRON and STEEL in medium silver-gray, cool steel-gray and restrained gunmetal shadows. The main armor plates must catch visible neutral metallic highlights so the material reads as iron, not black rubber or black plastic. Use brushed and forged metal texture. Keep the majority of the visible armor medium silver-gray; use dark gunmetal only in seams and recesses. No pure black finish, no yellow metal, no gold, brass, bronze or copper.' : '',
+            item.subtype === 'gloves' ? 'HISTORICAL GAUNTLET CUFF: each glove ends in a plain, articulated medieval metal cuff made from overlapping iron plates. It is a protective armor cuff, not a bracelet or device. No ornament glowing at the wrist.' : '',
+            isSpikedGauntlet ? 'SPIKED IRON GAUNTLET DETAIL: BOTH gloves have clearly visible physical iron spikes, not just decoration. Put three to five short pointed conical steel spikes on the knuckle ridge and back-of-hand plate of EACH glove. The spikes project outward from solid metal bases riveted to the armor. Add only one or two small matching spikes near the outer cuff edge. Keep all five armored fingers visible and unobstructed. Make the spikes easy to recognize in the front catalog view.' : '',
+            item.subtype === 'sword' ? 'SWORD HILT VISIBILITY LOCK: show the separate leather-wrapped handle between crossguard and pommel. The handle is a visible cylindrical handgrip, not another blade; leave a clear visual boundary between blade, guard, grip and pommel.' : '',
+            item.subtype === 'sword' ? 'SWORD SILHOUETTE LOCK: one single horizontal sword on one straight axis, with one blade, one perpendicular crossguard, one aligned grip and one pommel. The overall sword must never form an X or cross another blade.' : '',
+            'Create a clean isolated game-asset reference, not an action scene or concept-art composition.',
+            cleanText(visual.materials, 160),
+            cleanText(visual.colors, 160),
+            cleanText(visual.details, 360),
+            cleanText(item.description, 220),
+            extraPrompt,
+            item.subtype === 'gloves' ? 'FINAL MATERIAL OVERRIDE: ignore any decorative wording that asks for gold, brass or bronze. Use iron and steel only, in neutral silver-gray and dark gunmetal tones.' : '',
+            isSpikedGauntlet ? 'FINAL SPIKE CHECK: both gloves must visibly have three to five attached iron spikes across each knuckle ridge and backhand plate. No smooth plain gauntlets, no missing spikes, and no electronic wrist accessory.' : '',
+            item.subtype === 'sword' ? 'FINAL GEOMETRY OVERRIDE: the long steel blade is the dominant visible part and must occupy at least 70 percent of the sword length. The complete short hilt must ALSO be present: crossguard, separate leather-wrapped handgrip and pommel. Never output only the handle or only the blade. One straight horizontal sword, one blade only; never cross blades or make an X.' : '',
+            'FINAL CHECK: keep the selected equipment category and its view. Show every required part fully visible and attached. Design notes may add surface decoration but must not remove the basic construction of the equipment.',
+            equipmentComposition + ', presented as a single clean catalog entry, every required piece fully visible, centered with wide clear margins, set occupies about 70 percent of the frame, no scene and no presentation board, isolated catalog cutout, uniform solid chroma green background (#00FF00), perfectly flat evenly colored background with no texture, gradient, paper, floor or horizon, no cast shadow or reflection outside the equipment, high-end AAA video game asset render, physically based realistic materials, fine surface microdetail, crisp crafted edges, clean readable silhouette, intricate but coherent design, sharp focus, balanced studio lighting on the equipment'
+          ].filter(Boolean).join(', ');
+
+          // These two equipment types use deliberately short prompts. The base diffusion
+          // checkpoint may truncate long CLIP text; category geometry and required parts
+          // must therefore appear first and fit inside a compact description.
+          let localPrompt = detailedLocalPrompt;
+          let negativePrompt = detailedNegativePrompt;
+
+          if (isCharacter) {
+            const characterDesignNotes = [
+              cleanText(visual.materials, 90), cleanText(visual.colors, 70),
+              cleanText(visual.details, 150), cleanText(item.description, 160), cleanText(extraPrompt, 120)
+            ].filter(Boolean).join('; ');
+            localPrompt = [
+              'Create ONE original high-quality fantasy video game character as a complete full-body 3D asset reference.',
+              'Show one single character standing upright in a neutral relaxed A-pose, facing the camera with only a slight three-quarter turn. Keep the head, torso, both arms, both hands, both legs and both feet fully visible; do not crop any body part.',
+              'Use believable human or fantasy-humanoid anatomy, natural body proportions, a clear readable silhouette, correctly connected limbs, hands with five fingers each, and feet planted on the same baseline.',
+              'Design clothing, armor, accessories and hairstyle to match the selected character category and written concept. Keep the character as the single main subject.',
+              'Character category: ' + subtypeLabel + '.', characterDesignNotes,
+              'Render as a realistic AAA game character with physically based materials, fine surface detail, restrained highlights, clear material separation and crafted details. Avoid a plastic or toy appearance.',
+              'Isolated single character, centered, full body with generous empty margins, plain uniform neutral-gray studio background, no scene, no props and no presentation board.'
+            ].filter(Boolean).join(' ');
+            negativePrompt = 'multiple characters, crowd, group, duplicate person, extra head, extra face, extra arms, extra legs, extra hands, missing limbs, fused limbs, disconnected body parts, malformed anatomy, missing fingers, more than five fingers, cropped head, cropped hands, cropped feet, cut off legs, floating body parts, action scene, dramatic pose, extreme perspective, dutch angle, close-up portrait, chibi, cartoon, anime, toy, plastic, low detail, blurry, paper, parchment, blueprint, poster, frame, border, text, logo, watermark, scenery, landscape, room, battlefield, furniture, pedestal, table, floor texture, strong cast shadow';
           }
-          modelBuffer = await fsp.readFile(outputPath);
-        } finally {
-          await fsp.rm(temporaryDirectory, { recursive: true, force: true }).catch(() => {});
+
+          if (isEnemy) {
+            const enemyDesignNotes = [
+              cleanText(visual.materials, 90), cleanText(visual.colors, 70),
+              cleanText(visual.details, 180), cleanText(item.description, 180), cleanText(extraPrompt, 140)
+            ].filter(Boolean).join('; ');
+            localPrompt = [
+              'Create ONE original high-quality fantasy video game ENEMY CREATURE as a complete full-body 3D asset reference.',
+              'Show exactly one enemy in a neutral readable idle pose, facing the camera with a slight three-quarter turn. Keep its entire silhouette visible from head to feet, with every limb and major body part inside the frame.',
+              'Build a distinctive creature anatomy and silhouette that clearly matches the selected enemy category. It must read as a hostile game enemy, not a friendly civilian, player hero, animal photograph or equipment prop.',
+              'Enemy category: ' + subtypeLabel + '. Enemy concept: ' + cleanText(item.name, 100) + '.', enemyDesignNotes,
+              'Use believable anatomy for the creature type, connected limbs, coherent joints, grounded feet and game-ready proportions. For humanoid enemies, retain a readable humanoid body plan; for beasts and monsters, use anatomy appropriate to the creature.',
+              'Render as a realistic AAA fantasy game enemy with physically based materials, restrained highlights, detailed surface textures and carefully crafted forms. Avoid plastic, toy-like or overly glossy materials.',
+              'Isolated single enemy reference, centered, full body with generous margins, plain uniform neutral-gray studio background, no scene, no props, no text and no presentation board.'
+            ].filter(Boolean).join(' ');
+            negativePrompt = 'multiple enemies, crowd, group, duplicate creature, extra heads, extra faces, extra arms, extra legs, extra hands, missing limbs, fused limbs, detached body parts, malformed anatomy, floating limbs, cropped head, cropped hands, cropped feet, cut off body, close-up portrait, extreme perspective, dutch angle, dynamic attack scene, battle scene, player character, friendly civilian, mannequin, weapon-only object, armor-only object, paper, parchment, blueprint, poster, frame, border, text, logo, watermark, scenery, landscape, room, furniture, pedestal, table, floor texture, strong cast shadow, cartoon, anime, chibi, toy, plastic, low detail, blurry';
+          }
+
+          if (isSkill) {
+            const skillDesignNotes = [
+              cleanText(visual.materials, 90), cleanText(visual.colors, 90),
+              cleanText(visual.details, 180), cleanText(item.description, 200), cleanText(extraPrompt, 150)
+            ].filter(Boolean).join('; ');
+            localPrompt = [
+              'Create ONE original fantasy video game SKILL OR STATUS EFFECT ICON as a clean isolated visual reference.',
+              'Represent one single readable magical symbol, energy formation or ability emblem. Do not depict a physical item, a full character, a scene or a user-interface screenshot.',
+              'Ability name: ' + cleanText(item.name, 90) + '. Ability category: ' + subtypeLabel + '.',
+              'The central icon should communicate the category at a glance: active attack, passive ability, ultimate, buff, debuff, healing, damage over time, crowd control, shield or mobility.',
+              skillDesignNotes,
+              'Use a strong readable silhouette, coherent magical energy shapes, controlled glow and refined AAA fantasy game art direction. Keep details crisp and avoid plastic, toy-like or glossy 3D product rendering.',
+              'One icon only, centered, occupying about 70 percent of the frame, isolated against a perfectly flat solid chroma green background (#00FF00) for clean background removal. No gradients, no cast shadow, no frame or border.'
+            ].filter(Boolean).join(' ');
+            negativePrompt = 'physical weapon, sword, armor, shield as a physical object, full character, human, creature, hands, multiple icons, icon sheet, sprite sheet, collage, grid, panel, UI screenshot, menu, button, card frame, border, letters, words, numbers, text, logo, watermark, scenery, landscape, room, battlefield, floor, table, pedestal, paper, parchment, blueprint, sketch, blurry, low detail, plastic, toy, cluttered background, gradients, shadows on background';
+          }
+
+          if (isQuest) {
+            const questDesignNotes = [
+              cleanText(visual.colors, 90), cleanText(visual.details, 180),
+              cleanText(item.description, 220), cleanText(extraPrompt, 160)
+            ].filter(Boolean).join('; ');
+            localPrompt = [
+              'Create ONE original fantasy video game QUEST ICON as a clean isolated visual reference.',
+              'Represent the mission with one strong readable symbol: a map marker, compass, sealed scroll, heraldic emblem, trail sign or a visual motif clearly connected to the mission description. Choose one central symbol, not a collage.',
+              'Quest name: ' + cleanText(item.name, 90) + '. Quest category: ' + subtypeLabel + '.',
+              questDesignNotes,
+              'Use polished high-quality fantasy game icon art, a clear silhouette and restrained magical accents. It must read well at small inventory or journal-icon size; do not show a full environment or a user-interface screenshot.',
+              'One icon only, centered, occupying about 70 percent of the frame, isolated against a perfectly flat solid chroma green background (#00FF00) for clean background removal. No gradients, no cast shadow, no frame or border.'
+            ].filter(Boolean).join(' ');
+            negativePrompt = 'multiple icons, icon sheet, sprite sheet, collage, grid, UI screenshot, quest journal interface, menu, button, card frame, border, letters, words, numbers, text, logo, watermark, character portrait, full character, crowd, battlefield, landscape, room, scenery, physical weapon, armor set, paper sheet, parchment background, blueprint, table, pedestal, cast shadow on background, gradients, blurry, low detail, plastic toy appearance';
+          }
+
+          if (isLore) {
+            const loreData = item.loreData || {};
+            const loreDesignNotes = [
+              cleanText(visual.colors, 90), cleanText(visual.details, 180),
+              cleanText(loreData.summary, 240), cleanText(loreData.content, 300),
+              cleanText(item.description, 180), cleanText(extraPrompt, 140)
+            ].filter(Boolean).join('; ');
+            localPrompt = [
+              'Create ONE original fantasy video game LORE ICON as a clean isolated visual reference.',
+              'Represent a worldbuilding entry with one central emblem, ancient seal, heraldic mark, map symbol, relic motif or archival symbol that communicates its subject. Choose one clear symbol, never a collage.',
+              'Lore entry: ' + cleanText(item.name, 90) + '. Category: ' + subtypeLabel + '.',
+              loreDesignNotes,
+              'Use refined high-quality fantasy game icon art, an instantly readable silhouette, restrained ornament and controlled magical accents. It must work as a small encyclopedia or codex icon.',
+              'One icon only, centered, isolated against a perfectly flat solid chroma green background (#00FF00) for clean background removal. No gradients, no cast shadow, no frame or border.'
+            ].filter(Boolean).join(' ');
+            negativePrompt = 'multiple icons, icon sheet, sprite sheet, collage, grid, UI screenshot, codex interface, menu, button, card frame, border, letters, words, numbers, text, logo, watermark, full character, portrait, crowd, battlefield, landscape, room, scenery, physical weapon, armor set, paper sheet, parchment background, blueprint, table, pedestal, cast shadow on background, gradients, blurry, low detail, plastic toy appearance';
+          }
+
+          if (item.subtype === 'sword') {
+            const swordDesignNotes = [
+              cleanText(visual.materials, 90),
+              cleanText(visual.colors, 70),
+              cleanText(visual.details, 130),
+              cleanText(item.description, 140),
+              cleanText(extraPrompt, 120)
+            ].filter(Boolean).join('; ');
+
+            localPrompt = [
+              'Create a NEW, independent, realistic medieval longsword asset in a wide horizontal side view.',
+              'Use only the isolated sword from the input as a loose guide for its category, approximate overall proportions and design language. Reinterpret it; do not trace, copy or reproduce the source image.',
+              'Show one complete sword from end to end: a clearly sharp tapered point at far left, one long straight silver-steel blade occupying about 72 to 75 percent of the total length, one simple crossguard perpendicular to the blade, a short separate clearly visible cylindrical handgrip occupying about 12 to 15 percent of total length and wrapped in dark brown leather, and one small distinct pommel at far right.',
+              'The blade must be one continuous solid piece of steel from the point to the guard, with smooth unbroken cutting edges and no holes, missing chunks or gaps. The handle must be a real, continuous leather-wrapped cylinder between guard and pommel, visibly separate from the blade and not replaced by a bare metal rod.',
+              'Keep the original complete sword construction from the isolated reference while improving the rendering: the blade, crossguard, leather grip and pommel must stay connected, correctly ordered on one straight axis, and fully visible with margin around both ends.',
+              'Do not remove, shorten, split or obscure the grip. If any component is faint or incomplete, reconstruct it as a complete connected part. The hilt must remain clearly visible, not blend into the background.',
+              'Render only the sword on a perfectly uniform plain neutral-gray background. No other objects, no scene, no paper, no tabletop, no display stand, no border, no labels, no background texture or shadows from the source photo.',
+              'High-quality crafted game asset, realistic forged steel, restrained details, clear material separation between steel and leather.'
+            ].join(' ');
+            if (swordDesignNotes) localPrompt += ' Additional sword design details: ' + swordDesignNotes + '.';
+
+            negativePrompt = 'source photo, copied photo, original background, background objects, scenery, landscape, room, battlefield, paper, parchment, blueprint, sheet, frame, border, card, display stand, pedestal, table, tabletop, floor, ground, rocks, grass, fabric, clutter, background texture, gradient backdrop, strong cast shadow, reflection outside sword, text, label, logo, watermark, green background, green blade, green slab, missing tip, blunt tip, flat blade end, broken blade, fractured blade, blade holes, gaps in blade, fragmented metal, jagged missing chunks, missing blade, missing crossguard, missing grip, missing handgrip, absent handle, hilt without grip, grip fused with blade, metal-only handle, missing pommel, extra blade, second sword, crossed swords, X-shaped weapon, detached pieces, other weapons, scabbard, sheath, cropped tip, cropped pommel, close-up, diagonal perspective';
+          } else if (isSpikedGauntlet) {
+            localPrompt = 'Exactly two matching complete medieval SPIKED STEEL GAUNTLETS, left and right, side by side, same size. Preserve a practical armored glove silhouette. Each glove is visibly made from overlapping forged METAL PLATES, not leather: silver-gray steel finger segments, a solid steel thumb, broad steel backhand plate, raised metal knuckle plates and layered metal wrist cuff. Three short pointed iron spikes are fixed to the knuckle and backhand plates of EACH glove. Cold silver metallic reflections across the plates, visible forged steel texture, dark gray only in the joints and gaps. Full gloves from cuff to fingertips, isolated centered catalog reference.';
+            negativePrompt = 'leather glove, leather hand, leather armor, leather wrist wrap, fabric, cloth, textile, red cloth, orange cloth, brown leather, suede, stitched leather, soft padded glove, black rubber, black plastic, all-black nonmetal surface, smartwatch, wristwatch, watch face, screen, display, neon, LED, glowing strip, electronic device, gold, brass, bronze, copper, one glove, third glove, extra gloves, bare hands, human skin, human arms, detached pieces, floating parts, missing fingers, smooth gauntlets, missing spikes, cropped glove';
+          }
+          const generated = await generateImageWithComfyUI(localPrompt, negativePrompt, item.name, item.subtype, imageToImageSource);
+          const imageBuffer = generated.imageBuffer;
+          const contentType = generated.contentType;
+          const providerName = 'ComfyUI local — DirectML';
+
+          const extensionByMime = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp' };
+          const extension = extensionByMime[contentType];
+          if (!extension) return sendError(res, 502, 'O gerador respondeu, mas não devolveu um arquivo PNG, JPG ou WEBP válido.');
+          if (!imageBuffer.length || imageBuffer.length > Math.min(MAX_UPLOAD_BYTES, 25 * 1024 * 1024)) {
+            return sendError(res, 502, 'O arquivo gerado está vazio ou ultrapassa o limite de 25 MB.');
+          }
+
+          const now = new Date().toISOString();
+          const folderPath = gameContentFolderPath(item.type, item.subtype, item.name);
+          const referenceFolder = cleanFolderPath(folderPath + '/Referências', 300);
+          const fileBase = safeFileName(item.name).replace(/\.[^.]+$/, '').slice(0, 90) || 'item';
+          const versionNote = 'Imagem de referência gerada por IA · ' + providerName + ' · ' + now;
+          const currentReference = store.assets.find(asset =>
+            asset.id === item.linkedImageAssetId &&
+            asset.projectId === item.projectId &&
+            ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/svg+xml'].includes(asset.mimeType || contentTypeFor(asset.name))
+          );
+
+          let referenceAsset;
+          if (currentReference) {
+            const versions = getAssetVersions(currentReference);
+            const versionNumber = versions.reduce((max, version) => Math.max(max, Number(version.version) || 0), 0) + 1;
+            const originalName = fileBase + '-referencia' + extension;
+            const storageName = randomUUID() + extension;
+            createdStorageName = storageName;
+            await fsp.writeFile(path.join(STORAGE_DIR, storageName), imageBuffer, { flag: 'wx' });
+            const version = { version: versionNumber, name: originalName, originalName, storageName, mimeType: contentType, size: imageBuffer.length, uploadedAt: now, note: versionNote };
+            currentReference.versions = [...versions, version];
+            currentReference.currentVersion = versionNumber;
+            currentReference.name = originalName;
+            currentReference.originalName = originalName;
+            currentReference.storageName = storageName;
+            currentReference.mimeType = contentType;
+            currentReference.size = imageBuffer.length;
+            currentReference.category = 'Imagens';
+            currentReference.description = 'Imagem de referência de ' + item.name + ' gerada por ' + providerName + '.';
+            currentReference.creator = providerName;
+            currentReference.source = COMFYUI_BASE_URL;
+            currentReference.license = 'Verificar a licença do checkpoint local utilizado';
+            currentReference.folderPath = referenceFolder;
+            currentReference.tags = [...new Set([...(currentReference.tags || []), 'game-content', 'referencia-visual', 'gerada-por-ia'])].slice(0, 12);
+            currentReference.updatedAt = now;
+            referenceAsset = currentReference;
+          } else {
+            const id = randomUUID();
+            const originalName = fileBase + '-referencia' + extension;
+            const storageName = id + extension;
+            createdStorageName = storageName;
+            await fsp.writeFile(path.join(STORAGE_DIR, storageName), imageBuffer, { flag: 'wx' });
+            const version = { version: 1, name: originalName, originalName, storageName, mimeType: contentType, size: imageBuffer.length, uploadedAt: now, note: versionNote };
+            referenceAsset = {
+              id, projectId: item.projectId, name: originalName,
+              displayName: item.name + ' — Referência',
+              category: 'Imagens',
+              description: 'Imagem de referência de ' + item.name + ' gerada por ' + providerName + '.',
+              tags: ['game-content', 'referencia-visual', 'gerada-por-ia'],
+              creator: providerName,
+              source: COMFYUI_BASE_URL,
+              license: 'Verificar a licença do checkpoint local utilizado',
+              folderPath: referenceFolder, favorite: false,
+              originalName, storageName, mimeType: contentType, size: imageBuffer.length,
+              createdAt: now, updatedAt: now, currentVersion: 1, versions: [version]
+            };
+            store.assets.push(referenceAsset);
+          }
+
+          const previousItem = { ...item };
+          item.linkedImageAssetId = referenceAsset.id;
+          item.folderPath = folderPath;
+          item.updatedAt = now;
+          syncGameContentAssetFolders(store, item, previousItem);
+          if (project) project.updatedAt = now;
+          await writeStore(store);
+          createdStorageName = null;
+          return sendJson(res, 201, { item, asset: normalizeAssetRecord(referenceAsset), provider: providerName });
+        } catch (error) {
+          if (createdStorageName) await fsp.rm(path.join(STORAGE_DIR, path.basename(createdStorageName)), { force: true }).catch(() => {});
+          console.error('Erro ao gerar referência visual:', error.message);
+          return sendError(res, error.statusCode || 500, error.message || 'Não foi possível salvar a imagem gerada. Os dados do item foram preservados.', error.code);
         }
-        providerName = 'Modelado local — TripoSR ONNX/DirectML';
-        providerSource = 'Modelado local (ONNX Runtime / DirectML)';
-      } else {
-      // Upload the already-approved local reference to the local ComfyUI input folder.
-      const comfyInputName = 'devforge-triposr-' + randomUUID() + extension;
-      const uploadForm = new FormData();
-      uploadForm.append('image', new Blob([referenceBuffer], { type: referenceMime }), comfyInputName);
-      uploadForm.append('type', 'input');
-      uploadForm.append('overwrite', 'true');
+      } finally {
+        activeImageGenerations.delete(itemId);
+        generationGate.release();
+      }
+    }
 
-      let uploadResponse;
+    const modelGenerationMatch = pathname.match(/^\/api\/game-content\/([a-f0-9-]+)\/generate-model$/i);
+    if (modelGenerationMatch && req.method === 'POST') {
+      const itemId = modelGenerationMatch[1];
+      if (activeImageGenerations.size > 0 || activeModelGenerations.size > 0 || !generationGate.tryAcquire()) {
+        return sendError(res, 409, 'Já existe uma geração de imagem ou modelo 3D em andamento. Aguarde terminar antes de iniciar outra para poupar memória.');
+      }
+      activeModelGenerations.add(itemId);
       try {
-        uploadResponse = await fetch(new URL('/upload/image', COMFYUI_BASE_URL), {
-          method: 'POST',
-          body: uploadForm,
-          signal: AbortSignal.timeout(30000)
-        });
-      } catch {
-        return sendError(res, 502, 'Não foi possível enviar a referência ao ComfyUI local.');
-      }
-      if (!uploadResponse.ok) {
-        return sendError(res, 502, 'O ComfyUI recusou o upload da imagem de referência.');
-      }
-      const uploadResult = await uploadResponse.json();
-      const uploadedImageName = uploadResult.name || uploadResult.filename;
-      if (!uploadedImageName) return sendError(res, 502, 'O ComfyUI não confirmou o nome do arquivo enviado.');
+        const requestedProvider = new URL(req.url, 'http://127.0.0.1').searchParams.get('provider');
+        const modelProvider = requestedProvider === 'modelado' ? 'modelado' : 'comfyui';
+        let tripoStatus = null;
+        if (modelProvider === 'modelado') {
+          const modeladoStatus = await getModeladoStatus();
+          if (!modeladoStatus.available) return sendError(res, 409, modeladoStatus.message);
+        } else {
+          const localStatus = await getComfyUIStatus();
+          if (!localStatus.connected) return sendError(res, 503, 'ComfyUI local está fechado. Abra o servidor na porta 8188.');
+          tripoStatus = await getTripoSRStatus();
+          if (!tripoStatus.available) return sendError(res, 409, tripoStatus.message);
+        }
 
-      const workflow = buildTripoSRWorkflow(uploadedImageName, item.name, tripoStatus.modelName);
-      let queueResponse;
+        let createdStorageName = null;
       try {
-        queueResponse = await fetch(new URL('/prompt', COMFYUI_BASE_URL), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt: workflow, client_id: 'devforge-local-3d' }),
-          signal: AbortSignal.timeout(30000)
-        });
-      } catch {
-        return sendError(res, 502, 'Não foi possível iniciar o workflow TripoSR no ComfyUI local.');
-      }
-      if (!queueResponse.ok) {
-        const detail = await queueResponse.json().catch(() => ({}));
-        return sendError(res, 502, detail.error?.message || 'O ComfyUI não aceitou o workflow de reconstrução 3D.');
-      }
-      const queued = await queueResponse.json();
-      const promptId = queued.prompt_id;
-      if (!promptId) return sendError(res, 502, 'O ComfyUI não retornou um identificador para a geração 3D.');
+        const store = await readStore();
+        const item = store.gameContent.find(entry => entry.id === itemId);
+        if (!item) return sendError(res, 404, 'Item de jogo não encontrado.');
+        if (['skill', 'quest', 'lore'].includes(item.type)) return sendError(res, 409, 'Habilidades, efeitos, missões e lore usam referências visuais 2D; a reconstrução de modelo 3D não se aplica a esses tipos.');
+        if (!item.linkedImageAssetId) {
+          return sendError(res, 409, 'Associe primeiro uma imagem de referência. Ela será a única imagem de entrada do gerador 3D.');
+        }
 
-      const deadline = Date.now() + TRIPOSR_GENERATION_TIMEOUT_MS;
-      let outputFile = null;
-      while (Date.now() < deadline) {
-        let historyResponse;
+        const referenceAsset = store.assets.find(asset =>
+          asset.id === item.linkedImageAssetId && asset.projectId === item.projectId
+        );
+        if (!referenceAsset) return sendError(res, 404, 'A imagem de referência associada não foi encontrada no Asset Manager.');
+
+        const referenceVersions = getAssetVersions(referenceAsset);
+        const referenceVersion = referenceVersions.find(version =>
+          Number(version.version) === Number(referenceAsset.currentVersion)
+        ) || referenceVersions.at(-1);
+        const referenceStorageName = referenceVersion?.storageName || referenceAsset.storageName;
+        if (!referenceStorageName) return sendError(res, 404, 'O arquivo da imagem de referência não está disponível.');
+
+        let referenceBuffer;
         try {
-          historyResponse = await fetch(new URL('/history/' + encodeURIComponent(promptId), COMFYUI_BASE_URL), {
-            signal: AbortSignal.timeout(10000)
+          referenceBuffer = await fsp.readFile(path.join(STORAGE_DIR, path.basename(referenceStorageName)));
+        } catch {
+          return sendError(res, 404, 'O arquivo da imagem de referência não está disponível no armazenamento.');
+        }
+        if (!referenceBuffer.length || referenceBuffer.length > 25 * 1024 * 1024) {
+          return sendError(res, 413, 'A imagem de referência está vazia ou ultrapassa o limite de 25 MB.');
+        }
+
+        const referenceName = referenceVersion.name || referenceVersion.originalName || referenceAsset.name || 'referencia.png';
+        const referenceMime = (referenceVersion.mimeType || referenceAsset.mimeType || contentTypeFor(referenceName)).toLowerCase();
+        const extensionByMime = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp' };
+        const extension = extensionByMime[referenceMime];
+        if (!extension) return sendError(res, 415, 'A referência precisa estar em PNG, JPG ou WEBP para a reconstrução 3D.');
+
+        let modelBuffer;
+        let providerName;
+        let providerSource;
+        if (modelProvider === 'modelado') {
+          await releaseComfyUIResourcesForModelado();
+          const cliPath = getModeladoCliPath();
+          if (!cliPath) {
+            throw Object.assign(new Error('Modelado não está instalado. Execute INSTALAR_MODELADO_3D.bat e tente novamente.'), { statusCode: 409 });
+          }
+          const temporaryDirectory = await fsp.mkdtemp(path.join(os.tmpdir(), 'DevForge-Modelado-'));
+          try {
+            const inputPath = path.join(temporaryDirectory, 'referencia' + extension);
+            const outputPath = path.join(temporaryDirectory, 'modelo.glb');
+            await fsp.writeFile(inputPath, referenceBuffer);
+            try {
+              await execFileAsync(cliPath, [
+                'object', inputPath, '-o', outputPath, '--provider', 'auto', '--json'
+              ], {
+                cwd: path.dirname(cliPath),
+                windowsHide: true,
+                timeout: MODELADO_GENERATION_TIMEOUT_MS,
+                maxBuffer: 16 * 1024 * 1024
+              });
+            } catch (error) {
+              const detail = String(error.stderr || error.message || 'Erro desconhecido').trim().slice(0, 650);
+              const timedOut = Boolean(error.killed || error.signal);
+              throw Object.assign(
+                new Error(timedOut
+                  ? 'A geração 3D do Modelado ultrapassou o limite de tempo. Feche programas pesados e tente novamente.'
+                  : 'O Modelado local não conseguiu reconstruir a imagem: ' + detail),
+                { statusCode: timedOut ? 504 : 502 }
+              );
+            }
+            if (!fs.existsSync(outputPath)) {
+              throw Object.assign(new Error('O Modelado terminou sem criar o arquivo GLB esperado.'), { statusCode: 502 });
+            }
+            modelBuffer = await fsp.readFile(outputPath);
+          } finally {
+            await fsp.rm(temporaryDirectory, { recursive: true, force: true }).catch(() => {});
+          }
+          providerName = 'Modelado local — TripoSR ONNX/DirectML';
+          providerSource = 'Modelado local (ONNX Runtime / DirectML)';
+        } else {
+        // Upload the already-approved local reference to the local ComfyUI input folder.
+        const comfyInputName = 'devforge-triposr-' + randomUUID() + extension;
+        const uploadForm = new FormData();
+        uploadForm.append('image', new Blob([referenceBuffer], { type: referenceMime }), comfyInputName);
+        uploadForm.append('type', 'input');
+        uploadForm.append('overwrite', 'true');
+
+        let uploadResponse;
+        try {
+          uploadResponse = await fetch(new URL('/upload/image', COMFYUI_BASE_URL), {
+            method: 'POST',
+            body: uploadForm,
+            signal: AbortSignal.timeout(30000)
           });
         } catch {
+          return sendError(res, 502, 'Não foi possível enviar a referência ao ComfyUI local.');
+        }
+        if (!uploadResponse.ok) {
+          return sendError(res, 502, 'O ComfyUI recusou o upload da imagem de referência.');
+        }
+        const uploadResult = await uploadResponse.json();
+        const uploadedImageName = uploadResult.name || uploadResult.filename;
+        if (!uploadedImageName) return sendError(res, 502, 'O ComfyUI não confirmou o nome do arquivo enviado.');
+
+        const workflow = buildTripoSRWorkflow(uploadedImageName, item.name, tripoStatus.modelName);
+        let queueResponse;
+        try {
+          queueResponse = await fetch(new URL('/prompt', COMFYUI_BASE_URL), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ prompt: workflow, client_id: 'devforge-local-3d' }),
+            signal: AbortSignal.timeout(30000)
+          });
+        } catch {
+          return sendError(res, 502, 'Não foi possível iniciar o workflow TripoSR no ComfyUI local.');
+        }
+        if (!queueResponse.ok) {
+          const detail = await queueResponse.json().catch(() => ({}));
+          return sendError(res, 502, detail.error?.message || 'O ComfyUI não aceitou o workflow de reconstrução 3D.');
+        }
+        const queued = await queueResponse.json();
+        const promptId = queued.prompt_id;
+        if (!promptId) return sendError(res, 502, 'O ComfyUI não retornou um identificador para a geração 3D.');
+
+        const deadline = Date.now() + TRIPOSR_GENERATION_TIMEOUT_MS;
+        let outputFile = null;
+        while (Date.now() < deadline) {
+          let historyResponse;
+          try {
+            historyResponse = await fetch(new URL('/history/' + encodeURIComponent(promptId), COMFYUI_BASE_URL), {
+              signal: AbortSignal.timeout(10000)
+            });
+          } catch {
+            await new Promise(resolve => setTimeout(resolve, 1500));
+            continue;
+          }
+
+          if (historyResponse.ok) {
+            const history = await historyResponse.json();
+            const job = history?.[promptId];
+            const outputs = job?.outputs?.['5']?.mesh;
+            if (Array.isArray(outputs) && outputs.length && outputs[0]?.filename) {
+              outputFile = outputs[0];
+              break;
+            }
+
+            const messages = job?.status?.messages || [];
+            const executionError = messages.find(entry =>
+              Array.isArray(entry) && entry[0] === 'execution_error'
+            );
+            if (executionError) {
+              const detail = executionError[1]?.exception_message || executionError[1]?.exception_type || 'Erro desconhecido';
+              throw Object.assign(new Error('O TripoSR/DirectML não conseguiu executar a reconstrução: ' + String(detail).slice(0, 500)), { statusCode: 502 });
+            }
+            if (job?.status?.completed === true) {
+              throw Object.assign(new Error('O TripoSR terminou, mas não retornou um arquivo GLB.'), { statusCode: 502 });
+            }
+          }
           await new Promise(resolve => setTimeout(resolve, 1500));
-          continue;
         }
 
-        if (historyResponse.ok) {
-          const history = await historyResponse.json();
-          const job = history?.[promptId];
-          const outputs = job?.outputs?.['5']?.mesh;
-          if (Array.isArray(outputs) && outputs.length && outputs[0]?.filename) {
-            outputFile = outputs[0];
-            break;
-          }
-
-          const messages = job?.status?.messages || [];
-          const executionError = messages.find(entry =>
-            Array.isArray(entry) && entry[0] === 'execution_error'
+        if (!outputFile) {
+          throw Object.assign(
+            new Error('O TripoSR não terminou dentro do limite de tempo. Com 8 GB de RAM e DirectML, feche outros programas e tente novamente.'),
+            { statusCode: 504 }
           );
-          if (executionError) {
-            const detail = executionError[1]?.exception_message || executionError[1]?.exception_type || 'Erro desconhecido';
-            throw Object.assign(new Error('O TripoSR/DirectML não conseguiu executar a reconstrução: ' + String(detail).slice(0, 500)), { statusCode: 502 });
-          }
-          if (job?.status?.completed === true) {
-            throw Object.assign(new Error('O TripoSR terminou, mas não retornou um arquivo GLB.'), { statusCode: 502 });
-          }
         }
-        await new Promise(resolve => setTimeout(resolve, 1500));
-      }
 
-      if (!outputFile) {
-        throw Object.assign(
-          new Error('O TripoSR não terminou dentro do limite de tempo. Com 8 GB de RAM e DirectML, feche outros programas e tente novamente.'),
-          { statusCode: 504 }
+        const viewUrl = new URL('/view', COMFYUI_BASE_URL);
+        viewUrl.searchParams.set('filename', outputFile.filename);
+        viewUrl.searchParams.set('subfolder', outputFile.subfolder || '');
+        viewUrl.searchParams.set('type', outputFile.type || 'output');
+
+        let modelResponse;
+        try {
+          modelResponse = await fetch(viewUrl, { signal: AbortSignal.timeout(60000) });
+        } catch {
+          return sendError(res, 502, 'O ComfyUI criou o arquivo, mas o DevForge não conseguiu baixá-lo.');
+        }
+        if (!modelResponse.ok) return sendError(res, 502, 'O GLB não pôde ser recuperado da pasta de saída do ComfyUI.');
+
+        modelBuffer = Buffer.from(await modelResponse.arrayBuffer());
+          providerName = 'ComfyUI local — TripoSR';
+          providerSource = COMFYUI_BASE_URL;
+        }
+
+        const isGlb = modelBuffer.length >= 12 && modelBuffer.subarray(0, 4).toString('ascii') === 'glTF';
+        if (!isGlb) return sendError(res, 502, 'O arquivo gerado não passou na validação GLB.');
+        if (modelBuffer.length > Math.min(MAX_UPLOAD_BYTES, 150 * 1024 * 1024)) {
+          return sendError(res, 413, 'O GLB ultrapassa o limite de 150 MB.');
+        }
+
+        const now = new Date().toISOString();
+        const folderPath = gameContentFolderPath(item.type, item.subtype, item.name);
+        const modelFolder = cleanFolderPath(folderPath + '/Modelo 3D', 300);
+        const fileBase = safeFileName(item.name).replace(/\.[^.]+$/, '').slice(0, 90) || 'item';
+        const originalName = fileBase + '-modelo.glb';
+        const versionNote = 'Modelo 3D local reconstruído a partir da referência aprovada · ' + providerName + ' · ' + now;
+        const currentModel = store.assets.find(asset =>
+          asset.id === item.linkedAssetId &&
+          asset.projectId === item.projectId &&
+          (asset.mimeType === 'model/gltf-binary' || /\.glb$/i.test(asset.name || ''))
         );
+
+        let modelAsset;
+        if (currentModel) {
+          const versions = getAssetVersions(currentModel);
+          const versionNumber = versions.reduce((max, version) => Math.max(max, Number(version.version) || 0), 0) + 1;
+          const storageName = randomUUID() + '.glb';
+          createdStorageName = storageName;
+          await fsp.writeFile(path.join(STORAGE_DIR, storageName), modelBuffer, { flag: 'wx' });
+          const version = {
+            version: versionNumber, name: originalName, originalName, storageName,
+            mimeType: 'model/gltf-binary', size: modelBuffer.length, uploadedAt: now, note: versionNote
+          };
+          currentModel.versions = [...versions, version];
+          currentModel.currentVersion = versionNumber;
+          currentModel.name = originalName;
+          currentModel.originalName = originalName;
+          currentModel.storageName = storageName;
+          currentModel.mimeType = 'model/gltf-binary';
+          currentModel.size = modelBuffer.length;
+          currentModel.category = 'Modelos 3D';
+          currentModel.description = 'Modelo GLB reconstruído localmente a partir da referência de ' + item.name + '.';
+          currentModel.creator = providerName;
+          currentModel.source = providerSource;
+          currentModel.license = modelProvider === 'modelado' ? 'TripoSR (MIT) · dependências locais conforme licenças do Modelado' : 'Verificar a licença do modelo e das ferramentas locais utilizadas';
+          currentModel.folderPath = modelFolder;
+          currentModel.sourceReferenceAssetId = referenceAsset.id;
+          currentModel.sourceReferenceVersion = Number(referenceAsset.currentVersion) || referenceVersion.version || 1;
+          currentModel.updatedAt = now;
+          modelAsset = currentModel;
+        } else {
+          const id = randomUUID();
+          const storageName = id + '.glb';
+          createdStorageName = storageName;
+          await fsp.writeFile(path.join(STORAGE_DIR, storageName), modelBuffer, { flag: 'wx' });
+          const version = {
+            version: 1, name: originalName, originalName, storageName,
+            mimeType: 'model/gltf-binary', size: modelBuffer.length, uploadedAt: now, note: versionNote
+          };
+          modelAsset = {
+            id, projectId: item.projectId, name: originalName,
+            displayName: item.name + ' — Modelo 3D',
+            category: 'Modelos 3D',
+            description: 'Modelo GLB reconstruído localmente a partir da referência de ' + item.name + '.',
+            tags: ['game-content', 'modelo-3d', 'triposr-local', 'gerado-por-ia', ...(modelProvider === 'modelado' ? ['modelado-local', 'directml'] : ['comfyui-triposr'])],
+            creator: providerName,
+            source: providerSource,
+            license: modelProvider === 'modelado' ? 'TripoSR (MIT) · dependências locais conforme licenças do Modelado' : 'Verificar a licença do modelo e das ferramentas locais utilizadas',
+            folderPath: modelFolder,
+            sourceReferenceAssetId: referenceAsset.id,
+            sourceReferenceVersion: Number(referenceAsset.currentVersion) || referenceVersion.version || 1,
+            favorite: false,
+            originalName, storageName, mimeType: 'model/gltf-binary', size: modelBuffer.length,
+            createdAt: now, updatedAt: now, currentVersion: 1, versions: [version]
+          };
+          store.assets.push(modelAsset);
+        }
+
+        const previousItem = { ...item };
+        item.linkedAssetId = modelAsset.id;
+        item.folderPath = folderPath;
+        item.updatedAt = now;
+        syncGameContentAssetFolders(store, item, previousItem);
+        const project = store.projects.find(entry => entry.id === item.projectId);
+        if (project) project.updatedAt = now;
+        await writeStore(store);
+        createdStorageName = null;
+        return sendJson(res, 201, {
+          item, asset: normalizeAssetRecord(modelAsset),
+          provider: providerName,
+          sourceImageAssetId: referenceAsset.id,
+          sourceImageVersion: Number(referenceAsset.currentVersion) || referenceVersion.version || 1
+        });
+      } catch (error) {
+        if (createdStorageName) await fsp.rm(path.join(STORAGE_DIR, path.basename(createdStorageName)), { force: true }).catch(() => {});
+        console.error('Erro ao gerar modelo 3D local:', error.message);
+        return sendError(res, error.statusCode || 500, error.message || 'Não foi possível salvar o GLB. A imagem de referência original foi preservada.', error.code);
       }
-
-      const viewUrl = new URL('/view', COMFYUI_BASE_URL);
-      viewUrl.searchParams.set('filename', outputFile.filename);
-      viewUrl.searchParams.set('subfolder', outputFile.subfolder || '');
-      viewUrl.searchParams.set('type', outputFile.type || 'output');
-
-      let modelResponse;
-      try {
-        modelResponse = await fetch(viewUrl, { signal: AbortSignal.timeout(60000) });
-      } catch {
-        return sendError(res, 502, 'O ComfyUI criou o arquivo, mas o DevForge não conseguiu baixá-lo.');
-      }
-      if (!modelResponse.ok) return sendError(res, 502, 'O GLB não pôde ser recuperado da pasta de saída do ComfyUI.');
-
-      modelBuffer = Buffer.from(await modelResponse.arrayBuffer());
-        providerName = 'ComfyUI local — TripoSR';
-        providerSource = COMFYUI_BASE_URL;
-      }
-
-      const isGlb = modelBuffer.length >= 12 && modelBuffer.subarray(0, 4).toString('ascii') === 'glTF';
-      if (!isGlb) return sendError(res, 502, 'O arquivo gerado não passou na validação GLB.');
-      if (modelBuffer.length > Math.min(MAX_UPLOAD_BYTES, 150 * 1024 * 1024)) {
-        return sendError(res, 413, 'O GLB ultrapassa o limite de 150 MB.');
-      }
-
-      const now = new Date().toISOString();
-      const folderPath = gameContentFolderPath(item.type, item.subtype, item.name);
-      const modelFolder = cleanFolderPath(folderPath + '/Modelo 3D', 300);
-      const fileBase = safeFileName(item.name).replace(/\.[^.]+$/, '').slice(0, 90) || 'item';
-      const originalName = fileBase + '-modelo.glb';
-      const versionNote = 'Modelo 3D local reconstruído a partir da referência aprovada · ' + providerName + ' · ' + now;
-      const currentModel = store.assets.find(asset =>
-        asset.id === item.linkedAssetId &&
-        asset.projectId === item.projectId &&
-        (asset.mimeType === 'model/gltf-binary' || /\.glb$/i.test(asset.name || ''))
-      );
-
-      let modelAsset;
-      if (currentModel) {
-        const versions = getAssetVersions(currentModel);
-        const versionNumber = versions.reduce((max, version) => Math.max(max, Number(version.version) || 0), 0) + 1;
-        const storageName = randomUUID() + '.glb';
-        createdStorageName = storageName;
-        await fsp.writeFile(path.join(STORAGE_DIR, storageName), modelBuffer, { flag: 'wx' });
-        const version = {
-          version: versionNumber, name: originalName, originalName, storageName,
-          mimeType: 'model/gltf-binary', size: modelBuffer.length, uploadedAt: now, note: versionNote
-        };
-        currentModel.versions = [...versions, version];
-        currentModel.currentVersion = versionNumber;
-        currentModel.name = originalName;
-        currentModel.originalName = originalName;
-        currentModel.storageName = storageName;
-        currentModel.mimeType = 'model/gltf-binary';
-        currentModel.size = modelBuffer.length;
-        currentModel.category = 'Modelos 3D';
-        currentModel.description = 'Modelo GLB reconstruído localmente a partir da referência de ' + item.name + '.';
-        currentModel.creator = providerName;
-        currentModel.source = providerSource;
-        currentModel.license = modelProvider === 'modelado' ? 'TripoSR (MIT) · dependências locais conforme licenças do Modelado' : 'Verificar a licença do modelo e das ferramentas locais utilizadas';
-        currentModel.folderPath = modelFolder;
-        currentModel.sourceReferenceAssetId = referenceAsset.id;
-        currentModel.sourceReferenceVersion = Number(referenceAsset.currentVersion) || referenceVersion.version || 1;
-        currentModel.updatedAt = now;
-        modelAsset = currentModel;
-      } else {
-        const id = randomUUID();
-        const storageName = id + '.glb';
-        createdStorageName = storageName;
-        await fsp.writeFile(path.join(STORAGE_DIR, storageName), modelBuffer, { flag: 'wx' });
-        const version = {
-          version: 1, name: originalName, originalName, storageName,
-          mimeType: 'model/gltf-binary', size: modelBuffer.length, uploadedAt: now, note: versionNote
-        };
-        modelAsset = {
-          id, projectId: item.projectId, name: originalName,
-          displayName: item.name + ' — Modelo 3D',
-          category: 'Modelos 3D',
-          description: 'Modelo GLB reconstruído localmente a partir da referência de ' + item.name + '.',
-          tags: ['game-content', 'modelo-3d', 'triposr-local', 'gerado-por-ia', ...(modelProvider === 'modelado' ? ['modelado-local', 'directml'] : ['comfyui-triposr'])],
-          creator: providerName,
-          source: providerSource,
-          license: modelProvider === 'modelado' ? 'TripoSR (MIT) · dependências locais conforme licenças do Modelado' : 'Verificar a licença do modelo e das ferramentas locais utilizadas',
-          folderPath: modelFolder,
-          sourceReferenceAssetId: referenceAsset.id,
-          sourceReferenceVersion: Number(referenceAsset.currentVersion) || referenceVersion.version || 1,
-          favorite: false,
-          originalName, storageName, mimeType: 'model/gltf-binary', size: modelBuffer.length,
-          createdAt: now, updatedAt: now, currentVersion: 1, versions: [version]
-        };
-        store.assets.push(modelAsset);
-      }
-
-      const previousItem = { ...item };
-      item.linkedAssetId = modelAsset.id;
-      item.folderPath = folderPath;
-      item.updatedAt = now;
-      syncGameContentAssetFolders(store, item, previousItem);
-      const project = store.projects.find(entry => entry.id === item.projectId);
-      if (project) project.updatedAt = now;
-      await writeStore(store);
-      createdStorageName = null;
-      return sendJson(res, 201, {
-        item, asset: normalizeAssetRecord(modelAsset),
-        provider: providerName,
-        sourceImageAssetId: referenceAsset.id,
-        sourceImageVersion: Number(referenceAsset.currentVersion) || referenceVersion.version || 1
-      });
-    } catch (error) {
-      if (createdStorageName) await fsp.rm(path.join(STORAGE_DIR, path.basename(createdStorageName)), { force: true }).catch(() => {});
-      console.error('Erro ao gerar modelo 3D local:', error.message);
-      return sendError(res, error.statusCode || 500, error.message || 'Não foi possível salvar o GLB. A imagem de referência original foi preservada.', error.code);
-    }
     } finally {
       activeModelGenerations.delete(itemId);
       generationGate.release();
