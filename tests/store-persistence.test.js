@@ -29,3 +29,26 @@ test('failed serialization leaves no temporary file', async (t) => {
   await assert.rejects(() => writeJsonAtomically(filePath, { invalid: 1n }));
   assert.deepEqual(await fs.readdir(directory), []);
 });
+
+test('stale snapshot is rejected without overwriting the latest data', async (t) => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'devforge-store-conflict-'));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const filePath = path.join(directory, 'db.json');
+  const original = '{"projects":[],"assets":[]}';
+  await fs.writeFile(filePath, original, 'utf8');
+
+  const staleSnapshot = await fs.readFile(filePath, 'utf8');
+  const firstSaved = await writeJsonAtomically(filePath, { projects: [{ id: 'new-project' }], assets: [] }, {
+    expectedContent: staleSnapshot
+  });
+
+  await assert.rejects(
+    () => writeJsonAtomically(filePath, { projects: [], assets: [{ id: 'new-asset' }] }, {
+      expectedContent: staleSnapshot
+    }),
+    error => error.code === 'STORE_WRITE_CONFLICT' && error.statusCode === 409
+  );
+
+  assert.equal(await fs.readFile(filePath, 'utf8'), firstSaved);
+  assert.deepEqual(await fs.readdir(directory), ['db.json']);
+});
