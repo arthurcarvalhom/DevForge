@@ -3444,13 +3444,14 @@ async function handleApi(req, res, url) {
     let updated;
     try { updated = buildGameContentRecord(body, store, previousItem); }
     catch (error) { return sendError(res, error.statusCode || 400, error.message); }
-    const referencedItem = previousItem.type === 'item' && store.gameContent.some(entry =>
+    const hasInventoryStock = Number(store.projectInventories?.[previousItem.projectId]?.[previousItem.id] || 0) > 0;
+    const referencedItem = previousItem.type === 'item' && (hasInventoryStock || store.gameContent.some(entry =>
       (entry.type === 'enemy' && (entry.enemyData?.lootDrops || []).some(drop => drop.itemId === previousItem.id)) ||
       (entry.type === 'recipe' && [...(entry.recipeData?.ingredients || []), ...(entry.recipeData?.outputs || [])].some(line => line.itemId === previousItem.id)) ||
       (entry.type === 'quest' && (entry.questData?.rewardItems || []).some(reward => reward.itemId === previousItem.id))
-    );
+    ));
     if (referencedItem && (updated.type !== 'item' || updated.projectId !== previousItem.projectId)) {
-      return sendError(res, 409, 'Este item está sendo usado em loot, receita ou recompensa de missão. Remova os vínculos antes de mudar seu tipo ou projeto.');
+      return sendError(res, 409, 'Este item possui estoque ou está vinculado a loot, receita ou recompensa de missão. Zere o estoque e remova os vínculos antes de mudar seu tipo ou projeto.');
     }
     const referencedSkill = previousItem.type === 'skill' && (
       store.gameContent.some(entry => entry.type === 'recipe' && entry.recipeData?.requiredSkillId === previousItem.id) ||
@@ -3519,11 +3520,14 @@ async function handleApi(req, res, url) {
     const index = store.gameContent.findIndex(item => item.id === gameContentMatch[1]);
     if (index < 0) return sendError(res, 404, 'Item de jogo não encontrado.');
     const item = store.gameContent[index];
-    if (item.type === 'item' && store.gameContent.some(entry =>
-      (entry.type === 'enemy' && (entry.enemyData?.lootDrops || []).some(drop => drop.itemId === item.id)) ||
-      (entry.type === 'recipe' && [...(entry.recipeData?.ingredients || []), ...(entry.recipeData?.outputs || [])].some(line => line.itemId === item.id)) ||
-      (entry.type === 'quest' && (entry.questData?.rewardItems || []).some(reward => reward.itemId === item.id))
-    )) return sendError(res, 409, 'Este item está vinculado ao loot, a uma receita ou à recompensa de uma missão. Edite os vínculos antes de excluí-lo.');
+    if (item.type === 'item' && (
+      Number(store.projectInventories?.[item.projectId]?.[item.id] || 0) > 0 ||
+      store.gameContent.some(entry =>
+        (entry.type === 'enemy' && (entry.enemyData?.lootDrops || []).some(drop => drop.itemId === item.id)) ||
+        (entry.type === 'recipe' && [...(entry.recipeData?.ingredients || []), ...(entry.recipeData?.outputs || [])].some(line => line.itemId === item.id)) ||
+        (entry.type === 'quest' && (entry.questData?.rewardItems || []).some(reward => reward.itemId === item.id))
+      )
+    )) return sendError(res, 409, 'Este item possui estoque ou está vinculado a loot, receita ou recompensa de missão. Zere o estoque e remova os vínculos antes de excluí-lo.');
     if (item.type === 'skill' && (store.gameContent.some(entry => entry.type === 'recipe' && entry.recipeData?.requiredSkillId === item.id) || (store.projectProfiles[item.projectId]?.skillIds || []).includes(item.id))) {
       return sendError(res, 409, 'Esta habilidade é exigida por receita ou está aprendida em um perfil. Remova os vínculos antes de excluí-la.');
     }
