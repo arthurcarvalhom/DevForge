@@ -1,63 +1,67 @@
-# Equipe de agentes do DevForge
+# Equipe de agentes especializados do DevForge
 
-O projeto inclui agentes especializados para o Codex. Eles não são modelos instalados no PC: são subagentes coordenados pelo Codex, com contexto e instruções próprios. No modo This computer, comandos de teste e acesso a arquivos locais são executados no ambiente local. Subagentes consomem mais uso/tokens que uma única sessão; quatro agentes simultâneos são o limite configurado aqui.
+O repositório contém perfis de agentes para o Codex. Eles são subagentes de revisão e execução do Codex, não processos autônomos que ficam rodando em segundo plano. Para executá-los, abra o repositório no Codex (aplicativo ou CLI) com suporte a subagentes habilitado. O plano gratuito do ChatGPT, por si só, não ativa esses perfis dentro desta conversa.
 
-## Instalação
+## Setores disponíveis
 
-1. Instale ou abra o aplicativo Codex para Windows ou use o Codex CLI.
-2. Abra como projeto a pasta local do repositório DevForge.
-3. Atualize o repositório com git pull para receber AGENTS.md e .codex/agents/.
-4. Inicie uma sessão no projeto. O Codex lê as instruções do projeto e disponibiliza os agentes personalizados.
-5. Use o modo This computer para o Codex acessar os arquivos locais e executar testes que dependem de OpenCV/ComfyUI.
-
-No Windows, o aplicativo pode ser instalado pela Microsoft Store. Em PowerShell, se winget estiver disponível:
-
-~~~powershell
-winget install --id 9PLM9XGG6VKS -s msstore
-~~~
-
-Em Windows 10, mantenha o sistema atualizado. A documentação atual classifica Windows 10 recente como suporte best-effort; Windows 11 é a plataforma recomendada para o sandbox nativo.
-
-## Agentes incluídos
-
-| Agente | Função | Permissão de trabalho esperada |
+| Agente | Setor | Responsabilidade |
 |---|---|---|
-| mask_diagnostician | Mede máscara binária, transparência e defeitos na imagem | Somente leitura |
-| comfyui_auditor | Rastreia RGB, MASK e ALPHA no workflow ComfyUI | Somente leitura |
-| opencv_test_engineer | Cria e executa testes de máscara em tests/ | Só altera testes quando autorizado |
-| regression_guard | Revisa diff, luvas e invariantes | Somente leitura |
-| fix_worker | Implementa uma correção aprovada pelo coordenador | Único escritor do código de produção |
+| backend_reviewer | Backend | APIs, servidor, persistência, arquivos e processos |
+| frontend_reviewer | Frontend | Interface, estados, eventos, acessibilidade e responsividade |
+| bug_hunter | Bugs | Reprodução ponta a ponta e causa raiz |
+| image_pipeline_reviewer | Imagens | Geração 2D, prompts, máscaras, transparência e ComfyUI |
+| three_d_reviewer | 3D | TripoSR, Modelado, malhas, materiais e GLB/glTF |
+| security_reviewer | Segurança | Entradas, rede, uploads, processos e dependências |
+| integration_reviewer | Integrações | DevForge, ATLAS/Ollama, ComfyUI e ferramentas |
+| architecture_reviewer | Arquitetura | Módulos, dependências, acoplamento e evolução |
+| qa_reviewer | QA | Testes funcionais, cobertura e release |
+| opencv_test_engineer | Testes de imagem | Testes determinísticos de máscara e alpha |
+| mask_diagnostician | Diagnóstico de máscara | Medições de RGB, máscara e canal alfa |
+| comfyui_auditor | Workflow | Fluxo de nós e conexões RGB/MASK/ALPHA |
+| regression_guard | Regressões | Invariantes e comparação de mudanças |
+| fix_worker | Implementação | Correção localizada aprovada pelo coordenador |
 
-O agente principal coordena os quatro diagnósticos em paralelo, recolhe evidências e só depois delega uma correção ao fix_worker. Assim, vários agentes não alteram simultaneamente o mesmo arquivo.
+## Como os agentes trabalham em conjunto
 
-## Prompt de uso — defeito de transparência na espada
+- O Codex suporta no máximo quatro subagentes simultâneos nesta configuração.
+- Em auditorias gerais, os setores são chamados em rodadas de até quatro, sem tentar iniciar todos de uma vez.
+- Cada revisor retorna achados com gravidade, arquivo/linhas, evidência, reprodução e recomendação.
+- O coordenador compara os relatórios, resolve divergências e define o escopo da correção.
+- Revisores são somente leitura. O fix_worker é o único autorizado a alterar código de produção durante a tarefa.
+- QA e regression_guard revisam a correção depois da implementação.
+- Não há commit ou publicação automática; o resultado deve ser apresentado antes.
 
-Cole este pedido no Codex quando abrir o DevForge:
+## Instalação e ativação
 
-~~~text
-Investigue o problema restante de transparência na espada usando os subagentes do projeto.
-Primeiro, não altere nenhum arquivo de produção.
-Em paralelo, peça:
-1. mask_diagnostician para medir o RGB e o canal alfa do PNG mais recente;
-2. comfyui_auditor para rastrear RGB/MASK/ALPHA de LoadImage até SaveImage;
-3. opencv_test_engineer para criar testes determinísticos de microporos, riscos e cabo escuro;
-4. regression_guard para comparar a versão atual com a anterior e proteger as luvas.
+1. Atualize o DevForge com `git pull`.
+2. Abra a pasta do repositório no Codex para Windows ou Codex CLI.
+3. Inicie uma sessão no projeto. O Codex lê `AGENTS.md` e os perfis em `.codex/agents/`.
+4. Peça uma auditoria por setor ou uma auditoria geral; o coordenador deve seguir o fluxo descrito em `AGENTS.md`.
+5. Para testes que dependem do ComfyUI, OpenCV ou arquivos locais, use o ambiente local e não substitua evidências reais por testes sintéticos.
 
-Use a última imagem gerada que está na pasta local ComfyUI-DirectML/ComfyUI/output/DevForge, sem copiar o arquivo para o Git.
-Aguarde todos os relatórios e compare as evidências.
-Somente depois, delegue uma correção localizada ao fix_worker.
-Não altere o prompt ou os parâmetros de geração: o defeito relatado é a transparência residual.
-Execute os testes, revise o diff, confirme as luvas inalteradas e não publique/commite antes de me mostrar os resultados.
-Se a última imagem não estiver disponível, identifique o arquivo exato que falta e pare sem improvisar.
-~~~
+## Prompt de auditoria geral
 
-## Como inspecionar os agentes
+```text
+Faça uma auditoria geral do DevForge usando os agentes especializados do projeto.
+Revise backend, frontend, bugs, imagens/ComfyUI, 3D, segurança, integrações, arquitetura e QA.
+Execute em rodadas de no máximo quatro revisores simultâneos. Todos os revisores devem ser somente leitura.
+Consolide achados duplicados e classifique cada um como confirmado ou hipótese, com gravidade, arquivo/linhas e reprodução.
+Não altere arquivos até apresentar o diagnóstico consolidado. Depois proponha um plano pequeno, com testes e riscos.
+Não faça commit ou publicação sem autorização.
+```
 
-- /subagents abre a lista de subagentes da sessão.
-- /review pede uma revisão independente das mudanças.
-- Peça ao coordenador para esperar todos os relatórios antes de implementar.
-- Mantenha o repositório limpo e faça um commit de segurança antes de uma correção grande.
+## Prompt para corrigir um defeito
 
-## Limitação importante
+```text
+Investigue o defeito com os especialistas relacionados. Primeiro, somente leitura.
+Aguarde os relatórios, compare evidências e peça ao QA um teste reproduzível.
+Só depois delegue uma correção localizada ao fix_worker.
+Execute testes, peça revisão independente do diff e informe claramente o que não foi possível testar.
+Não faça commit ou publicação antes de apresentar os resultados.
+```
 
-Os agentes não garantem uma imagem perfeita automaticamente. Eles melhoram a investigação, criam testes e verificam regressões. A confirmação final ainda precisa usar o PNG real produzido pelo ComfyUI e inspecionar seu canal alfa, não apenas a aparência do preview.
+## Limitações reais
+
+Os perfis não ficam trabalhando continuamente em segundo plano e não são modelos independentes instalados no computador. São instruções para subagentes executados pelo Codex quando uma sessão os delega. No ChatGPT desta conversa, posso assumir e executar as perspectivas de cada setor em sequência, mas não afirmar que subagentes independentes foram iniciados. O uso do Codex pode consumir limites próprios de uso.
+
+A auditoria não garante perfeição automática. A geração real precisa ser validada com os arquivos reais do ComfyUI; testes sintéticos não comprovam qualidade visual nem compatibilidade de hardware.
