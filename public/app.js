@@ -1063,7 +1063,7 @@ function renderDialogueEditor(raw = null) {
     catch { source = {}; }
   }
   const data = normalizeDialogueEditorData(source);
-  $('#content-dialogue-participants').value = data.participants.join('\\n');
+  $('#content-dialogue-participants').value = data.participants.join('\n');
   $('#content-dialogue-start').innerHTML = data.nodes.map(node =>
     '<option value="' + escapeHtml(node.id) + '">' + escapeHtml(node.id) + ' · ' + escapeHtml(node.speaker || 'Sem personagem') + '</option>'
   ).join('');
