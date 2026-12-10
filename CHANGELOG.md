@@ -1,3 +1,11 @@
+# 0.5.64 — 10/12/2026
+
+- O Game Content Studio agora possui registros de Lore / História para mundos, locais, facções, personagens, eventos históricos, artefatos, criaturas e lendas.
+- Cada entrada organiza resumo, texto completo, referências relacionadas e etiquetas, com limites e validação no servidor.
+- O ATLAS sugere entradas em prévia revisável; o gerador local cria um emblema 2D isolado, sem reconstrução 3D.
+- A busca do catálogo encontra termos do texto, referências e etiquetas; o CSV geral exporta os campos de lore.
+- Entradas de lore não recebem vínculo 3D e permanecem fora do preset Unreal até a fase final.
+
 # 0.5.63 — 10/12/2026
 
 - O Game Content Studio agora cadastra missões principais, secundárias, diárias, semanais, contratos, eventos e tutoriais.
