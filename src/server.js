@@ -185,11 +185,13 @@ function safeFolderSegment(value) {
   return safe.slice(0, 80) || 'Sem nome';
 }
 
-const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras' };
+const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens' };
 const GAME_CONTENT_FOLDER_SUBTYPES = {
   sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados',
   spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais',
-  gloves: 'Luvas', legs: 'Calças', boots: 'Botas', shield: 'Escudos', other: 'Outros'
+  gloves: 'Luvas', legs: 'Calças', boots: 'Botas', shield: 'Escudos',
+  playable: 'Jogáveis', npc: 'NPCs', companion: 'Companheiros', merchant: 'Comerciantes', villager: 'Habitantes',
+  other: 'Outros'
 };
 
 
@@ -288,7 +290,13 @@ function gameContentFolderPath(type, subtype, name) {
 
 const GAME_CONTENT_SUBTYPES = {
   weapon: ['sword', 'greatsword', 'daggers', 'bow', 'staff', 'spear', 'axe', 'mace', 'other'],
-  armor: ['helmet', 'chest', 'gloves', 'legs', 'boots', 'shield', 'other']
+  armor: ['helmet', 'chest', 'gloves', 'legs', 'boots', 'shield', 'other'],
+  character: ['playable', 'npc', 'companion', 'merchant', 'villager', 'other']
+};
+const GAME_CONTENT_STAT_LIMITS = {
+  weapon: { damage: 100000, attackSpeed: 100, range: 100000, weight: 100000, criticalChance: 100 },
+  armor: { defense: 100000, weight: 100000, physicalResistance: 100, magicResistance: 100 },
+  character: { health: 100000, stamina: 100000, strength: 9999, dexterity: 9999, intelligence: 9999, defense: 100000, movementSpeed: 100 }
 };
 const GAME_CONTENT_RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
 const GAME_CONTENT_MODEL_EXTENSIONS = new Set(['glb', 'gltf', 'fbx', 'obj', 'stl', 'dae', 'blend', 'usd', 'usdz']);
@@ -300,7 +308,7 @@ function buildGameContentRecord(body, store, existing = null) {
   }
   const type = cleanText(body.type ?? existing?.type, 20);
   if (!Object.hasOwn(GAME_CONTENT_SUBTYPES, type)) {
-    throw Object.assign(new Error('Escolha se o item é uma arma ou armadura.'), { statusCode: 400 });
+    throw Object.assign(new Error('Escolha se o conteúdo é uma arma, armadura ou personagem.'), { statusCode: 400 });
   }
 
   const projectId = cleanText(body.projectId ?? existing?.projectId, 64);
@@ -313,7 +321,7 @@ function buildGameContentRecord(body, store, existing = null) {
 
   const subtype = cleanText(body.subtype ?? existing?.subtype, 30);
   if (!GAME_CONTENT_SUBTYPES[type].includes(subtype)) {
-    throw Object.assign(new Error('Escolha uma categoria de arma ou armadura válida.'), { statusCode: 400 });
+    throw Object.assign(new Error('Escolha uma categoria válida para o tipo de conteúdo selecionado.'), { statusCode: 400 });
   }
 
   const rarity = cleanText(body.rarity ?? existing?.rarity ?? 'common', 20);
@@ -359,9 +367,7 @@ function buildGameContentRecord(body, store, existing = null) {
     }
   }
 
-  const statLimits = type === 'weapon'
-    ? { damage: 100000, attackSpeed: 100, range: 100000, weight: 100000, criticalChance: 100 }
-    : { defense: 100000, weight: 100000, physicalResistance: 100, magicResistance: 100 };
+  const statLimits = GAME_CONTENT_STAT_LIMITS[type];
   const sourceStats = body.stats && typeof body.stats === 'object' && !Array.isArray(body.stats) ? body.stats : {};
   const stats = {};
   for (const [key, max] of Object.entries(statLimits)) {
@@ -484,6 +490,7 @@ function buildGameContentExportCsv(items) {
     'id', 'nome', 'tipo', 'categoria', 'raridade', 'descricao',
     'dano', 'velocidade_ataque', 'alcance', 'defesa', 'peso',
     'resistencia_fisica', 'resistencia_magica', 'chance_critica',
+    'vida_maxima', 'stamina_maxima', 'forca', 'destreza', 'inteligencia', 'velocidade_movimento',
     'nivel_requerido', 'forca_requerida', 'destreza_requerida', 'inteligencia_requerida',
     'materiais', 'cores', 'detalhes_visuais',
     'asset_modelo_id', 'asset_imagem_id', 'imagem_base_id',
@@ -497,6 +504,7 @@ function buildGameContentExportCsv(items) {
       item.id, item.name, item.type, item.subtype, item.rarity, item.description,
       stats.damage, stats.attackSpeed, stats.range, stats.defense, stats.weight,
       stats.physicalResistance, stats.magicResistance, stats.criticalChance,
+      stats.health, stats.stamina, stats.strength, stats.dexterity, stats.intelligence, stats.movementSpeed,
       requirements.level, requirements.strength, requirements.dexterity, requirements.intelligence,
       visual.materials, visual.colors, visual.details,
       item.linkedAssetId, item.linkedImageAssetId, item.generationBaseImageAssetId,
@@ -2242,7 +2250,8 @@ async function handleApi(req, res, url) {
       }
 
       const visual = item.visual || {};
-      const typeLabel = item.type === 'weapon' ? 'weapon' : 'armor piece';
+      const isCharacter = item.type === 'character';
+      const typeLabel = item.type === 'weapon' ? 'weapon' : (isCharacter ? 'character' : 'armor piece');
       const subtypeLabel = GAME_CONTENT_FOLDER_SUBTYPES[item.subtype] || item.subtype;
       const shape = GAME_CONTENT_REFERENCE_SHAPES[item.subtype] || GAME_CONTENT_REFERENCE_SHAPES.other;
       const referenceView = GAME_CONTENT_REFERENCE_VIEWS[item.subtype] || GAME_CONTENT_REFERENCE_VIEWS.other;
@@ -2300,6 +2309,23 @@ async function handleApi(req, res, url) {
       // must therefore appear first and fit inside a compact description.
       let localPrompt = detailedLocalPrompt;
       let negativePrompt = detailedNegativePrompt;
+
+      if (isCharacter) {
+        const characterDesignNotes = [
+          cleanText(visual.materials, 90), cleanText(visual.colors, 70),
+          cleanText(visual.details, 150), cleanText(item.description, 160), cleanText(extraPrompt, 120)
+        ].filter(Boolean).join('; ');
+        localPrompt = [
+          'Create ONE original high-quality fantasy video game character as a complete full-body 3D asset reference.',
+          'Show one single character standing upright in a neutral relaxed A-pose, facing the camera with only a slight three-quarter turn. Keep the head, torso, both arms, both hands, both legs and both feet fully visible; do not crop any body part.',
+          'Use believable human or fantasy-humanoid anatomy, natural body proportions, a clear readable silhouette, correctly connected limbs, hands with five fingers each, and feet planted on the same baseline.',
+          'Design clothing, armor, accessories and hairstyle to match the selected character category and written concept. Keep the character as the single main subject.',
+          'Character category: ' + subtypeLabel + '.', characterDesignNotes,
+          'Render as a realistic AAA game character with physically based materials, fine surface detail, restrained highlights, clear material separation and crafted details. Avoid a plastic or toy appearance.',
+          'Isolated single character, centered, full body with generous empty margins, plain uniform neutral-gray studio background, no scene, no props and no presentation board.'
+        ].filter(Boolean).join(' ');
+        negativePrompt = 'multiple characters, crowd, group, duplicate person, extra head, extra face, extra arms, extra legs, extra hands, missing limbs, fused limbs, disconnected body parts, malformed anatomy, missing fingers, more than five fingers, cropped head, cropped hands, cropped feet, cut off legs, floating body parts, action scene, dramatic pose, extreme perspective, dutch angle, close-up portrait, chibi, cartoon, anime, toy, plastic, low detail, blurry, paper, parchment, blueprint, poster, frame, border, text, logo, watermark, scenery, landscape, room, battlefield, furniture, pedestal, table, floor texture, strong cast shadow';
+      }
 
       if (item.subtype === 'sword') {
         const swordDesignNotes = [

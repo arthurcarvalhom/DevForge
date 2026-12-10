@@ -383,7 +383,72 @@ try {
   $restoredBackupSummary = Invoke-RestMethod -Uri ($baseUrl + '/api/backup/summary')
   Assert-True ([int]$restoredBackupSummary.summary.storageFileCount -eq 5) 'A restauração não recuperou todos os cinco arquivos armazenados.'
 
-  Write-Host 'PASS: duplicação independente do Game Content, restauração de backup, rejeição de ZIP adulterado, metadados PNG/GLB, SHA-256, integridade, ZIP, CSV, binários, vínculos e histórico validados.'
+  $characterObject = @{
+    projectId = $projectId
+    type = 'character'
+    subtype = 'playable'
+    name = 'Guardião da Aurora'
+    description = 'Personagem jogável de teste.'
+    rarity = 'epic'
+    stats = @{ health = 1250; stamina = 220; strength = 52; dexterity = 38; intelligence = 41; defense = 65; movementSpeed = 1.15 }
+    visual = @{ materials = 'Couro e aço'; colors = 'Azul e prata'; details = 'Manto curto e armadura leve.' }
+    requirements = @{ level = $null; strength = $null; dexterity = $null; intelligence = $null }
+  }
+  $characterJson = $characterObject | ConvertTo-Json -Depth 8 -Compress
+  $characterResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $characterJson
+  Assert-True ($characterResult.item.type -eq 'character') 'A API não aceitou o tipo Personagem.'
+  Assert-True ($characterResult.item.subtype -eq 'playable') 'A API não preservou a categoria do personagem.'
+  Assert-True ($characterResult.item.folderPath -like 'Itens do Jogo/Personagens/Jogáveis/*') 'O personagem não recebeu uma pasta própria da categoria.'
+  Assert-True ([int]$characterResult.item.stats.health -eq 1250) 'A vida máxima do personagem não foi salva.'
+  Assert-True ([int]$characterResult.item.stats.stamina -eq 220) 'A stamina máxima do personagem não foi salva.'
+  Assert-True ([int]$characterResult.item.stats.strength -eq 52) 'A força do personagem não foi salva.'
+  Assert-True ([int]$characterResult.item.stats.dexterity -eq 38) 'A destreza do personagem não foi salva.'
+  Assert-True ([int]$characterResult.item.stats.intelligence -eq 41) 'A inteligência do personagem não foi salva.'
+  Assert-True ([int]$characterResult.item.stats.defense -eq 65) 'A defesa do personagem não foi salva.'
+  Assert-True ([double]$characterResult.item.stats.movementSpeed -eq 1.15) 'A velocidade de movimento do personagem não foi salva.'
+
+  $invalidCharacter = $characterObject.Clone()
+  $invalidCharacter.name = 'Personagem com atributo inválido'
+  $invalidCharacter.stats = @{ health = 100001 }
+  $invalidCharacterJson = $invalidCharacter | ConvertTo-Json -Depth 8 -Compress
+  $invalidCharacterRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body $invalidCharacterJson -ErrorAction Stop | Out-Null
+  } catch {
+    $invalidCharacterRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'A vida máxima acima do limite deveria retornar HTTP 400.'
+  }
+  Assert-True $invalidCharacterRejected 'A API aceitou um atributo de personagem acima do limite.'
+
+  $characterExportZip = Join-Path $testRoot 'character-export.zip'
+  Invoke-WebRequest -UseBasicParsing -Uri ($baseUrl + '/api/projects/' + $projectId + '/export') -OutFile $characterExportZip | Out-Null
+  $characterExportFolder = Join-Path $testRoot 'character-export'
+  [System.IO.Compression.ZipFile]::ExtractToDirectory($characterExportZip, $characterExportFolder)
+  $characterCsvRows = @(Import-Csv -Path (Join-Path $characterExportFolder 'game-content.csv') -Delimiter ';' -Encoding utf8)
+  $characterCsvRow = @($characterCsvRows | Where-Object { $_.id -eq $characterResult.item.id })[0]
+  Assert-True ([bool]$characterCsvRow) 'A exportação CSV não incluiu o personagem.'
+  Assert-True ($characterCsvRow.tipo -eq 'character') 'O CSV não identificou o tipo do conteúdo como character.'
+  Assert-True ([int]$characterCsvRow.vida_maxima -eq 1250) 'O CSV não exportou a vida máxima do personagem.'
+  Assert-True ([int]$characterCsvRow.stamina_maxima -eq 220) 'O CSV não exportou a stamina máxima do personagem.'
+  Assert-True ([int]$characterCsvRow.forca -eq 52) 'O CSV não exportou a força do personagem.'
+  Assert-True ([int]$characterCsvRow.destreza -eq 38) 'O CSV não exportou a destreza do personagem.'
+  Assert-True ([int]$characterCsvRow.inteligencia -eq 41) 'O CSV não exportou a inteligência do personagem.'
+  Assert-True ([double]$characterCsvRow.velocidade_movimento -eq 1.15) 'O CSV não exportou a velocidade de movimento do personagem.'
+
+  $characterDuplicate = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content/' + $characterResult.item.id + '/duplicate')
+  Assert-True ($characterDuplicate.item.type -eq 'character') 'A duplicação não preservou o tipo Personagem.'
+  Assert-True ([int]$characterDuplicate.item.stats.health -eq 1250) 'A duplicação não preservou os atributos do personagem.'
+  $characterCloneUpdate = @{ stats = @{ health = 999 } } | ConvertTo-Json -Depth 5 -Compress
+  Invoke-RestMethod -Method Patch -Uri ($baseUrl + '/api/game-content/' + $characterDuplicate.item.id) -ContentType 'application/json' -Body $characterCloneUpdate | Out-Null
+  $characterItemsAfterEdit = Invoke-RestMethod -Uri ($baseUrl + '/api/game-content')
+  $originalCharacterAfterEdit = @($characterItemsAfterEdit.items | Where-Object { $_.id -eq $characterResult.item.id })[0]
+  $characterCloneAfterEdit = @($characterItemsAfterEdit.items | Where-Object { $_.id -eq $characterDuplicate.item.id })[0]
+  Assert-True ([int]$originalCharacterAfterEdit.stats.health -eq 1250) 'Editar a cópia alterou a vida do personagem original.'
+  Assert-True ([int]$characterCloneAfterEdit.stats.health -eq 999) 'A vida da cópia do personagem não foi atualizada.'
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $characterDuplicate.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $characterResult.item.id) | Out-Null
+
+  Write-Host 'PASS: personagens, atributos próprios, limites, CSV, duplicação independente, restauração de backup, rejeição de ZIP adulterado, metadados PNG/GLB, SHA-256, integridade, ZIP, binários, vínculos e histórico validados.'
 } finally {
   if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
   $env:HOST = $oldHost

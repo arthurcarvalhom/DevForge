@@ -43,9 +43,10 @@ Empresas maiores entram como público futuro, depois que projetos, permissões, 
 ### 3. Game Content Studio — segundo módulo
 
 - Itens, armas, armaduras e equipamentos.
-- Personagens, atributos e classes.
+- Personagens jogáveis e NPCs, com atributos-base; primeira etapa implementada no Game Content Studio 0.5.60.
+- Companheiros, comerciantes e habitantes como categorias iniciais de personagem; classes avançadas permanecem planejadas.
 - Habilidades e efeitos.
-- Inimigos e criaturas.
+- Inimigos e criaturas (próxima expansão do catálogo).
 - Missões, diálogos e lore.
 - Raridades, tabelas de loot e receitas.
 - Referências cruzadas com assets do Asset Manager.

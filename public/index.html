@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101218" />
-  <meta name="devforge-version" content="0.5.59" />
+  <meta name="devforge-version" content="0.5.60" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.59" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.59-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.60" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.60-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -32,7 +32,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.59</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.60</span></div>
       </div>
     </aside>
 
@@ -107,7 +107,7 @@
 
       <section class="view" id="view-content">
         <div class="page-heading compact-heading">
-          <div><div class="eyebrow">DADOS DO JOGO</div><h1>Game Content Studio</h1><p>Cadastre armas e armaduras com atributos de gameplay separados dos arquivos 3D.</p></div>
+          <div><div class="eyebrow">DADOS DO JOGO</div><h1>Game Content Studio</h1><p>Cadastre armas, armaduras e personagens com atributos de gameplay separados dos arquivos 3D.</p></div>
           <button class="button button-primary" id="game-content-new">＋ Novo item</button>
         </div>
 
@@ -136,12 +136,12 @@
         <div class="toolbar content-toolbar">
           <label class="search-box"><span>⌕</span><input type="search" id="game-content-search" placeholder="Buscar por nome, descrição ou tipo..." /></label>
           <select id="game-content-project-filter" aria-label="Filtrar conteúdo por projeto"><option value="">Todos os projetos</option></select>
-          <select id="game-content-type-filter" aria-label="Filtrar por tipo de conteúdo"><option value="">Armas e armaduras</option><option value="weapon">Armas</option><option value="armor">Armaduras</option></select>
+          <select id="game-content-type-filter" aria-label="Filtrar por tipo de conteúdo"><option value="">Armas, armaduras e personagens</option><option value="weapon">Armas</option><option value="armor">Armaduras</option><option value="character">Personagens</option></select>
           <select id="game-content-folder-filter" aria-label="Filtrar por pasta"><option value="">Todas as pastas</option></select>
         </div>
         <p class="asset-results-count" id="game-content-count" aria-live="polite">0 itens</p>
         <div class="content-grid" id="game-content-grid"></div>
-        <div class="empty-state hidden" id="game-content-empty"><div class="empty-art">⚔</div><h3 id="game-content-empty-title">Seu catálogo ainda está vazio</h3><p id="game-content-empty-text">Cadastre sua primeira arma ou armadura para começar a estruturar o conteúdo do jogo.</p><button class="button button-primary" type="button" id="game-content-empty-new">Cadastrar primeiro item</button></div>
+        <div class="empty-state hidden" id="game-content-empty"><div class="empty-art">⚔</div><h3 id="game-content-empty-title">Seu catálogo ainda está vazio</h3><p id="game-content-empty-text">Cadastre sua primeira arma, armadura ou personagem para começar a estruturar o conteúdo do jogo.</p><button class="button button-primary" type="button" id="game-content-empty-new">Cadastrar primeiro item</button></div>
       </section>
 
 
@@ -238,7 +238,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.5.59</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.5.60</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -303,7 +303,7 @@
       </div>
       <label class="field-label">Projeto<select id="game-content-project" required></select></label>
       <div class="content-form-row">
-        <label class="field-label">Tipo<select id="game-content-type"><option value="weapon">Arma</option><option value="armor">Armadura</option></select></label>
+        <label class="field-label">Tipo<select id="game-content-type"><option value="weapon">Arma</option><option value="armor">Armadura</option><option value="character">Personagem</option></select></label>
         <label class="field-label">Categoria<select id="game-content-subtype"></select></label>
       </div>
       <div class="content-form-row">
@@ -314,7 +314,7 @@
       <details class="content-ai-generator" id="game-content-ai-panel">
         <summary><span class="content-ai-summary-main"><strong>✧ Criar rascunho com IA</strong><small>Gere uma ficha inicial e revise antes de salvar</small></span><span class="content-ai-summary-toggle">Abrir ＋</span></summary>
         <div class="content-ai-generator-body">
-          <label class="field-label">Descreva o equipamento <span class="optional">(opcional para ideia aleatória)</span><textarea id="game-content-ai-prompt" rows="3" maxlength="700" placeholder="Ex.: Uma espada longa de aço escurecido, rápida, com aparência antiga e detalhes discretos..."></textarea></label>
+          <label class="field-label">Descreva o conteúdo <span class="optional">(opcional para ideia aleatória)</span><textarea id="game-content-ai-prompt" rows="3" maxlength="700" placeholder="Ex.: Um personagem viajante, com armadura de couro, personalidade reservada e boa agilidade..."></textarea></label>
           <div class="content-ai-actions">
             <div class="content-ai-buttons">
               <button class="button button-secondary" id="game-content-ai-generate" type="button">Gerar sugestão</button>
@@ -327,7 +327,7 @@
         </div>
       </details>
       <section class="content-stat-fields">
-        <div class="detail-section-heading"><strong>Detalhes visuais</strong><span>Aparência do equipamento</span></div>
+        <div class="detail-section-heading"><strong>Detalhes visuais</strong><span>Aparência do conteúdo</span></div>
         <div class="content-form-grid">
           <label class="field-label">Materiais <span class="optional">(opcional)</span><input id="game-content-visual-materials" maxlength="180" placeholder="Ex.: aço escurecido, couro, madeira" /></label>
           <label class="field-label">Cores <span class="optional">(opcional)</span><input id="game-content-visual-colors" maxlength="180" placeholder="Ex.: preto, prata envelhecida, vermelho" /></label>
@@ -347,7 +347,7 @@
       <label class="field-label">Modelo 3D do Asset Manager <span class="optional">(opcional)</span><select id="game-content-model"><option value="">Sem modelo 3D associado</option></select></label>
       <p class="content-model-help">Escolha um arquivo 3D já enviado para este mesmo projeto. O DevForge apenas cria uma referência; não duplica o arquivo.</p>
       <label class="field-label">Imagem de referência <span class="optional">(opcional)</span><select id="game-content-image"><option value="">Sem imagem de referência</option></select></label>
-      <p class="content-model-help">A imagem aparece no card da arma ou armadura. Você também pode enviá-la diretamente aqui:</p>
+      <p class="content-model-help">A imagem aparece no card do conteúdo. Você também pode enviá-la diretamente aqui:</p>
       <label class="field-label">Escolher arquivo de imagem<input id="game-content-image-file" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.svg,image/png,image/jpeg,image/webp,image/gif,image/svg+xml" /></label>
       <button class="button button-secondary button-wide" id="game-content-upload-image" type="button">Enviar imagem e associar</button>
       <small class="content-image-upload-status" id="game-content-image-upload-status">Escolha uma imagem para adicioná-la à pasta deste item. Máximo: 10 MB.</small>
@@ -368,6 +368,18 @@
           <label class="field-label">Peso<input id="content-armor-weight" type="number" min="0" max="100000" step="0.1" value="0" /></label>
           <label class="field-label">Resistência física (%)<input id="content-physical-resistance" type="number" min="0" max="100" step="0.1" value="0" /></label>
           <label class="field-label">Resistência mágica (%)<input id="content-magic-resistance" type="number" min="0" max="100" step="0.1" value="0" /></label>
+        </div>
+      </section>
+      <section id="character-stat-fields" class="content-stat-fields hidden">
+        <div class="detail-section-heading"><strong>Atributos do personagem</strong><span>Valores iniciais de gameplay</span></div>
+        <div class="content-form-grid">
+          <label class="field-label">Vida máxima<input id="content-character-health" type="number" min="0" max="100000" step="1" value="100" /></label>
+          <label class="field-label">Stamina máxima<input id="content-character-stamina" type="number" min="0" max="100000" step="1" value="100" /></label>
+          <label class="field-label">Força<input id="content-character-strength" type="number" min="0" max="9999" step="1" value="10" /></label>
+          <label class="field-label">Destreza<input id="content-character-dexterity" type="number" min="0" max="9999" step="1" value="10" /></label>
+          <label class="field-label">Inteligência<input id="content-character-intelligence" type="number" min="0" max="9999" step="1" value="10" /></label>
+          <label class="field-label">Defesa<input id="content-character-defense" type="number" min="0" max="100000" step="0.1" value="0" /></label>
+          <label class="field-label">Velocidade de movimento<input id="content-character-speed" type="number" min="0" max="100" step="0.01" value="1" /></label>
         </div>
       </section>
       <p class="content-form-note">O modelo 3D é uma referência ao arquivo do Asset Manager. A exportação estruturada para Unreal Engine e Unity será adicionada em uma etapa futura.</p>
@@ -397,7 +409,7 @@
       </div>
       <section class="content-reference-generator">
         <div class="content-reference-generator-heading">
-          <div><strong>Criar imagem de referência isolada</strong><small>Gera somente o equipamento, remove automaticamente o fundo e salva PNG transparente para a reconstrução 3D.</small></div>
+          <div><strong>Criar imagem de referência isolada</strong><small>Gera uma referência visual do conteúdo, remove automaticamente o fundo e salva PNG transparente para a reconstrução 3D.</small></div>
           <span class="content-reference-provider" id="game-content-reference-provider">Verificando serviço...</span>
         </div>
         <div class="field-label">Gerador <span class="content-reference-provider" id="game-content-reference-provider">ComfyUI local — RX 580</span></div>
@@ -453,6 +465,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.59-ui" defer></script>
+  <script src="/app.js?v=0.5.60-ui" defer></script>
 </body>
 </html>
