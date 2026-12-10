@@ -1139,7 +1139,7 @@ try {
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $loreResult.item.id) | Out-Null
 
 
-  Write-Host 'PASS: personagens, inimigos, habilidades/efeitos, missões, itens, receitas e inventário; fabricação consome e produz materiais, bloqueia estoque insuficiente, mantém histórico, CSV, duplicação, preset Unreal, backups e integridade validados.'
+  Write-Host 'PASS: personagens, inimigos, habilidades/efeitos, missões, itens, receitas, inventário, diálogos e lore; fabricação, persistência narrativa parcial, validação de limites, CSV, duplicação, preset Unreal, backups e integridade validados.'
 } finally {
   if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
   $env:HOST = $oldHost
