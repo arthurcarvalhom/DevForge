@@ -21,6 +21,7 @@ const STORAGE_DIR = process.env.DEVFORGE_STORAGE_DIR
   ? path.resolve(process.env.DEVFORGE_STORAGE_DIR)
   : path.join(ROOT, 'storage', 'uploads');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
+const STORE_REVISION = Symbol('storeRevision');
 
 loadEnv(path.join(ROOT, '.env'));
 
@@ -112,7 +113,7 @@ async function readStore() {
   try {
     const raw = await fsp.readFile(DB_FILE, 'utf8');
     const parsed = JSON.parse(raw);
-    return {
+    const store = {
       projects: Array.isArray(parsed.projects) ? parsed.projects : [],
       assets: Array.isArray(parsed.assets) ? parsed.assets : [],
       gameContent: Array.isArray(parsed.gameContent) ? parsed.gameContent : [],
@@ -123,6 +124,8 @@ async function readStore() {
             .slice(-40))
         : {}
     };
+    Object.defineProperty(store, STORE_REVISION, { value: raw, writable: true });
+    return store;
   } catch (error) {
     console.error('Não foi possível ler data/db.json:', error.message);
     throw new Error('O arquivo de dados está inválido. Faça uma cópia de segurança e verifique data/db.json.');
@@ -130,7 +133,8 @@ async function readStore() {
 }
 
 async function writeStore(store) {
-  await writeJsonAtomically(DB_FILE, store);
+  const savedContent = await writeJsonAtomically(DB_FILE, store, { expectedContent: store[STORE_REVISION] });
+  store[STORE_REVISION] = savedContent;
 }
 
 function sendJson(res, statusCode, payload) {
