@@ -27,7 +27,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
 const MAX_PROJECT_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
-const APP_VERSION = '0.5.55';
+const APP_VERSION = '0.5.56';
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'atlas').toLowerCase();
 const ATLAS_BASE_URL = (process.env.ATLAS_BASE_URL || 'http://127.0.0.1:3210').replace(/\/+$/, '');
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -1131,6 +1131,12 @@ async function generateImageWithComfyUI(prompt, negativePrompt, itemName, itemSu
   throw Object.assign(new Error('A geração local ultrapassou o limite de tempo. Aumente COMFYUI_GENERATION_TIMEOUT_MS ou tente novamente.'), { statusCode: 504 });
 }
 
+async function hashFileSha256(filePath) {
+  const hash = createHash('sha256');
+  for await (const chunk of fs.createReadStream(filePath)) hash.update(chunk);
+  return hash.digest('hex');
+}
+
 async function saveStreamToStorage(req, storageName) {
   const target = path.join(STORAGE_DIR, storageName);
   let size = 0;
@@ -1184,6 +1190,43 @@ async function handleApi(req, res, url) {
   if (pathname === '/api/health' && req.method === 'GET') {
     return sendJson(res, 200, { name: 'DevForge', version: APP_VERSION, mode: 'local', timestamp: new Date().toISOString() });
   }
+  if (pathname === '/api/backup/summary' && req.method === 'GET') {
+    const store = await readStore();
+    let databaseBytes = 0;
+    try { databaseBytes = (await fsp.stat(DB_FILE)).size; }
+    catch { return sendError(res, 500, 'O banco local não está disponível para backup.'); }
+    let storageFileCount = 0;
+    let storageBytes = 0;
+    try {
+      const entries = await fsp.readdir(STORAGE_DIR, { withFileTypes: true });
+      for (const entry of entries) {
+        if (!entry.isFile()) continue;
+        const stat = await fsp.stat(path.join(STORAGE_DIR, entry.name));
+        if (!stat.isFile()) continue;
+        storageFileCount += 1;
+        storageBytes += stat.size;
+      }
+    } catch (error) {
+      console.error('Não foi possível calcular o tamanho do backup:', error.message);
+      return sendError(res, 500, 'Não foi possível consultar o armazenamento local.');
+    }
+    const totalBytes = databaseBytes + storageBytes;
+    return sendJson(res, 200, {
+      summary: {
+        projectCount: store.projects.length,
+        assetCount: store.assets.length,
+        gameContentCount: store.gameContent.length,
+        storageFileCount,
+        databaseBytes,
+        storageBytes,
+        totalBytes,
+        maxBytes: MAX_PROJECT_EXPORT_BYTES,
+        withinLimit: totalBytes <= MAX_PROJECT_EXPORT_BYTES,
+        supported: process.platform === 'win32'
+      }
+    });
+  }
+
 
   if (pathname === '/api/projects' && req.method === 'GET') {
     const store = await readStore();
@@ -1428,6 +1471,157 @@ async function handleApi(req, res, url) {
     } finally {
       await fsp.rm(temporaryDirectory, { recursive: true, force: true }).catch(error => {
         console.warn('Não foi possível remover os arquivos temporários da exportação:', error.message);
+      });
+    }
+  }
+
+
+  if (pathname === '/api/backup' && req.method === 'GET') {
+    if (process.platform !== 'win32') {
+      return sendError(res, 501, 'A geração do backup ZIP está preparada para o Windows nesta versão.');
+    }
+
+    const store = await readStore();
+    const temporaryDirectory = await fsp.mkdtemp(path.join(os.tmpdir(), 'DevForge-Backup-'));
+    try {
+      const backupDirectory = path.join(temporaryDirectory, 'backup');
+      const dataDirectory = path.join(backupDirectory, 'data');
+      const uploadDirectory = path.join(backupDirectory, 'storage', 'uploads');
+      await fsp.mkdir(dataDirectory, { recursive: true });
+      await fsp.mkdir(uploadDirectory, { recursive: true });
+
+      const files = [];
+      const databaseSourceStat = await fsp.stat(DB_FILE);
+      if (databaseSourceStat.size > MAX_PROJECT_EXPORT_BYTES) {
+        throw Object.assign(new Error('O banco local ultrapassa o limite de 2 GB para backup.'), { statusCode: 413 });
+      }
+      let totalSourceBytes = databaseSourceStat.size;
+      const databaseCopy = path.join(dataDirectory, 'db.json');
+      await fsp.copyFile(DB_FILE, databaseCopy);
+      const databaseStat = await fsp.stat(databaseCopy);
+      if (databaseStat.size !== databaseSourceStat.size) {
+        throw Object.assign(new Error('O banco local mudou durante a criação do backup.'), { statusCode: 409 });
+      }
+      files.push({
+        path: 'data/db.json',
+        size: databaseStat.size,
+        sha256: await hashFileSha256(databaseCopy)
+      });
+
+      const storageEntries = await fsp.readdir(STORAGE_DIR, { withFileTypes: true });
+      for (const entry of storageEntries) {
+        if (!entry.isFile()) continue;
+        const sourcePath = path.join(STORAGE_DIR, entry.name);
+        const sourceStat = await fsp.stat(sourcePath);
+        if (!sourceStat.isFile()) continue;
+        totalSourceBytes += sourceStat.size;
+        if (totalSourceBytes > MAX_PROJECT_EXPORT_BYTES) {
+          throw Object.assign(
+            new Error('O backup ultrapassaria o limite de 2 GB. Faça cópias separadas dos arquivos maiores ou reduza o armazenamento antes de tentar novamente.'),
+            { statusCode: 413 }
+          );
+        }
+        const destinationPath = path.join(uploadDirectory, entry.name);
+        await fsp.copyFile(sourcePath, destinationPath);
+        const copiedStat = await fsp.stat(destinationPath);
+        if (copiedStat.size !== sourceStat.size) {
+          throw Object.assign(new Error('Um arquivo mudou durante a criação do backup: ' + entry.name), { statusCode: 409 });
+        }
+        files.push({
+          path: 'storage/uploads/' + entry.name,
+          size: copiedStat.size,
+          sha256: await hashFileSha256(destinationPath)
+        });
+      }
+
+      if (totalSourceBytes > MAX_PROJECT_EXPORT_BYTES) {
+        throw Object.assign(new Error('O backup ultrapassaria o limite de 2 GB.'), { statusCode: 413 });
+      }
+
+      const createdAt = new Date().toISOString();
+      const backupManifest = {
+        format: 'devforge-full-workspace-backup',
+        schemaVersion: 1,
+        appVersion: APP_VERSION,
+        createdAt,
+        summary: {
+          projectCount: store.projects.length,
+          assetCount: store.assets.length,
+          gameContentCount: store.gameContent.length,
+          storageFileCount: files.length - 1,
+          databaseBytes: databaseStat.size,
+          storageBytes: totalSourceBytes - databaseStat.size,
+          totalBytes: totalSourceBytes
+        },
+        files
+      };
+      await fsp.writeFile(
+        path.join(backupDirectory, 'backup-manifest.json'),
+        JSON.stringify(backupManifest, null, 2),
+        'utf8'
+      );
+      await fsp.writeFile(
+        path.join(backupDirectory, 'README.txt'),
+        [
+          'DEVFORGE — BACKUP COMPLETO DO WORKSPACE',
+          '',
+          'data/db.json contém os projetos, assets, versões, metadados e Game Content.',
+          'storage/uploads/ contém todos os arquivos físicos do armazenamento, inclusive arquivos sem vínculo.',
+          'backup-manifest.json lista tamanho e SHA-256 de cada arquivo copiado.',
+          '',
+          'Este backup não inclui .env, modelos locais de IA, instalações do ComfyUI/ATLAS ou arquivos fora da pasta de armazenamento do DevForge.',
+          'Guarde este ZIP em outro disco ou local seguro. Não extraia os arquivos sobre uma instalação em execução.',
+          ''
+        ].join('\r\n'),
+        'utf8'
+      );
+
+      const timestamp = createdAt.replace(/[:.]/g, '-').replace('T', '_').replace('Z', '');
+      const archiveName = 'DevForge-Backup-' + timestamp + '.zip';
+      const archivePath = path.join(temporaryDirectory, archiveName);
+      const scriptPath = path.join(temporaryDirectory, 'create-backup.ps1');
+      const script = [
+        'param(',
+        '  [Parameter(Mandatory=$true)][string]$SourcePath,',
+        '  [Parameter(Mandatory=$true)][string]$DestinationPath',
+        ')',
+        '$ErrorActionPreference = "Stop"',
+        '$source = Join-Path -Path $SourcePath -ChildPath "*"',
+        'Compress-Archive -Path $source -DestinationPath $DestinationPath -CompressionLevel NoCompression -Force',
+        'if (-not (Test-Path -LiteralPath $DestinationPath)) { throw "Arquivo ZIP não foi criado." }'
+      ].join('\r\n');
+      await fsp.writeFile(scriptPath, script, 'utf8');
+
+      try {
+        await execFileAsync('powershell.exe', [
+          '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+          '-File', scriptPath,
+          '-SourcePath', backupDirectory,
+          '-DestinationPath', archivePath
+        ], {
+          cwd: temporaryDirectory,
+          windowsHide: true,
+          timeout: 300000,
+          maxBuffer: 2 * 1024 * 1024
+        });
+      } catch (error) {
+        console.error('Falha ao compactar backup DevForge:', error.message);
+        throw Object.assign(new Error('Não foi possível criar o backup ZIP. Verifique o espaço disponível em disco e tente novamente.'), { statusCode: 500 });
+      }
+
+      const archiveStat = await fsp.stat(archivePath);
+      res.writeHead(200, {
+        'Content-Type': 'application/zip',
+        'Content-Length': archiveStat.size,
+        'Content-Disposition': 'attachment; filename="' + archiveName + '"; filename*=UTF-8\'\'' + encodeURIComponent(archiveName),
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff'
+      });
+      await pipeline(fs.createReadStream(archivePath), res);
+      return;
+    } finally {
+      await fsp.rm(temporaryDirectory, { recursive: true, force: true }).catch(error => {
+        console.warn('Não foi possível remover os arquivos temporários do backup:', error.message);
       });
     }
   }

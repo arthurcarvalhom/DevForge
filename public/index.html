@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101218" />
-  <meta name="devforge-version" content="0.5.55" />
+  <meta name="devforge-version" content="0.5.56" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.55" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.55-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.56" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.56-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -32,7 +32,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.55</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.56</span></div>
       </div>
     </aside>
 
@@ -183,6 +183,21 @@
             <div class="export-info-note">Por padrão, exportamos somente a versão atual de cada asset. O histórico completo é opcional. Configurações privadas, arquivos .env, banco local e conversas do ATLAS nunca entram no pacote. O preset Unreal prepara a DataTable; a ligação automática dos modelos e imagens como referências UAsset ainda não está implementada.</div>
           </aside>
         </div>
+        <section class="export-panel export-backup-panel">
+          <div class="export-panel-heading">
+            <div><div class="eyebrow">PROTEÇÃO DOS DADOS</div><h2>Backup completo do workspace</h2><p>Crie uma cópia do banco local e de todos os arquivos armazenados pelo DevForge.</p></div>
+            <span class="export-file-icon">BACKUP</span>
+          </div>
+          <div class="export-summary-grid backup-summary-grid">
+            <div><span>PROJETOS</span><strong id="backup-stat-projects">—</strong></div>
+            <div><span>ASSETS</span><strong id="backup-stat-assets">—</strong></div>
+            <div><span>ARQUIVOS NO DISCO</span><strong id="backup-stat-files">—</strong></div>
+            <div><span>TAMANHO TOTAL</span><strong id="backup-stat-size">—</strong></div>
+          </div>
+          <a class="button button-primary export-download-button is-disabled" id="backup-workspace-download" href="#" aria-disabled="true" tabindex="-1">⇩ Baixar backup completo (.zip)</a>
+          <p class="export-project-summary" id="backup-workspace-summary" aria-live="polite">Calculando os dados que entrarão no backup...</p>
+          <p class="export-info-note">Inclui db.json, todos os arquivos de storage/uploads (inclusive órfãos) e um manifesto SHA-256 para conferência. Não inclui .env, modelos locais de IA ou dados externos do ComfyUI/ATLAS. Limite: 2 GB.</p>
+        </section>
         <div class="tip-banner export-tip"><div class="tip-symbol">◇</div><div><strong>Seus arquivos continuam no DevForge</strong><p>A exportação cria uma cópia portátil. Ela não move, apaga ou altera os assets originais do projeto.</p></div></div>
       </section>
 
@@ -208,7 +223,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.5.55</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.5.56</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -422,6 +437,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.55-ui" defer></script>
+  <script src="/app.js?v=0.5.56-ui" defer></script>
 </body>
 </html>

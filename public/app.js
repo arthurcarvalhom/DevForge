@@ -2031,6 +2031,36 @@ function renderExportCenter() {
     ? previous
     : (state.projects[0]?.id || '');
   updateExportCenterSummary();
+  refreshWorkspaceBackupSummary();
+}
+
+async function refreshWorkspaceBackupSummary() {
+  const download = $('#backup-workspace-download');
+  const summaryText = $('#backup-workspace-summary');
+  try {
+    const report = await api('/api/backup/summary');
+    const summary = report.summary;
+    $('#backup-stat-projects').textContent = String(summary.projectCount);
+    $('#backup-stat-assets').textContent = String(summary.assetCount);
+    $('#backup-stat-files').textContent = String(summary.storageFileCount);
+    $('#backup-stat-size').textContent = formatBytes(summary.totalBytes);
+    const disabled = !summary.supported || !summary.withinLimit;
+    download.href = disabled ? '#' : '/api/backup';
+    download.setAttribute('aria-disabled', disabled ? 'true' : 'false');
+    download.classList.toggle('is-disabled', disabled);
+    download.tabIndex = disabled ? -1 : 0;
+    summaryText.textContent = !summary.supported
+      ? 'A geração de ZIP completo está disponível no Windows nesta versão.'
+      : !summary.withinLimit
+        ? 'O backup ultrapassa o limite de 2 GB. Reduza o armazenamento antes de gerar o pacote.'
+        : `O backup vai incluir ${summary.projectCount} projeto(s), ${summary.assetCount} asset(s), ${summary.gameContentCount} item(ns) do jogo e ${summary.storageFileCount} arquivo(s) físico(s). Nada será movido ou apagado.`;
+  } catch (error) {
+    download.href = '#';
+    download.setAttribute('aria-disabled', 'true');
+    download.classList.add('is-disabled');
+    download.tabIndex = -1;
+    summaryText.textContent = 'Não foi possível calcular o backup: ' + error.message;
+  }
 }
 
 function updateExportCenterSummary() {

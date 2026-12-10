@@ -1,3 +1,10 @@
+# 0.5.56 — 09/12/2026
+
+- Adicionado backup completo do workspace com cópia do banco local, todos os arquivos de storage/uploads e manifesto com tamanho e SHA-256.
+- O backup preserva arquivos sem vínculo para não descartar resíduos recuperáveis e exclui .env e dados externos do ATLAS/ComfyUI.
+- Adicionado resumo prévio com contagem e tamanho estimado; o botão é bloqueado quando o ambiente não é compatível ou o backup ultrapassa 2 GB.
+- Teste de integração valida banco, arquivos vinculados e órfãos, manifesto, hashes e preservação das fontes.
+
 # 0.5.55 — 09/12/2026
 
 - Adicionada auditoria de arquivos sem vínculo no armazenamento do Asset Manager.

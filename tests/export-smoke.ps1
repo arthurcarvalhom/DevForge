@@ -233,6 +233,48 @@ try {
   Assert-True ([long]$orphanReport.summary.orphanBytes -eq $orphanBytes.Length) 'A auditoria calculou incorretamente o tamanho dos arquivos sem vínculo.'
   Assert-True ($orphanReport.orphans[0].fileName -eq 'orphan-smoke.bin') 'A auditoria retornou o arquivo incorreto.'
   Assert-True (Test-Path $orphanPath) 'A auditoria de órfãos alterou ou removeu o arquivo original.'
+  $backupSummary = Invoke-RestMethod -Uri ($baseUrl + '/api/backup/summary')
+  Assert-True ([int]$backupSummary.summary.projectCount -eq 1) 'O resumo do backup não contou o projeto.'
+  Assert-True ([int]$backupSummary.summary.assetCount -eq 2) 'O resumo do backup não contou os assets.'
+  Assert-True ([int]$backupSummary.summary.gameContentCount -eq 1) 'O resumo do backup não contou o Game Content.'
+  Assert-True ([int]$backupSummary.summary.storageFileCount -eq 5) 'O resumo do backup não contou todos os arquivos físicos.'
+  Assert-True ([bool]$backupSummary.summary.withinLimit) 'O backup de teste deveria ficar abaixo de 2 GB.'
+  $expectedStorageBytes = $modelV1.Length + $modelV2.Length + $image.Length + $modelV1.Length + $orphanBytes.Length
+  Assert-True ([long]$backupSummary.summary.storageBytes -eq $expectedStorageBytes) 'O resumo do backup calculou incorretamente o tamanho do armazenamento.'
+
+  $backupZip = Join-Path $testRoot 'workspace-backup.zip'
+  Invoke-WebRequest -UseBasicParsing -Uri ($baseUrl + '/api/backup') -OutFile $backupZip | Out-Null
+  Assert-True (Test-Path $backupZip) 'O backup completo não criou o ZIP.'
+  $backupFolder = Join-Path $testRoot 'backup-extracted'
+  [System.IO.Compression.ZipFile]::ExtractToDirectory($backupZip, $backupFolder)
+  $backupManifestPath = Join-Path $backupFolder 'backup-manifest.json'
+  Assert-True (Test-Path $backupManifestPath) 'O backup não incluiu o manifesto de integridade.'
+  Assert-True (Test-Path (Join-Path $backupFolder 'data\db.json')) 'O backup não incluiu o banco local.'
+  Assert-True (Test-Path (Join-Path $backupFolder 'storage\uploads\orphan-smoke.bin')) 'O backup não preservou o arquivo sem vínculo.'
+  Assert-True (Test-Path (Join-Path $backupFolder ('storage\uploads\' + $modelAsset.versions[0].storageName))) 'O backup não incluiu a versão inicial do modelo.'
+  Assert-True (Test-Path (Join-Path $backupFolder ('storage\uploads\' + $versionResult.version.storageName))) 'O backup não incluiu a segunda versão do modelo.'
+  Assert-True (Test-Path (Join-Path $backupFolder ('storage\uploads\' + $restored.version.storageName))) 'O backup não incluiu a versão restaurada do modelo.'
+  Assert-True (Test-Path (Join-Path $backupFolder ('storage\uploads\' + $imageAsset.storageName))) 'O backup não incluiu a imagem de referência.'
+  $backupManifest = Get-Content $backupManifestPath -Raw | ConvertFrom-Json
+  Assert-True ($backupManifest.format -eq 'devforge-full-workspace-backup') 'O formato do backup está incorreto.'
+  Assert-True ([int]$backupManifest.summary.assetCount -eq 2) 'O manifesto do backup perdeu os assets.'
+  Assert-True (@($backupManifest.files).Count -eq 6) 'O manifesto não listou o banco e todos os cinco arquivos.'
+  foreach ($backupFile in @($backupManifest.files)) {
+    $relativePath = $backupFile.path -replace '/', '\'
+    $copiedFile = Join-Path $backupFolder $relativePath
+    Assert-True (Test-Path $copiedFile) ('Arquivo ausente no backup: ' + $backupFile.path)
+    $actualHash = (Get-FileHash -LiteralPath $copiedFile -Algorithm SHA256).Hash.ToLowerInvariant()
+    Assert-True ($actualHash -eq $backupFile.sha256) ('SHA-256 divergente no backup: ' + $backupFile.path)
+  }
+  $backupArchive = [System.IO.Compression.ZipFile]::OpenRead($backupZip)
+  try {
+    $backupEntryNames = @($backupArchive.Entries | ForEach-Object { $_.FullName })
+    Assert-True ($backupEntryNames -notcontains '.env') 'O backup incluiu .env indevidamente.'
+  } finally {
+    $backupArchive.Dispose()
+  }
+  Assert-True (Test-Path $orphanPath) 'A geração do backup alterou ou removeu o arquivo original.'
+
   $missingVersionPath = Join-Path $storageRoot $modelAsset.versions[0].storageName
   Assert-True (Test-Path $missingVersionPath) 'A comparação de duplicados alterou ou removeu um arquivo.'
   $integrity = Invoke-RestMethod -Uri ($baseUrl + '/api/assets/integrity?projectId=' + $projectId)
@@ -246,7 +288,7 @@ try {
   Assert-True ([int]$integrityAfterRemoval.summary.issueCount -eq 1) 'A auditoria não detectou o arquivo ausente.'
   Assert-True ($integrityAfterRemoval.issues[0].type -eq 'missing-file') 'A auditoria classificou incorretamente o arquivo ausente.'
 
-  Write-Host 'PASS: integridade dos arquivos, ZIP, manifesto, CSV, binários, vínculos, histórico e preset Unreal DataTable validados.'
+  Write-Host 'PASS: backup completo, hashes SHA-256, integridade, ZIP, manifesto, CSV, binários, vínculos e histórico validados.'
 } finally {
   if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
   $env:HOST = $oldHost
