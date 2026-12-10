@@ -3234,7 +3234,12 @@ async function handleApi(req, res, url) {
     };
     store.assets.push(asset);
     project.updatedAt = asset.createdAt;
-    await writeStore(store);
+    try {
+      await writeStore(store);
+    } catch (error) {
+      await fsp.rm(path.join(STORAGE_DIR, storageName), { force: true }).catch(() => {});
+      throw error;
+    }
     return sendJson(res, 201, { asset });
   }
 
@@ -3281,7 +3286,12 @@ async function handleApi(req, res, url) {
     asset.updatedAt = uploadedAt;
     const project = store.projects.find(item => item.id === asset.projectId);
     if (project) project.updatedAt = uploadedAt;
-    await writeStore(store);
+    try {
+      await writeStore(store);
+    } catch (error) {
+      await fsp.rm(path.join(STORAGE_DIR, storageName), { force: true }).catch(() => {});
+      throw error;
+    }
     return sendJson(res, 201, { asset: normalizeAssetRecord(asset), version });
   }
 
@@ -3365,11 +3375,12 @@ async function handleApi(req, res, url) {
       }
     }
     const versions = getAssetVersions(asset);
+    // Primeiro confirma a remoção no banco. Se houver conflito, os arquivos continuam intactos.
+    await writeStore(store);
     await Promise.all(versions.map(version => {
       const storedName = version.storageName || asset.storageName;
       return storedName ? fsp.rm(path.join(STORAGE_DIR, path.basename(storedName)), { force: true }).catch(() => {}) : Promise.resolve();
     }));
-    await writeStore(store);
     return sendJson(res, 200, { ok: true, unlinkedContent: unlinkedContent.length });
   }
 
