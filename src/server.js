@@ -2198,6 +2198,65 @@ async function handleApi(req, res, url) {
     return sendJson(res, 201, { asset: normalizeAssetRecord(asset), version });
   }
 
+  const restoreVersionMatch = pathname.match(/^\/api\/assets\/([a-f0-9-]+)\/restore-version$/i);
+  if (restoreVersionMatch && req.method === 'POST') {
+    const id = restoreVersionMatch[1];
+    let body;
+    try { body = await readJson(req, 4 * 1024); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    const requestedVersion = Number(body.version);
+    if (!Number.isInteger(requestedVersion) || requestedVersion < 1) return sendError(res, 400, 'Informe uma versão válida para restaurar.');
+    const store = await readStore();
+    const asset = store.assets.find(item => item.id === id);
+    if (!asset) return sendError(res, 404, 'Asset não encontrado.');
+    const versions = getAssetVersions(asset);
+    const sourceVersion = versions.find(version => Number(version.version) === requestedVersion);
+    if (!sourceVersion) return sendError(res, 404, 'A versão selecionada não existe no histórico.');
+    if (Number(asset.currentVersion) === requestedVersion) return sendError(res, 409, 'Essa versão já está ativa.');
+    const sourceStorageName = sourceVersion.storageName || asset.storageName;
+    if (!sourceStorageName) return sendError(res, 404, 'O arquivo desta versão não está disponível.');
+    const sourcePath = path.join(STORAGE_DIR, path.basename(sourceStorageName));
+    let sourceStat;
+    try {
+      sourceStat = await fsp.stat(sourcePath);
+      if (!sourceStat.isFile()) throw new Error('not a file');
+    } catch { return sendError(res, 404, 'O arquivo desta versão não foi encontrado no armazenamento.'); }
+    const versionNumber = versions.reduce((max, version) => Math.max(max, Number(version.version) || 0), 0) + 1;
+    const restoredAt = new Date().toISOString();
+    const extension = path.extname(sourceVersion.name || asset.name).slice(0, 16);
+    const storageName = randomUUID() + extension;
+    const destinationPath = path.join(STORAGE_DIR, storageName);
+    try {
+      await fsp.copyFile(sourcePath, destinationPath, fs.constants.COPYFILE_EXCL);
+      const restoredVersion = {
+        version: versionNumber,
+        name: sourceVersion.name || sourceVersion.originalName || asset.name,
+        originalName: sourceVersion.originalName || sourceVersion.name || asset.name,
+        storageName,
+        mimeType: sourceVersion.mimeType || contentTypeFor(sourceVersion.name || asset.name),
+        size: sourceStat.size,
+        uploadedAt: restoredAt,
+        note: 'Restaurada a partir da v' + requestedVersion
+      };
+      asset.versions = [...versions, restoredVersion];
+      asset.currentVersion = versionNumber;
+      asset.name = restoredVersion.name;
+      asset.originalName = restoredVersion.originalName;
+      asset.storageName = storageName;
+      asset.mimeType = restoredVersion.mimeType;
+      asset.size = restoredVersion.size;
+      asset.updatedAt = restoredAt;
+      const project = store.projects.find(item => item.id === asset.projectId);
+      if (project) project.updatedAt = restoredAt;
+      await writeStore(store);
+      return sendJson(res, 201, { asset: normalizeAssetRecord(asset), version: restoredVersion, restoredFromVersion: requestedVersion });
+    } catch (error) {
+      await fsp.rm(destinationPath, { force: true }).catch(() => {});
+      console.error('Falha ao restaurar versão do asset:', error.message);
+      return sendError(res, 500, 'Não foi possível restaurar a versão. O histórico original foi preservado.');
+    }
+  }
+
   const deleteMatch = pathname.match(/^\/api\/assets\/([a-f0-9-]+)$/i);
   if (deleteMatch && req.method === 'DELETE') {
     const id = deleteMatch[1];
