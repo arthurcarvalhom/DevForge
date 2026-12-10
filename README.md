@@ -1,6 +1,12 @@
-# DevForge — Preview 0.5.74
+# DevForge — Preview 0.5.75
 
-Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio**, o **Export Center** e a integração local com o ATLAS. O Game Content Studio cadastra armas, armaduras, personagens, inimigos, habilidades/efeitos, missões com recompensas de itens vinculadas ao inventário, itens/materiais, receitas, diálogos e lore. Itens possuem dados de empilhamento e economia; loot e receitas podem apontar para registros reais do catálogo por ID. As sugestões são revisadas antes de salvar. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração das imagens de referência usa o ComfyUI local. A reconstrução 3D oferece dois motores locais: Modelado (ONNX/DirectML) e o TripoSR integrado ao ComfyUI. O Modelado usa a mesma família TripoSR com um runtime separado e não chama serviços em nuvem pelo DevForge.
+Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio**, o **Export Center** e a integração local com o ATLAS. O Game Content Studio cadastra armas, armaduras, personagens, inimigos, habilidades/efeitos, missões com recompensas de itens e moedas vinculadas ao inventário, carteira de moedas por projeto, itens/materiais, receitas, diálogos e lore. Itens possuem dados de empilhamento e economia; loot e receitas podem apontar para registros reais do catálogo por ID. As sugestões são revisadas antes de salvar. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração das imagens de referência usa o ComfyUI local. A reconstrução 3D oferece dois motores locais: Modelado (ONNX/DirectML) e o TripoSR integrado ao ComfyUI. O Modelado usa a mesma família TripoSR com um runtime separado e não chama serviços em nuvem pelo DevForge.
+
+## Novidades 0.5.75
+- Carteira persistente de moedas separada do estoque de itens, com saldo e histórico por projeto.
+- Ao concluir uma missão pelo fluxo de XP, as moedas da ficha são creditadas junto com XP e itens, na mesma gravação.
+- O inventário mostra o saldo e as últimas movimentações; ajustes manuais positivos e negativos são validados e não permitem saldo negativo.
+- A carteira é compatível com bancos e backups anteriores, que começam com saldo zero; excluir um projeto também remove sua carteira.
 
 ## Novidades 0.5.74
 - Missões aceitam itens de recompensa vinculados ao catálogo por ID e quantidade.
