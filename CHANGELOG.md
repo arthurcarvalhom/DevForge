@@ -1,3 +1,11 @@
+# 0.5.64 — 10/12/2026
+
+- O Game Content Studio agora cadastra diálogos e entradas de lore com categorias próprias.
+- Diálogos estruturam falante, texto, tom, gatilho, condições e escolhas; lore registra autor, época, local, conteúdo e termos relacionados.
+- O ATLAS gera rascunhos revisáveis; a API valida listas, suporta edições parciais e preserva dados em duplicações.
+- O CSV geral exporta os novos campos. Conteúdo narrativo não recebe vínculo 3D nem entra no preset Unreal.
+- O teste Windows verifica validação, persistência parcial, CSV, duplicação independente e exclusão do preset Unreal.
+
 # 0.5.63 — 10/12/2026
 
 - O Game Content Studio agora cadastra missões principais, secundárias, diárias, semanais, contratos, eventos e tutoriais.
