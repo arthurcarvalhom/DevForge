@@ -989,6 +989,7 @@ function populateContentSubtypes(type, selected = '') {
 
 function updateContentTypeFields() {
   const type = $('#game-content-type').value;
+  if (type !== 'dialogue') resetDialoguePreview();
   $('#weapon-stat-fields').classList.toggle('hidden', type !== 'weapon');
   $('#armor-stat-fields').classList.toggle('hidden', type !== 'armor');
   $('#character-stat-fields').classList.toggle('hidden', type !== 'character');
@@ -1198,6 +1199,15 @@ function handleDialogueAnalysisNavigation(event) {
 }
 
 
+function resetDialoguePreview() {
+  dialoguePreviewState = null;
+  const panel = $('#content-dialogue-preview');
+  if (panel) {
+    panel.classList.add('hidden');
+    panel.innerHTML = '';
+  }
+}
+
 function renderDialoguePreview() {
   const panel = $('#content-dialogue-preview');
   if (!panel || !dialoguePreviewState) return;
@@ -1274,9 +1284,7 @@ function handleDialoguePreviewAction(event) {
   if (!button) return;
   const action = button.dataset.dialoguePreviewAction;
   if (action === 'close') {
-    dialoguePreviewState = null;
-    $('#content-dialogue-preview').classList.add('hidden');
-    $('#content-dialogue-preview').innerHTML = '';
+    resetDialoguePreview();
     $('#content-dialogue-preview-start').focus();
     return;
   }
@@ -1493,6 +1501,7 @@ function openGameContentModal(itemId = null) {
   }
   populateProjectSelects();
   const item = state.gameContent.find(entry => entry.id === itemId);
+  resetDialoguePreview();
   state.editingContentId = item?.id || null;
   $('#game-content-modal-title').textContent = item ? 'Editar item' : 'Novo item';
   startContentAiSession();
@@ -3001,6 +3010,7 @@ function bindEvents() {
   $('#game-content-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-empty-new').addEventListener('click', () => openGameContentModal());
   $('#game-content-form').addEventListener('submit', saveGameContent);
+  $('#game-content-modal').addEventListener('close', resetDialoguePreview);
   $('#dialogue-data-fields').addEventListener('click', handleDialogueEditorAction);
   $('#dialogue-data-fields').addEventListener('input', updateDialogueFlowFromEditor);
   $('#dialogue-data-fields').addEventListener('change', updateDialogueFlowFromEditor);
