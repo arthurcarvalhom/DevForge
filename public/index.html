@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101218" />
-  <meta name="devforge-version" content="0.5.70" />
+  <meta name="devforge-version" content="0.5.71" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.70" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.70-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.71" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.71-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -32,7 +32,7 @@
           <span class="local-indicator"></span>
           <div><strong>Ambiente local</strong><small>Dados nesta máquina</small></div>
         </div>
-        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.70</span></div>
+        <div class="sidebar-version">DEVFORGE PREVIEW <span>0.5.71</span></div>
       </div>
     </aside>
 
@@ -238,7 +238,7 @@
         </div>
       </section>
 
-      <footer class="app-footer"><span>DevForge Preview 0.5.70</span><span>Feito para criadores independentes.</span></footer>
+      <footer class="app-footer"><span>DevForge Preview 0.5.71</span><span>Feito para criadores independentes.</span></footer>
     </main>
   </div>
 
@@ -489,6 +489,11 @@
             <label class="field-label">Nível atual<input id="inventory-profile-level" type="number" min="1" max="9999" step="1" value="1" required /></label>
           </div>
           <div class="inventory-profile-stats" id="inventory-profile-stats"><p class="inventory-empty">Selecione um personagem jogável para usar os atributos-base.</p></div>
+          <section class="inventory-attributes-panel">
+            <div class="inventory-attributes-heading"><strong>Distribuição de atributos</strong><span><b id="inventory-profile-attribute-points">0</b> pontos disponíveis</span></div>
+            <div class="inventory-profile-attributes" id="inventory-profile-attributes"><div class="inventory-empty">Salve o perfil para distribuir pontos.</div></div>
+            <small class="inventory-footnote">Cada nível conquistado concede 3 pontos. A distribuição é permanente nesta versão e passa a contar nos requisitos das habilidades.</small>
+          </section>
           <div class="inventory-profile-skills-heading"><strong>Habilidades aprendidas</strong><small>Marque somente habilidades cujos requisitos sejam atendidos pelo nível e atributos do personagem.</small></div>
           <div class="inventory-profile-skills" id="inventory-profile-skills"><div class="inventory-empty">Carregando habilidades...</div></div>
           <div class="inventory-profile-save-row"><small id="inventory-profile-status" aria-live="polite">Carregando perfil...</small><button class="button button-primary" id="inventory-profile-save" type="submit" disabled>Salvar perfil</button></div>
@@ -614,6 +619,6 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
-  <script src="/app.js?v=0.5.70-ui" defer></script>
+  <script src="/app.js?v=0.5.71-ui" defer></script>
 </body>
 </html>

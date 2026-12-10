@@ -70,7 +70,7 @@ try {
     }
   }
   Assert-True $ready 'O servidor de teste não ficou pronto.'
-  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.70') 'A API não informou a versão 0.5.70.'
+  Assert-True ((Invoke-RestMethod -Uri ($baseUrl + '/api/health')).version -eq '0.5.71') 'A API não informou a versão 0.5.71.'
   $workspaceHtml = Get-Content (Join-Path $repoRoot 'public\index.html') -Raw
   $workspaceJs = Get-Content (Join-Path $repoRoot 'public\app.js') -Raw
   Assert-True ($workspaceHtml.Contains('id="game-content-inventory-open"') -and $workspaceHtml.Contains('id="game-content-inventory-modal"')) 'A janela de inventário não está disponível no Game Content Studio.'
@@ -78,6 +78,7 @@ try {
   Assert-True ($workspaceJs.Contains('/inventory/adjust') -and $workspaceJs.Contains('/craft') -and $workspaceJs.Contains('data-inventory-adjust')) 'A interface não está conectada às operações de estoque e fabricação.'
   Assert-True ($workspaceHtml.Contains('id="inventory-xp-source"') -and $workspaceHtml.Contains('id="inventory-profile-xp-progress"') -and $workspaceHtml.Contains('id="inventory-xp-award"')) 'Os controles visuais de experiência não foram incluídos.'
   Assert-True ($workspaceJs.Contains('/profile/experience') -and $workspaceJs.Contains('awardInventoryExperience')) 'A interface não está conectada à concessão de experiência.'
+  Assert-True ($workspaceJs.Contains('/profile/attributes') -and $workspaceJs.Contains('allocateProfileAttribute') -and $workspaceHtml.Contains('inventory-profile-attributes')) 'A interface não está conectada à distribuição dos pontos de atributo.'
 
   $projectJson = @{ name = 'Export Smoke'; description = 'Projeto temporário para validar o ZIP.' } | ConvertTo-Json -Compress
   $projectResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/projects') -ContentType 'application/json' -Body $projectJson
@@ -647,7 +648,7 @@ try {
   } | ConvertTo-Json -Depth 8 -Compress)
   $recipeSkill = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body (@{
     projectId = $projectId; type = 'skill'; subtype = 'passive'; name = 'Metalurgia Básica';
-    requirements = @{ level = 2; strength = 8; dexterity = $null; intelligence = $null }
+    requirements = @{ level = 2; strength = 8; dexterity = 9; intelligence = $null }
   } | ConvertTo-Json -Depth 8 -Compress)
   $profileCharacter = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body (@{
     projectId = $projectId; type = 'character'; subtype = 'playable'; name = 'Ferreiro de Teste';
@@ -687,10 +688,11 @@ try {
     Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Habilidade acima do nível do perfil deveria retornar HTTP 409.'
   }
   Assert-True $invalidProfileRejected 'O perfil aprendeu uma habilidade sem cumprir o nível mínimo.'
-  $profileSaved = Invoke-RestMethod -Method Put -Uri $profileUrl -ContentType 'application/json' -Body (@{ characterId = $profileCharacter.item.id; level = 3; skillIds = @($recipeSkill.item.id) } | ConvertTo-Json -Depth 8 -Compress)
-  Assert-True ($profileSaved.profile.characterId -eq $profileCharacter.item.id -and $profileSaved.profile.level -eq 3 -and $profileSaved.profile.skillIds.Count -eq 1) 'O perfil não salvou personagem, nível e habilidade aprendida.'
+  $profileSaved = Invoke-RestMethod -Method Put -Uri $profileUrl -ContentType 'application/json' -Body (@{ characterId = $profileCharacter.item.id; level = 3; skillIds = @() } | ConvertTo-Json -Depth 8 -Compress)
+  Assert-True ($profileSaved.profile.characterId -eq $profileCharacter.item.id -and $profileSaved.profile.level -eq 3 -and $profileSaved.profile.skillIds.Count -eq 0) 'O perfil não salvou personagem e nível inicial.'
   $profileRead = Invoke-RestMethod -Uri $profileUrl
   Assert-True ($profileRead.character.name -eq 'Ferreiro de Teste' -and [int]$profileRead.character.stats.strength -eq 10) 'A consulta do perfil não retornou o personagem e seus atributos-base.'
+  Assert-True ($profileRead.profile.attributePoints -eq 0 -and [int]$profileRead.effectiveStats.dexterity -eq 8) 'O perfil inicial deveria começar sem pontos e usar a destreza-base.'
   $inventoryUrl = $baseUrl + '/api/projects/' + $projectId + '/inventory'
   $adjustUrl = $baseUrl + '/api/projects/' + $projectId + '/inventory/adjust'
   $craftUrl = $baseUrl + '/api/projects/' + $projectId + '/craft'
@@ -714,6 +716,20 @@ try {
   Assert-True ($enemyAwardThree.profile.level -eq 5 -and $enemyAwardThree.profile.experience -eq 150 -and $enemyAwardThree.award.levelsGained -eq 1) 'O personagem não evoluiu automaticamente ao nível 5.'
   $profileAfterExperience = Invoke-RestMethod -Uri $profileUrl
   Assert-True ($profileAfterExperience.profile.totalExperience -eq 850 -and $profileAfterExperience.profile.experienceHistory.Count -eq 4 -and $profileAfterExperience.profile.completedQuestIds.Count -eq 1) 'O total de XP, histórico ou registro de missão concluída não foi salvo.'
+  Assert-True ($profileAfterExperience.profile.level -eq 5 -and $profileAfterExperience.profile.attributePoints -eq 6) 'Cada nível conquistado deveria conceder 3 pontos de atributo.'
+  $attributesUrl = $baseUrl + '/api/projects/' + $projectId + '/profile/attributes'
+  $excessAttributePointsRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri $attributesUrl -ContentType 'application/json' -Body (@{ attribute = 'dexterity'; points = 7 } | ConvertTo-Json -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $excessAttributePointsRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Distribuir mais pontos do que o saldo deveria retornar HTTP 409.'
+  }
+  Assert-True $excessAttributePointsRejected 'A API permitiu gastar pontos que o personagem não possui.'
+  $attributeAllocation = Invoke-RestMethod -Method Post -Uri $attributesUrl -ContentType 'application/json' -Body (@{ attribute = 'dexterity'; points = 1 } | ConvertTo-Json -Compress)
+  Assert-True ($attributeAllocation.profile.attributePoints -eq 5 -and $attributeAllocation.profile.allocatedAttributes.dexterity -eq 1 -and $attributeAllocation.effectiveStats.dexterity -eq 9) 'A distribuição de destreza não atualizou pontos disponíveis e atributo efetivo.'
+  $profileLearnedSkill = Invoke-RestMethod -Method Put -Uri $profileUrl -ContentType 'application/json' -Body (@{ characterId = $profileCharacter.item.id; level = 5; skillIds = @($recipeSkill.item.id) } | ConvertTo-Json -Depth 8 -Compress)
+  Assert-True ($profileLearnedSkill.profile.skillIds.Count -eq 1 -and $profileLearnedSkill.effectiveStats.dexterity -eq 9) 'O perfil não liberou a habilidade após distribuir o atributo exigido.'
 
 
   $stockIron = Invoke-RestMethod -Method Post -Uri $adjustUrl -ContentType 'application/json' -Body (@{ itemId = $recipeIngredient.item.id; delta = 10 } | ConvertTo-Json -Compress)

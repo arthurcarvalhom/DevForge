@@ -28,7 +28,7 @@ const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
 const MAX_PROJECT_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_BACKUP_ARCHIVE_BYTES = MAX_PROJECT_EXPORT_BYTES + 32 * 1024 * 1024;
-const APP_VERSION = '0.5.70';
+const APP_VERSION = '0.5.71';
 let activeApiRequests = 0;
 let backupRestoreLock = false;
 let backupRestoreDrain = null;
@@ -1832,6 +1832,17 @@ async function serveStatic(req, res, pathname) {
   }
 }
 
+const PROFILE_ATTRIBUTE_KEYS = ['strength', 'dexterity', 'intelligence'];
+
+function buildProfileEffectiveStats(character, profile = {}) {
+  const stats = { ...(character?.stats || {}) };
+  const allocated = profile?.allocatedAttributes || {};
+  for (const key of PROFILE_ATTRIBUTE_KEYS) {
+    stats[key] = (Number(stats[key]) || 0) + (Number(allocated[key]) || 0);
+  }
+  return stats;
+}
+
 async function handleApi(req, res, url) {
   const pathname = url.pathname;
   if (pathname === '/api/health' && req.method === 'GET') {
@@ -1934,10 +1945,16 @@ async function handleApi(req, res, url) {
       const character = profile
         ? store.gameContent.find(item => item.id === profile.characterId && item.projectId === projectId && item.type === 'character' && item.subtype === 'playable')
         : null;
+      const normalizedProfile = profile ? {
+        ...profile,
+        attributePoints: Math.max(0, Math.floor(Number(profile.attributePoints) || 0)),
+        allocatedAttributes: Object.fromEntries(PROFILE_ATTRIBUTE_KEYS.map(key => [key, Math.max(0, Math.floor(Number(profile.allocatedAttributes?.[key]) || 0))]))
+      } : null;
       return sendJson(res, 200, {
         projectId,
-        profile,
-        character: character ? { id: character.id, name: character.name, stats: character.stats || {} } : null
+        profile: normalizedProfile,
+        character: character ? { id: character.id, name: character.name, stats: character.stats || {} } : null,
+        effectiveStats: character ? buildProfileEffectiveStats(character, normalizedProfile || {}) : null
       });
     }
 
@@ -1961,7 +1978,14 @@ async function handleApi(req, res, url) {
     if (skillIds.length > 100) return sendError(res, 400, 'O perfil aceita até 100 habilidades aprendidas.');
     if (new Set(skillIds).size !== skillIds.length) return sendError(res, 400, 'Não repita uma habilidade na lista do perfil.');
 
-    const characterStats = character.stats || {};
+    const previous = store.projectProfiles[projectId] || {};
+    const sameCharacter = characterId === previous.characterId;
+    const allocatedAttributes = Object.fromEntries(PROFILE_ATTRIBUTE_KEYS.map(key => [
+      key,
+      sameCharacter ? Math.max(0, Math.floor(Number(previous.allocatedAttributes?.[key]) || 0)) : 0
+    ]));
+    const attributePoints = sameCharacter ? Math.max(0, Math.floor(Number(previous.attributePoints) || 0)) : 0;
+    const effectiveStats = buildProfileEffectiveStats(character, { allocatedAttributes });
     const labels = { level: 'nível', strength: 'força', dexterity: 'destreza', intelligence: 'inteligência' };
     for (const skillId of skillIds) {
       const skill = store.gameContent.find(item =>
@@ -1971,9 +1995,9 @@ async function handleApi(req, res, url) {
       const requirements = skill.requirements || {};
       const checks = [
         ['level', level],
-        ['strength', Number(characterStats.strength) || 0],
-        ['dexterity', Number(characterStats.dexterity) || 0],
-        ['intelligence', Number(characterStats.intelligence) || 0]
+        ['strength', Number(effectiveStats.strength) || 0],
+        ['dexterity', Number(effectiveStats.dexterity) || 0],
+        ['intelligence', Number(effectiveStats.intelligence) || 0]
       ];
       const unmet = checks.filter(([key, actual]) => requirements[key] !== null && requirements[key] !== undefined && Number(requirements[key]) > actual);
       if (unmet.length) {
@@ -1982,25 +2006,71 @@ async function handleApi(req, res, url) {
       }
     }
 
-    const previous = store.projectProfiles[projectId] || {};
     const previousLevel = Number(previous.level) || 1;
-    const preservePartialExperience = level === previousLevel && characterId === previous.characterId;
+    const preservePartialExperience = level === previousLevel && sameCharacter;
     const profile = {
       characterId,
       level,
       skillIds,
+      attributePoints,
+      allocatedAttributes,
       experience: preservePartialExperience ? Math.max(0, Math.floor(Number(previous.experience) || 0)) : 0,
-      totalExperience: Math.max(0, Math.floor(Number(previous.totalExperience) || 0)),
-      experienceHistory: Array.isArray(previous.experienceHistory) ? previous.experienceHistory.slice(-30) : [],
-      completedQuestIds: Array.isArray(previous.completedQuestIds) ? [...new Set(previous.completedQuestIds.filter(value => typeof value === 'string'))] : [],
-      createdAt: previous.createdAt || new Date().toISOString(),
+      totalExperience: sameCharacter ? Math.max(0, Math.floor(Number(previous.totalExperience) || 0)) : 0,
+      experienceHistory: sameCharacter && Array.isArray(previous.experienceHistory) ? previous.experienceHistory.slice(-30) : [],
+      completedQuestIds: sameCharacter && Array.isArray(previous.completedQuestIds) ? [...new Set(previous.completedQuestIds.filter(value => typeof value === 'string'))] : [],
+      createdAt: sameCharacter && previous.createdAt ? previous.createdAt : new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
     store.projectProfiles[projectId] = profile;
     await writeStore(store);
-    return sendJson(res, 200, { projectId, profile, character: { id: character.id, name: character.name, stats: character.stats || {} } });
+    return sendJson(res, 200, {
+      projectId, profile,
+      character: { id: character.id, name: character.name, stats: character.stats || {} },
+      effectiveStats
+    });
   }
 
+
+
+  const projectProfileAttributesMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/profile\/attributes$/i);
+  if (projectProfileAttributesMatch && req.method === 'POST') {
+    let body;
+    try { body = await readJson(req, 8 * 1024); }
+    catch (error) { return sendError(res, error.statusCode || 400, error.message); }
+    const projectId = projectProfileAttributesMatch[1];
+    const attribute = cleanText(body.attribute, 30);
+    const points = Number(body.points === undefined ? 1 : body.points);
+    if (!PROFILE_ATTRIBUTE_KEYS.includes(attribute)) return sendError(res, 400, 'Escolha força, destreza ou inteligência para distribuir os pontos.');
+    if (!Number.isInteger(points) || points < 1 || points > 99) return sendError(res, 400, 'Distribua uma quantidade inteira de 1 a 99 pontos por operação.');
+
+    const store = await readStore();
+    if (!store.projects.some(entry => entry.id === projectId)) return sendError(res, 404, 'Projeto não encontrado.');
+    const profile = store.projectProfiles[projectId];
+    if (!profile) return sendError(res, 409, 'Salve um perfil de personagem antes de distribuir atributos.');
+    const character = store.gameContent.find(item =>
+      item.id === profile.characterId && item.projectId === projectId && item.type === 'character' && item.subtype === 'playable'
+    );
+    if (!character) return sendError(res, 409, 'O personagem ativo do perfil não está disponível.');
+
+    const available = Math.max(0, Math.floor(Number(profile.attributePoints) || 0));
+    if (points > available) return sendError(res, 409, 'Pontos insuficientes: você possui ' + available + ' ponto(s) disponível(is).');
+    const allocated = Object.fromEntries(PROFILE_ATTRIBUTE_KEYS.map(key => [
+      key, Math.max(0, Math.floor(Number(profile.allocatedAttributes?.[key]) || 0))
+    ]));
+    const currentEffective = (Number(character.stats?.[attribute]) || 0) + allocated[attribute];
+    if (currentEffective + points > 9999) return sendError(res, 409, 'O atributo ' + attribute + ' não pode ultrapassar 9.999 pontos.');
+
+    allocated[attribute] += points;
+    profile.allocatedAttributes = allocated;
+    profile.attributePoints = available - points;
+    profile.updatedAt = new Date().toISOString();
+    await writeStore(store);
+    return sendJson(res, 200, {
+      ok: true, projectId, profile,
+      character: { id: character.id, name: character.name, stats: character.stats || {} },
+      effectiveStats: buildProfileEffectiveStats(character, profile)
+    });
+  }
 
   const projectProfileExperienceMatch = pathname.match(/^\/api\/projects\/([a-f0-9-]+)\/profile\/experience$/i);
   if (projectProfileExperienceMatch && req.method === 'POST') {
@@ -2045,6 +2115,10 @@ async function handleApi(req, res, url) {
     profile.level = level;
     profile.experience = experience;
     profile.totalExperience = totalExperience + amount;
+    profile.attributePoints = Math.max(0, Math.floor(Number(profile.attributePoints) || 0)) + (levelsGained * 3);
+    profile.allocatedAttributes = Object.fromEntries(PROFILE_ATTRIBUTE_KEYS.map(key => [
+      key, Math.max(0, Math.floor(Number(profile.allocatedAttributes?.[key]) || 0))
+    ]));
     profile.experienceHistory = [...(Array.isArray(profile.experienceHistory) ? profile.experienceHistory : []), record].slice(-30);
     profile.completedQuestIds = sourceType === 'quest' && !repeatableQuest ? [...new Set([...completedQuestIds, sourceId])] : completedQuestIds;
     profile.updatedAt = now;
@@ -3265,9 +3339,13 @@ async function handleApi(req, res, url) {
     }
     if (activeProfile?.characterId === previousItem.id && updated.type === 'character') {
       const checks = [['strength', 'força'], ['dexterity', 'destreza'], ['intelligence', 'inteligência']];
+      const updatedEffectiveStats = buildProfileEffectiveStats(updated, activeProfile);
+      if (PROFILE_ATTRIBUTE_KEYS.some(key => Number(updatedEffectiveStats[key]) > 9999)) {
+        return sendError(res, 409, 'Os atributos-base não podem ultrapassar o limite depois de considerar os pontos distribuídos.');
+      }
       for (const skillId of activeProfile.skillIds || []) {
         const skill = store.gameContent.find(item => item.id === skillId && item.projectId === previousItem.projectId && item.type === 'skill');
-        const unmet = checks.filter(([key]) => Number(skill?.requirements?.[key] || 0) > Number(updated.stats?.[key] || 0));
+        const unmet = checks.filter(([key]) => Number(skill?.requirements?.[key] || 0) > Number(updatedEffectiveStats[key] || 0));
         if (unmet.length) return sendError(res, 409, 'Os novos atributos não atendem mais aos requisitos da habilidade ' + (skill?.name || 'aprendida') + '. Atualize o perfil antes de reduzir esses atributos.');
       }
     }
@@ -3275,7 +3353,7 @@ async function handleApi(req, res, url) {
       const profile = store.projectProfiles[previousItem.projectId];
       if ((profile?.skillIds || []).includes(previousItem.id)) {
         const character = store.gameContent.find(item => item.id === profile.characterId && item.projectId === previousItem.projectId && item.type === 'character');
-        const stats = character?.stats || {};
+        const stats = buildProfileEffectiveStats(character, profile);
         const requirements = updated.requirements || {};
         const checks = [['level', Number(profile.level) || 1], ['strength', Number(stats.strength) || 0], ['dexterity', Number(stats.dexterity) || 0], ['intelligence', Number(stats.intelligence) || 0]];
         if (checks.some(([key, actual]) => requirements[key] !== null && requirements[key] !== undefined && Number(requirements[key]) > actual)) {

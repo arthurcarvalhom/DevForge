@@ -598,3 +598,20 @@
 .inventory-xp-history-row small{margin-top:2px;font-size:7px;color:#818ba2}
 .inventory-xp-history-row>span:last-child{white-space:nowrap;color:#b7a8ff;font-size:8px;font-weight:700;text-align:right}
 @media(max-width:560px){.inventory-xp-heading{flex-direction:column}.inventory-xp-heading>strong{text-align:left}.inventory-xp-award-controls{grid-template-columns:1fr}.inventory-xp-award-controls button{width:100%}}
+
+
+/* Game Content Studio 0.5.71 — distribuição de atributos */
+.inventory-attributes-panel{margin:11px 0 13px;padding:11px;border:1px solid #39364e;border-radius:9px;background:#202334}
+.inventory-attributes-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.inventory-attributes-heading strong{font-size:9px;color:#e1def2}
+.inventory-attributes-heading span{font-size:8px;color:#9c94c7}
+.inventory-attributes-heading b{font:700 13px var(--display);color:#c9bcff}
+.inventory-profile-attributes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.inventory-attribute-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:8px;border:1px solid #39384f;border-radius:7px;background:#282a3d}
+.inventory-attribute-row>span{min-width:0}
+.inventory-attribute-row>span strong,.inventory-attribute-row>span small{display:block;overflow-wrap:anywhere}
+.inventory-attribute-row>span strong{font-size:9px;color:#e3e3ef}
+.inventory-attribute-row>span small{margin-top:3px;font-size:7px;color:#8e98ac}
+.inventory-attribute-row>strong{font:600 14px var(--display);color:#c7baff}
+.inventory-attribute-row button{grid-column:1/-1;width:100%;min-height:27px;padding:3px 8px;font-size:8px}
+@media(max-width:650px){.inventory-profile-attributes{grid-template-columns:1fr}.inventory-attribute-row{grid-template-columns:minmax(0,1fr) auto}.inventory-attribute-row button{grid-column:1/-1}}

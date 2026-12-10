@@ -1,3 +1,12 @@
+# 0.5.71 — 10/12/2026
+
+- Cada nível conquistado concede 3 pontos de atributo, acumulados no perfil.
+- Adicionada API para distribuir pontos entre força, destreza e inteligência, com validação de saldo e limite por atributo.
+- O perfil guarda pontos disponíveis e alocações sem modificar a ficha-base do personagem.
+- Requisitos de habilidades consideram atributos efetivos (base + pontos distribuídos), tanto na interface quanto no servidor.
+- A interface exibe atributos-base, bônus distribuído, valor efetivo e controles de +1 ponto.
+- Perfis antigos são compatíveis: começam com zero pontos disponíveis e zero distribuídos.
+
 # 0.5.70 — 10/12/2026
 
 - Adicionado endpoint para conceder XP a partir de inimigos derrotados e missões concluídas, usando `xpReward` e `experienceReward`.

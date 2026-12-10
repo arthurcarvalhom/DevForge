@@ -1027,14 +1027,14 @@ async function loadProjectProfile(projectId) {
   }
 }
 
-function profileSkillRequirements(skill, character, level) {
+function profileSkillRequirements(skill, character, level, allocatedAttributes = {}) {
   const requirements = skill.requirements || {};
   const stats = character?.stats || {};
   const checks = [
     ['level', 'nível', level],
-    ['strength', 'força', Number(stats.strength) || 0],
-    ['dexterity', 'destreza', Number(stats.dexterity) || 0],
-    ['intelligence', 'inteligência', Number(stats.intelligence) || 0]
+    ['strength', 'força', (Number(stats.strength) || 0) + (Number(allocatedAttributes.strength) || 0)],
+    ['dexterity', 'destreza', (Number(stats.dexterity) || 0) + (Number(allocatedAttributes.dexterity) || 0)],
+    ['intelligence', 'inteligência', (Number(stats.intelligence) || 0) + (Number(allocatedAttributes.intelligence) || 0)]
   ];
   return checks
     .filter(([key, , actual]) => requirements[key] !== null && requirements[key] !== undefined && Number(requirements[key]) > actual)
@@ -1062,6 +1062,8 @@ function renderInventoryProfileEditor() {
   const level = keepDraft ? (Number(oldLevel) || 1) : (Number(saved?.level) || 1);
   const selectedSkills = hasExistingSkillControls ? oldChecked : (saved?.skillIds || []);
   const character = characters.find(item => item.id === characterId) || null;
+  const allocatedAttributes = saved?.allocatedAttributes || {};
+  const attributePoints = Math.max(0, Number(saved?.attributePoints) || 0);
 
   $('#inventory-profile-character').innerHTML = characters.length
     ? characters.map(item => '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.name) + '</option>').join('')
@@ -1070,13 +1072,31 @@ function renderInventoryProfileEditor() {
   $('#inventory-profile-level').value = level;
   const stats = character?.stats || {};
   $('#inventory-profile-stats').innerHTML = character
-    ? [['Força', stats.strength], ['Destreza', stats.dexterity], ['Inteligência', stats.intelligence], ['Vida', stats.health], ['Stamina', stats.stamina]]
-        .map(row => '<span><small>' + row[0] + '</small><strong>' + escapeHtml(formatGameNumber(row[1] || 0)) + '</strong></span>').join('')
+    ? [['Força', 'strength'], ['Destreza', 'dexterity'], ['Inteligência', 'intelligence']].map(([label, key]) => {
+        const base = Number(stats[key]) || 0;
+        const bonus = Number(allocatedAttributes[key]) || 0;
+        return '<span><small>' + label + ' · base ' + formatGameNumber(base) + (bonus ? ' +' + formatGameNumber(bonus) : '') + '</small><strong>' + escapeHtml(formatGameNumber(base + bonus)) + '</strong></span>';
+      }).join('') +
+      [['Vida', stats.health], ['Stamina', stats.stamina]].map(row => '<span><small>' + row[0] + '</small><strong>' + escapeHtml(formatGameNumber(row[1] || 0)) + '</strong></span>').join('')
     : '<p class="inventory-empty">Selecione um personagem jogável para usar os atributos-base.</p>';
+
+  $('#inventory-profile-attribute-points').textContent = attributePoints.toLocaleString('pt-BR');
+  const attributeRows = [['strength', 'Força'], ['dexterity', 'Destreza'], ['intelligence', 'Inteligência']];
+  $('#inventory-profile-attributes').innerHTML = character
+    ? attributeRows.map(([key, label]) => {
+        const base = Number(stats[key]) || 0;
+        const bonus = Number(allocatedAttributes[key]) || 0;
+        const effective = base + bonus;
+        const disabled = !saved || attributePoints < 1 || state.inventoryProfileEditorDirty || state.inventoryProfileBusy || state.inventoryExperienceBusy || effective >= 9999;
+        return '<div class="inventory-attribute-row"><span><strong>' + label + '</strong><small>Base ' + formatGameNumber(base) + ' · distribuído +' + formatGameNumber(bonus) + '</small></span>' +
+          '<strong>' + escapeHtml(formatGameNumber(effective)) + '</strong>' +
+          '<button class="button button-secondary" type="button" data-profile-allocate="' + key + '" ' + (disabled ? 'disabled' : '') + '>+1</button></div>';
+      }).join('')
+    : '<div class="inventory-empty">Selecione um personagem jogável para distribuir pontos.</div>';
 
   skillsContainer.innerHTML = skills.length
     ? skills.map(skill => {
-        const unmet = character ? profileSkillRequirements(skill, character, level) : ['selecione um personagem'];
+        const unmet = character ? profileSkillRequirements(skill, character, level, allocatedAttributes) : ['selecione um personagem'];
         const eligible = unmet.length === 0;
         const checked = eligible && selectedSkills.includes(skill.id);
         const requirementLabels = [
@@ -1147,6 +1167,30 @@ function renderInventoryProfileEditor() {
       ? 'Perfil salvo. Altere personagem, nível ou habilidades e salve para aplicar.'
       : 'Nenhum perfil salvo. Selecione um personagem e salve para ativar os requisitos de progressão.');
   $('#inventory-profile-save').disabled = state.inventoryProfileLoading || state.inventoryProfileBusy || !character;
+}
+
+
+async function allocateProfileAttribute(attribute) {
+  const projectId = $('#inventory-project').value;
+  if (!projectId || state.inventoryProfileEditorDirty) return toast('Salve as alterações do perfil antes de distribuir atributos.', 'error');
+  if (!['strength', 'dexterity', 'intelligence'].includes(attribute)) return;
+  state.inventoryProfileBusy = true;
+  renderInventoryProfileEditor();
+  try {
+    const result = await api('/api/projects/' + encodeURIComponent(projectId) + '/profile/attributes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ attribute, points: 1 })
+    });
+    state.inventoryProfile = { projectId, profile: result.profile, character: result.character, effectiveStats: result.effectiveStats };
+    toast('Ponto distribuído em ' + ({ strength: 'força', dexterity: 'destreza', intelligence: 'inteligência' }[attribute]) + '.');
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    state.inventoryProfileBusy = false;
+    renderInventoryProfileEditor();
+    renderInventoryRecipePreview();
+  }
 }
 
 async function saveInventoryProfile(event) {
@@ -3115,6 +3159,10 @@ function bindEvents() {
     loadProjectProfile(projectId);
   });
   $('#inventory-profile-form').addEventListener('submit', saveInventoryProfile);
+  $('#inventory-profile-attributes').addEventListener('click', event => {
+    const button = event.target.closest('[data-profile-allocate]');
+    if (button && !button.disabled) allocateProfileAttribute(button.dataset.profileAllocate);
+  });
   $('#inventory-xp-award').addEventListener('click', awardInventoryExperience);
   $('#inventory-xp-source').addEventListener('change', () => {
     $('#inventory-xp-award').disabled = !state.inventoryProfile?.profile || state.inventoryProfileEditorDirty || state.inventoryExperienceBusy || !$('#inventory-xp-source').value;

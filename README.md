@@ -1,8 +1,12 @@
-# DevForge — Preview 0.5.70
+# DevForge — Preview 0.5.71
 
 Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio**, o **Export Center** e a integração local com o ATLAS. O Game Content Studio cadastra armas, armaduras, personagens, inimigos, habilidades/efeitos, missões, itens/materiais e receitas de fabricação. Itens possuem dados de empilhamento e economia; loot e receitas podem apontar para registros reais do catálogo por ID. As sugestões são revisadas antes de salvar. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração das imagens de referência usa o ComfyUI local. A reconstrução 3D oferece dois motores locais: Modelado (ONNX/DirectML) e o TripoSR integrado ao ComfyUI. O Modelado usa a mesma família TripoSR com um runtime separado e não chama serviços em nuvem pelo DevForge.
 
-## Novidades 0.5.70
+## Novidades 0.5.71
+- Cada nível conquistado concede 3 pontos para distribuir entre força, destreza e inteligência.
+- Os pontos distribuídos ficam no perfil e atualizam atributos efetivos sem alterar os valores-base do personagem.
+- Requisitos das habilidades consideram atributos-base somados aos pontos distribuídos.
+- A API valida saldo e limites antes de aceitar a distribuição ou o aprendizado de habilidades.
 - Recompensas de XP concedidas a partir de inimigos e missões cadastrados no projeto.
 - Progressão automática: cada próximo nível exige nível atual × 100 XP, com transporte de excedente.
 - Perfil armazena XP parcial, XP total, histórico recente e missões não repetíveis já recompensadas.
