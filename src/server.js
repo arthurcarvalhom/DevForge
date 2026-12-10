@@ -1648,13 +1648,14 @@ async function handleApi(req, res, url) {
   if (pathname === '/api/backup/restore' && req.method === 'POST') {
     if (process.platform !== 'win32') return sendError(res, 501, 'A restauração de backup está preparada para o Windows nesta versão.');
     let validated;
+    let summary;
     try {
       validated = await receiveAndValidateBackup(req);
-      const summary = await restoreValidatedBackup(validated);
-      return sendJson(res, 200, { restored: true, summary });
+      summary = await restoreValidatedBackup(validated);
     } finally {
       if (validated?.temporaryDirectory) await fsp.rm(validated.temporaryDirectory, { recursive: true, force: true }).catch(() => {});
     }
+    return sendJson(res, 200, { restored: true, summary });
   }
 
   if (pathname === '/api/backup/summary' && req.method === 'GET') {

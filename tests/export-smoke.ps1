@@ -327,7 +327,7 @@ try {
   New-Item -ItemType Directory -Force -Path $tamperedFolder | Out-Null
   Copy-Item -Path (Join-Path $backupFolder '*') -Destination $tamperedFolder -Recurse -Force
   $tamperedFile = Join-Path $tamperedFolder ('storage\uploads\' + $orphanPath.Split('\')[-1])
-  [System.IO.File]::WriteAllBytes($tamperedFile, [byte[]](0x42, 0x41, 0x44))
+  [System.IO.File]::WriteAllBytes($tamperedFile, [byte[]](0x42, 0x41, 0x44, 0x42, 0x41, 0x44))
   $tamperedZip = Join-Path $testRoot 'tampered-backup.zip'
   Compress-Archive -Path (Join-Path $tamperedFolder '*') -DestinationPath $tamperedZip -CompressionLevel NoCompression
   $tamperedRejected = $false
