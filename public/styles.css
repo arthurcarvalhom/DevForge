@@ -459,3 +459,9 @@
 .content-detail-loot-row span,.content-detail-empty{color:#929caf;font-size:10px;line-height:1.5}
 .content-detail-loot-row span{text-align:right;white-space:nowrap}
 @media(max-width:720px){.enemy-loot-row{grid-template-columns:repeat(2,minmax(0,1fr))}.enemy-loot-row .field-label:first-child{grid-column:1/-1}.enemy-loot-row button{grid-column:1/-1}.content-detail-loot-row{align-items:flex-start;flex-direction:column}.content-detail-loot-row span{text-align:left;white-space:normal}}
+
+
+/* Game Content Studio 0.5.65 — catálogo de itens e drops vinculados */
+.enemy-loot-row select{width:100%;min-width:0}
+.enemy-loot-row{grid-template-columns:minmax(180px,2fr) repeat(3,minmax(78px,.72fr)) auto}
+@media(max-width:720px){.enemy-loot-row{grid-template-columns:repeat(2,minmax(0,1fr))}.enemy-loot-row .field-label:first-child{grid-column:1/-1}.enemy-loot-row button{grid-column:1/-1}}

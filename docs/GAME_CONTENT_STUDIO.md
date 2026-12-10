@@ -1,3 +1,11 @@
+## Itens do catálogo e loot referenciado (0.5.65)
+
+- O tipo `item` reúne minérios, madeira, pedra, couro, ervas, gemas, essências, materiais processados, poções, alimentos, pergaminhos, itens de missão, moedas e outros itens.
+- Cada ficha registra se pode ser empilhada, o limite por pilha, peso por unidade e valores de compra/venda.
+- Drops novos usam `itemId` para referenciar uma ficha `item` do mesmo projeto. O servidor confere tipo e projeto, sincroniza o nome quando o item é renomeado e bloqueia exclusão, mudança de projeto ou conversão de tipo enquanto houver inimigos usando a referência.
+- Drops legados com apenas `name` continuam válidos até serem vinculados manualmente.
+- O CSV geral inclui `itemData` em colunas próprias e mantém `itemId` dentro do JSON da tabela de loot. O preset Unreal continua sem exportar itens nesta etapa.
+
 ## Tabela de loot por inimigo (0.5.64)
 
 - Cada ficha de inimigo pode armazenar até 20 drops, cada um com nome, chance percentual e quantidades mínima e máxima.

@@ -453,6 +453,43 @@ try {
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $characterResult.item.id) | Out-Null
 
 
+  $catalogItemObject = @{
+    projectId = $projectId
+    type = 'item'
+    subtype = 'ore'
+    name = 'Minério de Prata'
+    description = 'Minério raro extraído de veios subterrâneos.'
+    rarity = 'uncommon'
+    itemData = @{ stackable = $true; maxStack = 50; weight = 0.7; buyPrice = 12; sellPrice = 5 }
+    visual = @{ materials = 'Prata mineralizada'; colors = 'Prata e cinza'; details = 'Veios brilhantes em uma pedra irregular.' }
+  }
+  $catalogItemResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body ($catalogItemObject | ConvertTo-Json -Depth 8 -Compress)
+  Assert-True ($catalogItemResult.item.type -eq 'item') 'A API não aceitou o tipo Item.'
+  Assert-True ($catalogItemResult.item.subtype -eq 'ore') 'O cadastro não preservou a categoria Minério.'
+  Assert-True ($catalogItemResult.item.folderPath -like 'Itens do Jogo/Itens/Minérios/*') 'O item não recebeu sua pasta virtual.'
+  Assert-True ([int]$catalogItemResult.item.itemData.maxStack -eq 50) 'O limite de pilha não foi salvo.'
+  Assert-True ([double]$catalogItemResult.item.itemData.weight -eq 0.7) 'O peso do item não foi salvo.'
+  Assert-True ([double]$catalogItemResult.item.itemData.buyPrice -eq 12 -and [double]$catalogItemResult.item.itemData.sellPrice -eq 5) 'Os valores de compra/venda não foram salvos.'
+
+  $secondCatalogItem = $catalogItemObject.Clone()
+  $secondCatalogItem.name = 'Essência Sombria'
+  $secondCatalogItem.subtype = 'essence'
+  $secondCatalogItem.itemData = @{ stackable = $false; maxStack = 20; weight = 0.1; buyPrice = 40; sellPrice = 18 }
+  $secondCatalogItemResult = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body ($secondCatalogItem | ConvertTo-Json -Depth 8 -Compress)
+  Assert-True ($secondCatalogItemResult.item.itemData.stackable -eq $false -and [int]$secondCatalogItemResult.item.itemData.maxStack -eq 1) 'O item não empilhável não foi normalizado para uma unidade por pilha.'
+
+  $invalidItem = $catalogItemObject.Clone()
+  $invalidItem.name = 'Item com pilha inválida'
+  $invalidItem.itemData = @{ stackable = $true; maxStack = 10000 }
+  $invalidItemRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body ($invalidItem | ConvertTo-Json -Depth 8 -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $invalidItemRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'Limite de pilha acima de 9.999 deveria retornar HTTP 400.'
+  }
+  Assert-True $invalidItemRejected 'A API aceitou limite de pilha inválido.'
+
   $enemyObject = @{
     projectId = $projectId
     type = 'enemy'
@@ -461,7 +498,10 @@ try {
     description = 'Demônio de elite de teste.'
     rarity = 'epic'
     stats = @{ enemyHealth = 3400; enemyDamage = 85; enemyAttackSpeed = 0.8; enemyDefense = 42; enemyMovementSpeed = 1.25; detectionRange = 1800; attackRange = 250; xpReward = 320 }
-    enemyData = @{ lootDrops = @(@{ name = 'Cinzas Antigas'; chance = 100; minQuantity = 2; maxQuantity = 4 }, @{ name = 'Fragmento do Abismo'; chance = 12.5; minQuantity = 1; maxQuantity = 1 }) }
+    enemyData = @{ lootDrops = @(
+      @{ itemId = $catalogItemResult.item.id; chance = 100; minQuantity = 2; maxQuantity = 4 },
+      @{ name = 'Fragmento legado'; chance = 12.5; minQuantity = 1; maxQuantity = 1 }
+    ) }
     visual = @{ materials = 'Pele rochosa e placas de obsidiana'; colors = 'Carvão e vermelho'; details = 'Chifres curvos e marcas incandescentes.' }
     requirements = @{ level = $null; strength = $null; dexterity = $null; intelligence = $null }
   }
@@ -477,7 +517,21 @@ try {
   Assert-True ([int]$enemyResult.item.stats.attackRange -eq 250) 'O alcance de ataque não foi salvo.'
   Assert-True ([int]$enemyResult.item.stats.xpReward -eq 320) 'A recompensa de XP não foi salva.'
   Assert-True ($enemyResult.item.enemyData.lootDrops.Count -eq 2) 'A tabela de loot não preservou os dois drops.'
-  Assert-True ($enemyResult.item.enemyData.lootDrops[0].name -eq 'Cinzas Antigas') 'O nome do primeiro drop foi alterado.'
+  Assert-True ($enemyResult.item.enemyData.lootDrops[0].itemId -eq $catalogItemResult.item.id) 'O primeiro drop não referencia o ID do item cadastrado.'
+  Assert-True ($enemyResult.item.enemyData.lootDrops[0].name -eq 'Minério de Prata') 'O primeiro drop não herdou o nome do item cadastrado.'
+  $itemDeleteBlocked = $false
+  try {
+    Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $catalogItemResult.item.id) -ErrorAction Stop | Out-Null
+  } catch {
+    $itemDeleteBlocked = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 409) 'Excluir item usado no loot deveria retornar HTTP 409.'
+  }
+  Assert-True $itemDeleteBlocked 'A API permitiu excluir um item referenciado pelo loot.'
+  Invoke-RestMethod -Method Patch -Uri ($baseUrl + '/api/game-content/' + $catalogItemResult.item.id) -ContentType 'application/json' -Body (@{ name = 'Minério de Prata Refinado' } | ConvertTo-Json -Compress) | Out-Null
+  $renamedEnemyItems = Invoke-RestMethod -Uri ($baseUrl + '/api/game-content')
+  $renamedEnemy = @($renamedEnemyItems.items | Where-Object { $_.id -eq $enemyResult.item.id })[0]
+  Assert-True ($renamedEnemy.enemyData.lootDrops[0].name -eq 'Minério de Prata Refinado') 'Renomear o item não atualizou o nome de referência no loot.'
+  Assert-True ($null -eq $enemyResult.item.enemyData.lootDrops[1].itemId -and $enemyResult.item.enemyData.lootDrops[1].name -eq 'Fragmento legado') 'Um drop legado não foi preservado.'
   Assert-True ([double]$enemyResult.item.enemyData.lootDrops[1].chance -eq 12.5) 'A chance percentual do segundo drop foi alterada.'
   Assert-True ([int]$enemyResult.item.enemyData.lootDrops[0].minQuantity -eq 2 -and [int]$enemyResult.item.enemyData.lootDrops[0].maxQuantity -eq 4) 'A faixa de quantidade do primeiro drop foi alterada.'
 
@@ -506,6 +560,18 @@ try {
   }
   Assert-True $invalidLootRejected 'A API aceitou chance de drop acima de 100%.'
 
+  $invalidLootReference = $enemyObject.Clone()
+  $invalidLootReference.name = 'Inimigo com referência de loot inválida'
+  $invalidLootReference.enemyData = @{ lootDrops = @(@{ itemId = $itemResult.item.id; chance = 25; minQuantity = 1; maxQuantity = 1 }) }
+  $invalidLootReferenceRejected = $false
+  try {
+    Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content') -ContentType 'application/json' -Body ($invalidLootReference | ConvertTo-Json -Depth 8 -Compress) -ErrorAction Stop | Out-Null
+  } catch {
+    $invalidLootReferenceRejected = $true
+    Assert-True ($_.Exception.Response.StatusCode.value__ -eq 400) 'Referência para conteúdo que não é do tipo Item deveria retornar HTTP 400.'
+  }
+  Assert-True $invalidLootReferenceRejected 'A API aceitou referência de loot para uma arma em vez de um Item.'
+
   $tooManyLoot = $enemyObject.Clone()
   $tooManyLoot.name = 'Inimigo com drops demais'
   $tooManyLoot.enemyData = @{ lootDrops = @(1..21 | ForEach-Object { @{ name = "Drop $_"; chance = 10; minQuantity = 1; maxQuantity = 1 } }) }
@@ -531,7 +597,12 @@ try {
   Assert-True ([int]$enemyCsvRow.alcance_deteccao -eq 1800) 'O CSV não exportou detecção.'
   Assert-True ([int]$enemyCsvRow.alcance_ataque -eq 250) 'O CSV não exportou alcance de ataque.'
   Assert-True ([int]$enemyCsvRow.recompensa_xp -eq 320) 'O CSV não exportou recompensa de XP.'
-  Assert-True ($enemyCsvRow.tabela_loot_inimigo -like '*Cinzas Antigas*' -and $enemyCsvRow.tabela_loot_inimigo -like '*Fragmento do Abismo*') 'O CSV não exportou a tabela de loot do inimigo.'
+  Assert-True ($enemyCsvRow.tabela_loot_inimigo -like '*Minério de Prata Refinado*' -and $enemyCsvRow.tabela_loot_inimigo -like '*itemId*') 'O CSV não exportou os nomes e IDs da tabela de loot.'
+  $catalogCsvRows = @(Import-Csv -Path (Join-Path $enemyExportFolder 'game-content.csv') -Delimiter ';' -Encoding utf8)
+  $catalogCsvRow = @($catalogCsvRows | Where-Object { $_.id -eq $catalogItemResult.item.id })[0]
+  Assert-True ([bool]$catalogCsvRow) 'A exportação CSV não incluiu o cadastro de item.'
+  Assert-True ($catalogCsvRow.tipo -eq 'item' -and [int]$catalogCsvRow.item_limite_pilha -eq 50) 'O CSV não exportou tipo e limite de pilha do item.'
+  Assert-True ([double]$catalogCsvRow.item_peso -eq 0.7 -and [double]$catalogCsvRow.item_valor_compra -eq 12) 'O CSV não exportou peso e preço do item.'
   $enemyUnrealRows = @(Import-Csv -Path (Join-Path $enemyExportFolder 'unreal\GameContent.csv') -Delimiter ',' -Encoding utf8)
   Assert-True ($enemyUnrealRows.Count -eq 1) 'O preset Unreal recebeu inimigo antes da fase final.'
   Assert-True ($enemyUnrealRows[0].DevForgeId -eq $itemResult.item.id) 'O preset Unreal deixou de exportar a arma suportada.'
@@ -539,17 +610,19 @@ try {
   $enemyDuplicate = Invoke-RestMethod -Method Post -Uri ($baseUrl + '/api/game-content/' + $enemyResult.item.id + '/duplicate')
   Assert-True ($enemyDuplicate.item.type -eq 'enemy') 'A duplicação não preservou o tipo Inimigo.'
   Assert-True ([int]$enemyDuplicate.item.stats.enemyHealth -eq 3400) 'A duplicação não preservou atributos do inimigo.'
-  $enemyCloneUpdate = @{ stats = @{ enemyHealth = 999 }; enemyData = @{ lootDrops = @(@{ name = 'Drop exclusivo da cópia'; chance = 7.5; minQuantity = 3; maxQuantity = 5 }) } } | ConvertTo-Json -Depth 5 -Compress
+  $enemyCloneUpdate = @{ stats = @{ enemyHealth = 999 }; enemyData = @{ lootDrops = @(@{ itemId = $secondCatalogItemResult.item.id; chance = 7.5; minQuantity = 3; maxQuantity = 5 }) } } | ConvertTo-Json -Depth 5 -Compress
   Invoke-RestMethod -Method Patch -Uri ($baseUrl + '/api/game-content/' + $enemyDuplicate.item.id) -ContentType 'application/json' -Body $enemyCloneUpdate | Out-Null
   $enemyItemsAfterEdit = Invoke-RestMethod -Uri ($baseUrl + '/api/game-content')
   $originalEnemyAfterEdit = @($enemyItemsAfterEdit.items | Where-Object { $_.id -eq $enemyResult.item.id })[0]
   $enemyCloneAfterEdit = @($enemyItemsAfterEdit.items | Where-Object { $_.id -eq $enemyDuplicate.item.id })[0]
   Assert-True ([int]$originalEnemyAfterEdit.stats.enemyHealth -eq 3400) 'Editar a cópia alterou a vida original.'
   Assert-True ([int]$enemyCloneAfterEdit.stats.enemyHealth -eq 999) 'A vida da cópia não foi atualizada.'
-  Assert-True ($originalEnemyAfterEdit.enemyData.lootDrops[0].name -eq 'Cinzas Antigas') 'Editar o loot da cópia alterou o inimigo original.'
-  Assert-True ($enemyCloneAfterEdit.enemyData.lootDrops.Count -eq 1 -and $enemyCloneAfterEdit.enemyData.lootDrops[0].name -eq 'Drop exclusivo da cópia') 'A tabela de loot da cópia não foi atualizada independentemente.'
+  Assert-True ($originalEnemyAfterEdit.enemyData.lootDrops[0].itemId -eq $catalogItemResult.item.id) 'Editar o loot da cópia alterou a referência original.'
+  Assert-True ($enemyCloneAfterEdit.enemyData.lootDrops.Count -eq 1 -and $enemyCloneAfterEdit.enemyData.lootDrops[0].itemId -eq $secondCatalogItemResult.item.id) 'A tabela de loot da cópia não foi atualizada independentemente.'
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $enemyDuplicate.item.id) | Out-Null
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $enemyResult.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $catalogItemResult.item.id) | Out-Null
+  Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $secondCatalogItemResult.item.id) | Out-Null
 
 
   $skillObject = @{
@@ -727,7 +800,7 @@ try {
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questDuplicate.item.id) | Out-Null
   Invoke-RestMethod -Method Delete -Uri ($baseUrl + '/api/game-content/' + $questResult.item.id) | Out-Null
 
-  Write-Host 'PASS: personagens, inimigos, habilidades/efeitos e missões; limites, objetivos, recompensas, CSV, duplicação independente, preset Unreal, backups, metadados, integridade e histórico validados.'
+  Write-Host 'PASS: personagens, inimigos, habilidades/efeitos, missões e itens; loot por ID, dados de pilha, bloqueio de exclusão, CSV e duplicação independente, preset Unreal, backups, metadados, integridade e histórico validados.'
 } finally {
   if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
   $env:HOST = $oldHost

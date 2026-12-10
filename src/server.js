@@ -28,7 +28,7 @@ const PORT = Number(process.env.PORT || 4173);
 const MAX_UPLOAD_BYTES = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 500)) * 1024 * 1024;
 const MAX_PROJECT_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_BACKUP_ARCHIVE_BYTES = MAX_PROJECT_EXPORT_BYTES + 32 * 1024 * 1024;
-const APP_VERSION = '0.5.64';
+const APP_VERSION = '0.5.65';
 let activeApiRequests = 0;
 let backupRestoreLock = false;
 let backupRestoreDrain = null;
@@ -185,7 +185,7 @@ function safeFolderSegment(value) {
   return safe.slice(0, 80) || 'Sem nome';
 }
 
-const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos', skill: 'Habilidades e Efeitos', quest: 'Missões' };
+const GAME_CONTENT_FOLDER_GROUPS = { weapon: 'Armas', armor: 'Armaduras', character: 'Personagens', enemy: 'Inimigos', skill: 'Habilidades e Efeitos', quest: 'Missões', item: 'Itens' };
 const GAME_CONTENT_FOLDER_SUBTYPES = {
   sword: 'Espadas', greatsword: 'Espadões', daggers: 'Adagas', bow: 'Arcos', staff: 'Cajados',
   spear: 'Lanças', axe: 'Machados', mace: 'Maças', helmet: 'Capacetes', chest: 'Peitorais',
@@ -194,6 +194,8 @@ const GAME_CONTENT_FOLDER_SUBTYPES = {
   beast: 'Feras', undead: 'Mortos-vivos', humanoid: 'Humanoides', demon: 'Demônios', boss: 'Chefes', construct: 'Construtos',
   active: 'Ativas', passive: 'Passivas', ultimate: 'Definitivas', buff: 'Bônus', debuff: 'Penalidades', heal: 'Cura', damage_over_time: 'Dano Contínuo', crowd_control: 'Controle', shield: 'Escudos', mobility: 'Mobilidade',
   main: 'Principais', side: 'Secundárias', daily: 'Diárias', weekly: 'Semanais', bounty: 'Contratos', event: 'Eventos', tutorial: 'Tutoriais',
+  ore: 'Minérios', wood: 'Madeiras', stone: 'Pedras', leather: 'Couros', herb: 'Ervas', gem: 'Gemas', essence: 'Essências', crafted_material: 'Materiais Processados',
+  potion: 'Poções', food: 'Alimentos', scroll: 'Pergaminhos', quest_item: 'Itens de Missão', currency: 'Moedas', misc: 'Diversos',
   other: 'Outros'
 };
 
@@ -297,7 +299,8 @@ const GAME_CONTENT_SUBTYPES = {
   character: ['playable', 'npc', 'companion', 'merchant', 'villager', 'other'],
   enemy: ['beast', 'undead', 'humanoid', 'demon', 'boss', 'construct', 'other'],
   skill: ['active', 'passive', 'ultimate', 'buff', 'debuff', 'heal', 'damage_over_time', 'crowd_control', 'shield', 'mobility', 'other'],
-  quest: ['main', 'side', 'daily', 'weekly', 'bounty', 'event', 'tutorial', 'other']
+  quest: ['main', 'side', 'daily', 'weekly', 'bounty', 'event', 'tutorial', 'other'],
+  item: ['ore', 'wood', 'stone', 'leather', 'herb', 'gem', 'essence', 'crafted_material', 'potion', 'food', 'scroll', 'quest_item', 'currency', 'misc']
 };
 const GAME_CONTENT_STAT_LIMITS = {
   weapon: { damage: 100000, attackSpeed: 100, range: 100000, weight: 100000, criticalChance: 100 },
@@ -305,7 +308,8 @@ const GAME_CONTENT_STAT_LIMITS = {
   character: { health: 100000, stamina: 100000, strength: 9999, dexterity: 9999, intelligence: 9999, defense: 100000, movementSpeed: 100 },
   enemy: { enemyHealth: 100000, enemyDamage: 100000, enemyAttackSpeed: 100, enemyDefense: 100000, enemyMovementSpeed: 100, detectionRange: 100000, attackRange: 100000, xpReward: 10000000 },
   skill: { power: 100000, resourceCost: 100000, cooldown: 86400, duration: 86400, range: 100000, areaRadius: 100000, castTime: 3600, tickInterval: 3600, maxStacks: 1000 },
-  quest: {}
+  quest: {},
+  item: {}
 };
 const GAME_CONTENT_RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
 const GAME_CONTENT_MODEL_EXTENSIONS = new Set(['glb', 'gltf', 'fbx', 'obj', 'stl', 'dae', 'blend', 'usd', 'usdz']);
@@ -317,7 +321,7 @@ function buildGameContentRecord(body, store, existing = null) {
   }
   const type = cleanText(body.type ?? existing?.type, 20);
   if (!Object.hasOwn(GAME_CONTENT_SUBTYPES, type)) {
-    throw Object.assign(new Error('Escolha um tipo válido: arma, armadura, personagem, inimigo, habilidade/efeito ou missão.'), { statusCode: 400 });
+    throw Object.assign(new Error('Escolha um tipo válido: arma, armadura, personagem, inimigo, habilidade/efeito, missão ou item.'), { statusCode: 400 });
   }
 
   const projectId = cleanText(body.projectId ?? existing?.projectId, 64);
@@ -466,8 +470,15 @@ function buildGameContentRecord(body, store, existing = null) {
       if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
         throw Object.assign(new Error('Cada drop da tabela de loot precisa ser um objeto válido.'), { statusCode: 400 });
       }
-      const name = cleanText(entry.name, 120);
-      if (!name) return null;
+      const itemId = cleanText(entry.itemId, 64) || null;
+      const linkedItem = itemId ? store.gameContent.find(candidate =>
+        candidate.id === itemId && candidate.type === 'item' && candidate.projectId === projectId
+      ) : null;
+      if (itemId && !linkedItem) {
+        throw Object.assign(new Error('Cada drop vinculado precisa apontar para um item cadastrado no mesmo projeto.'), { statusCode: 400 });
+      }
+      const name = linkedItem?.name || cleanText(entry.name, 120);
+      if (!itemId && !name) return null;
       const chance = entry.chance === undefined || entry.chance === null || entry.chance === '' ? 100 : Number(entry.chance);
       const minQuantity = entry.minQuantity === undefined || entry.minQuantity === null || entry.minQuantity === '' ? 1 : Number(entry.minQuantity);
       const maxQuantity = entry.maxQuantity === undefined || entry.maxQuantity === null || entry.maxQuantity === '' ? minQuantity : Number(entry.maxQuantity);
@@ -480,9 +491,45 @@ function buildGameContentRecord(body, store, existing = null) {
       if (!Number.isInteger(maxQuantity) || maxQuantity < minQuantity || maxQuantity > 9999) {
         throw Object.assign(new Error('A quantidade máxima precisa ser um inteiro maior ou igual à quantidade mínima e não pode passar de 9.999.'), { statusCode: 400 });
       }
-      return { name, chance, minQuantity, maxQuantity };
+      return { itemId, name, chance, minQuantity, maxQuantity };
     }).filter(Boolean);
     enemyData = { lootDrops };
+  }
+
+  const incomingItemData = body.itemData && typeof body.itemData === 'object' && !Array.isArray(body.itemData)
+    ? body.itemData
+    : null;
+  const existingItemData = existing?.itemData || {};
+  const itemDataField = key => incomingItemData && Object.hasOwn(incomingItemData, key)
+    ? incomingItemData[key]
+    : existingItemData[key];
+  let itemData = null;
+  if (type === 'item') {
+    const rawStackable = itemDataField('stackable');
+    if (rawStackable !== undefined && rawStackable !== null && typeof rawStackable !== 'boolean' && !['true', 'false'].includes(String(rawStackable))) {
+      throw Object.assign(new Error('O campo "stackable" precisa ser verdadeiro ou falso.'), { statusCode: 400 });
+    }
+    const stackable = rawStackable === undefined || rawStackable === null ? true : rawStackable === true || rawStackable === 'true';
+    const parseItemNumber = (key, fallback, max) => {
+      const raw = itemDataField(key);
+      const value = raw === undefined || raw === null || raw === '' ? fallback : Number(raw);
+      if (!Number.isFinite(value) || value < 0 || value > max) {
+        throw Object.assign(new Error('O campo "' + key + '" precisa estar entre 0 e ' + max + '.'), { statusCode: 400 });
+      }
+      return value;
+    };
+    const rawMaxStack = stackable ? itemDataField('maxStack') : 1;
+    const maxStack = rawMaxStack === undefined || rawMaxStack === null || rawMaxStack === '' ? 99 : Number(rawMaxStack);
+    if (!Number.isInteger(maxStack) || maxStack < 1 || maxStack > 9999) {
+      throw Object.assign(new Error('O limite por pilha precisa ser um número inteiro entre 1 e 9.999.'), { statusCode: 400 });
+    }
+    itemData = {
+      stackable,
+      maxStack: stackable ? maxStack : 1,
+      weight: parseItemNumber('weight', 0, 100000),
+      buyPrice: parseItemNumber('buyPrice', 0, 100000000),
+      sellPrice: parseItemNumber('sellPrice', 0, 100000000)
+    };
   }
 
   const now = new Date().toISOString();
@@ -499,6 +546,7 @@ function buildGameContentRecord(body, store, existing = null) {
     requirements,
     questData,
     enemyData,
+    itemData,
     linkedAssetId,
     linkedImageAssetId,
     generationBaseImageAssetId,
@@ -579,6 +627,7 @@ function buildGameContentExportCsv(items) {
     'resistencia_fisica', 'resistencia_magica', 'chance_critica',
     'vida_maxima', 'stamina_maxima', 'forca', 'destreza', 'inteligencia', 'velocidade_movimento',
     'vida_inimigo', 'dano_inimigo', 'velocidade_ataque_inimigo', 'defesa_inimigo', 'velocidade_movimento_inimigo', 'alcance_deteccao', 'alcance_ataque', 'recompensa_xp', 'tabela_loot_inimigo',
+    'item_empilhavel', 'item_limite_pilha', 'item_peso', 'item_valor_compra', 'item_valor_venda',
     'potencia_habilidade', 'custo_recurso', 'recarga_segundos', 'duracao_segundos', 'alcance_habilidade', 'raio_area', 'conjuracao_segundos', 'intervalo_pulsos', 'maximo_acumulos',
     'objetivos_missao', 'pre_requisitos_missao', 'recompensas_missao', 'nivel_recomendado', 'recompensa_xp_missao', 'recompensa_moeda_missao', 'missao_repetivel',
     'nivel_requerido', 'forca_requerida', 'destreza_requerida', 'inteligencia_requerida',
@@ -596,6 +645,7 @@ function buildGameContentExportCsv(items) {
       stats.physicalResistance, stats.magicResistance, stats.criticalChance,
       stats.health, stats.stamina, stats.strength, stats.dexterity, stats.intelligence, stats.movementSpeed,
       stats.enemyHealth, stats.enemyDamage, stats.enemyAttackSpeed, stats.enemyDefense, stats.enemyMovementSpeed, stats.detectionRange, stats.attackRange, stats.xpReward, JSON.stringify(item.enemyData?.lootDrops || []),
+      item.itemData?.stackable, item.itemData?.maxStack, item.itemData?.weight, item.itemData?.buyPrice, item.itemData?.sellPrice,
       stats.power, stats.resourceCost, stats.cooldown, stats.duration, stats.range, stats.areaRadius, stats.castTime, stats.tickInterval, stats.maxStacks,
       (item.questData?.objectives || []).join(' | '), (item.questData?.prerequisites || []).join(' | '), (item.questData?.rewards || []).join(' | '),
       item.questData?.recommendedLevel, item.questData?.experienceReward, item.questData?.currencyReward, item.questData?.repeatable,
@@ -2904,10 +2954,24 @@ async function handleApi(req, res, url) {
     const store = await readStore();
     const index = store.gameContent.findIndex(item => item.id === gameContentMatch[1]);
     if (index < 0) return sendError(res, 404, 'Item de jogo não encontrado.');
+    const previousItem = store.gameContent[index];
     let updated;
-    try { updated = buildGameContentRecord(body, store, store.gameContent[index]); }
+    try { updated = buildGameContentRecord(body, store, previousItem); }
     catch (error) { return sendError(res, error.statusCode || 400, error.message); }
-    syncGameContentAssetFolders(store, updated, store.gameContent[index]);
+    const referencedLoot = previousItem.type === 'item' && store.gameContent.some(entry =>
+      entry.type === 'enemy' && (entry.enemyData?.lootDrops || []).some(drop => drop.itemId === previousItem.id)
+    );
+    if (referencedLoot && (updated.type !== 'item' || updated.projectId !== previousItem.projectId)) {
+      return sendError(res, 409, 'Este item está sendo usado na tabela de loot de um inimigo. Remova os vínculos antes de mudar seu tipo ou projeto.');
+    }
+    if (previousItem.type === 'item' && updated.type === 'item' && updated.name !== previousItem.name) {
+      for (const enemy of store.gameContent.filter(entry => entry.type === 'enemy')) {
+        for (const drop of enemy.enemyData?.lootDrops || []) {
+          if (drop.itemId === updated.id) drop.name = updated.name;
+        }
+      }
+    }
+    syncGameContentAssetFolders(store, updated, previousItem);
     store.gameContent[index] = updated;
     await writeStore(store);
     return sendJson(res, 200, { item: updated });
@@ -2920,10 +2984,16 @@ async function handleApi(req, res, url) {
     const store = await readStore();
     const index = store.gameContent.findIndex(item => item.id === gameContentMatch[1]);
     if (index < 0) return sendError(res, 404, 'Item de jogo não encontrado.');
-    const [item] = store.gameContent.splice(index, 1);
-    syncGameContentAssetFolders(store, null, item);
+    const item = store.gameContent[index];
+    if (item.type === 'item' && store.gameContent.some(entry =>
+      entry.type === 'enemy' && (entry.enemyData?.lootDrops || []).some(drop => drop.itemId === item.id)
+    )) {
+      return sendError(res, 409, 'Este item está vinculado ao loot de um inimigo. Edite a tabela de loot antes de excluí-lo.');
+    }
+    const [removedItem] = store.gameContent.splice(index, 1);
+    syncGameContentAssetFolders(store, null, removedItem);
     await writeStore(store);
-    return sendJson(res, 200, { ok: true, id: item.id });
+    return sendJson(res, 200, { ok: true, id: removedItem.id });
   }
 
   if (pathname === '/api/assets/orphans' && req.method === 'GET') {

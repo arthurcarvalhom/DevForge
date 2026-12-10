@@ -1,6 +1,6 @@
-# DevForge — Preview 0.5.64
+# DevForge — Preview 0.5.65
 
-Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio**, o **Export Center** e a integração local com o ATLAS. O Game Content Studio cadastra armas, armaduras, personagens, inimigos, habilidades/efeitos e missões, com fichas específicas por tipo; inimigos também possuem tabela de loot com chance e quantidade e sugestões por descrição ou ideia aleatória. As sugestões são revisadas antes de salvar. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração das imagens de referência usa o ComfyUI local. A reconstrução 3D oferece dois motores locais: Modelado (ONNX/DirectML) e o TripoSR integrado ao ComfyUI. O Modelado usa a mesma família TripoSR com um runtime separado e não chama serviços em nuvem pelo DevForge.
+Protótipo local de um workspace para desenvolvedores de jogos. A página inicial apresenta a visão do produto e os planos em estudo; o workspace reúne o **Asset Manager**, o **Game Content Studio**, o **Export Center** e a integração local com o ATLAS. O Game Content Studio cadastra armas, armaduras, personagens, inimigos, habilidades/efeitos, missões e itens/materiais. Itens possuem dados de empilhamento e economia; as tabelas de loot podem apontar para itens reais do catálogo por ID. As sugestões são revisadas antes de salvar. O catálogo de Game Content exibe cards compactos e abre a ficha completa apenas quando selecionada, incluindo a referência visual e a prévia do modelo 3D. A geração das imagens de referência usa o ComfyUI local. A reconstrução 3D oferece dois motores locais: Modelado (ONNX/DirectML) e o TripoSR integrado ao ComfyUI. O Modelado usa a mesma família TripoSR com um runtime separado e não chama serviços em nuvem pelo DevForge.
 
 ## Executar no Windows
 
@@ -12,6 +12,13 @@ Protótipo local de um workspace para desenvolvedores de jogos. A página inicia
 6. Para encerrar, clique duas vezes em `ENCERRAR_DEVFORGE.bat`.
 
 O encerrador valida os processos e para somente o servidor DevForge e a instância do ComfyUI iniciada pelo próprio DevForge; instâncias do ComfyUI abertas manualmente, o ATLAS e outros processos Node.js não são encerrados. Os registros e logs ficam na pasta local `data/`. Não é necessário executar `npm install`.
+
+## Novidades 0.5.65
+- Novo tipo de conteúdo Item, com categorias de minérios, madeira, pedra, couro, ervas, gemas, essências, materiais processados, consumíveis, itens de missão e moedas.
+- Fichas de item incluem empilhamento, limite por pilha, peso e valores de compra/venda, todos validados pela API.
+- Drops de inimigos podem referenciar itens do mesmo projeto por ID; renomeações atualizam o nome exibido e exclusões/conversões de itens em uso são bloqueadas.
+- Drops antigos sem ID continuam preservados como texto. O CSV geral exporta os dados de item e as referências de loot.
+- O preset Unreal continua restrito a armas e armaduras e não foi expandido nesta etapa.
 
 ## Novidades 0.5.64
 - Cada inimigo pode ter uma tabela de até 20 drops, com nome, chance percentual e faixa de quantidade.

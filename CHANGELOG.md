@@ -1,3 +1,11 @@
+# 0.5.65 — 10/12/2026
+
+- Adicionado o tipo Item ao Game Content Studio, com categorias para materiais, consumíveis, itens de missão, moedas e outros itens.
+- Cada item registra empilhamento, limite de pilha, peso e valores de compra/venda com validação no servidor.
+- As tabelas de loot aceitam referências por ID para itens do mesmo projeto; renomear um item mantém o nome da referência sincronizado, e itens em uso não podem ser excluídos ou movidos/conversões de tipo.
+- Compatibilidade mantida com drops anteriores sem `itemId`; o CSV geral exporta os metadados de item e a relação de loot.
+- O preset Unreal permanece inalterado e continua restrito a armas e armaduras.
+
 # 0.5.64 — 10/12/2026
 
 - O Game Content Studio permite cadastrar uma tabela de até 20 drops por inimigo, com nome, chance percentual e quantidades mínima/máxima.

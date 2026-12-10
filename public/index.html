@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101218" />
-  <meta name="devforge-version" content="0.5.64" />
+  <meta name="devforge-version" content="0.5.65" />
   <meta name="description" content="DevForge — espaço de trabalho para criação e organização de jogos." />
   <title>DevForge — Game Development Workspace</title>
-  <link rel="icon" href="/favicon.svg?v=0.5.64" type="image/svg+xml" />
-  <link rel="stylesheet" href="/styles.css?v=0.5.64-ui" />
+  <link rel="icon" href="/favicon.svg?v=0.5.65" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css?v=0.5.65-ui" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -136,12 +136,12 @@
         <div class="toolbar content-toolbar">
           <label class="search-box"><span>⌕</span><input type="search" id="game-content-search" placeholder="Buscar por nome, descrição ou tipo..." /></label>
           <select id="game-content-project-filter" aria-label="Filtrar conteúdo por projeto"><option value="">Todos os projetos</option></select>
-          <select id="game-content-type-filter" aria-label="Filtrar por tipo de conteúdo"><option value="">Todos os tipos de conteúdo</option><option value="weapon">Armas</option><option value="armor">Armaduras</option><option value="character">Personagens</option><option value="enemy">Inimigos</option><option value="skill">Habilidades / efeitos</option><option value="quest">Missões</option></select>
+          <select id="game-content-type-filter" aria-label="Filtrar por tipo de conteúdo"><option value="">Todos os tipos de conteúdo</option><option value="weapon">Armas</option><option value="armor">Armaduras</option><option value="character">Personagens</option><option value="enemy">Inimigos</option><option value="skill">Habilidades / efeitos</option><option value="quest">Missões</option><option value="item">Itens</option></select>
           <select id="game-content-folder-filter" aria-label="Filtrar por pasta"><option value="">Todas as pastas</option></select>
         </div>
         <p class="asset-results-count" id="game-content-count" aria-live="polite">0 itens</p>
         <div class="content-grid" id="game-content-grid"></div>
-        <div class="empty-state hidden" id="game-content-empty"><div class="empty-art">⚔</div><h3 id="game-content-empty-title">Seu catálogo ainda está vazio</h3><p id="game-content-empty-text">Cadastre sua primeira arma, armadura, personagem ou inimigo para começar a estruturar o conteúdo do jogo.</p><button class="button button-primary" type="button" id="game-content-empty-new">Cadastrar primeiro item</button></div>
+        <div class="empty-state hidden" id="game-content-empty"><div class="empty-art">⚔</div><h3 id="game-content-empty-title">Seu catálogo ainda está vazio</h3><p id="game-content-empty-text">Cadastre armas, armaduras, personagens, inimigos, itens e materiais para começar a estruturar o conteúdo do jogo.</p><button class="button button-primary" type="button" id="game-content-empty-new">Cadastrar primeiro item</button></div>
       </section>
 
 
@@ -303,7 +303,7 @@
       </div>
       <label class="field-label">Projeto<select id="game-content-project" required></select></label>
       <div class="content-form-row">
-        <label class="field-label">Tipo<select id="game-content-type"><option value="weapon">Arma</option><option value="armor">Armadura</option><option value="character">Personagem</option><option value="enemy">Inimigo</option><option value="skill">Habilidade / efeito</option><option value="quest">Missão</option></select></label>
+        <label class="field-label">Tipo<select id="game-content-type"><option value="weapon">Arma</option><option value="armor">Armadura</option><option value="character">Personagem</option><option value="enemy">Inimigo</option><option value="skill">Habilidade / efeito</option><option value="quest">Missão</option><option value="item">Item</option></select></label>
         <label class="field-label">Categoria<select id="game-content-subtype"></select></label>
       </div>
       <div class="content-form-row">
@@ -351,6 +351,16 @@
       <label class="field-label">Escolher arquivo de imagem<input id="game-content-image-file" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.svg,image/png,image/jpeg,image/webp,image/gif,image/svg+xml" /></label>
       <button class="button button-secondary button-wide" id="game-content-upload-image" type="button">Enviar imagem e associar</button>
       <small class="content-image-upload-status" id="game-content-image-upload-status">Escolha uma imagem para adicioná-la à pasta deste item. Máximo: 10 MB.</small>
+      <section id="item-data-fields" class="content-stat-fields hidden">
+        <div class="detail-section-heading"><strong>Inventário e economia</strong><span>Como o item funciona na mochila e no comércio</span></div>
+        <div class="content-form-grid">
+          <label class="field-label"><span><input id="content-item-stackable" type="checkbox" checked /> Pode ser empilhado</span></label>
+          <label class="field-label">Limite por pilha<input id="content-item-max-stack" type="number" min="1" max="9999" step="1" value="99" /></label>
+          <label class="field-label">Peso por unidade<input id="content-item-weight" type="number" min="0" max="100000" step="0.01" value="0" /></label>
+          <label class="field-label">Valor de compra<input id="content-item-buy-price" type="number" min="0" max="100000000" step="0.01" value="0" /></label>
+          <label class="field-label">Valor de venda<input id="content-item-sell-price" type="number" min="0" max="100000000" step="0.01" value="0" /></label>
+        </div>
+      </section>
       <section id="weapon-stat-fields" class="content-stat-fields">
         <div class="detail-section-heading"><strong>Atributos da arma</strong><span>Valores de gameplay</span></div>
         <div class="content-form-grid">
@@ -399,7 +409,7 @@
         <div class="detail-section-heading"><strong>Tabela de loot</strong><span>Até 20 itens deixados pelo inimigo</span></div>
         <div id="content-enemy-loot-list" class="enemy-loot-list"></div>
         <button class="button button-secondary" id="content-enemy-loot-add" type="button">Adicionar drop</button>
-        <p class="content-model-help">Informe o nome do item, a chance entre 0 e 100% e as quantidades mínima e máxima. Entradas sem nome não serão salvas.</p>
+        <p class="content-model-help">Selecione um item já cadastrado no mesmo projeto. Drops antigos escritos como texto continuam preservados até serem vinculados.</p>
       </section>
       <section id="skill-stat-fields" class="content-stat-fields hidden">
         <div class="detail-section-heading"><strong>Atributos da habilidade / efeito</strong><span>Valores iniciais de gameplay</span></div>
